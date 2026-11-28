@@ -1,0 +1,50 @@
+name: Deploy to OCI Live Server
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+jobs:
+  deploy-oci:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check OCI SSH configuration
+        id: check
+        env:
+          OCI_HOST: ${{ secrets.OCI_HOST }}
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_SSH_KEY: ${{ secrets.OCI_SSH_KEY }}
+        run: |
+          if [ -z "$OCI_HOST" ] || [ -z "$OCI_USER" ] || [ -z "$OCI_SSH_KEY" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "OCI secrets (OCI_HOST, OCI_USER, OCI_SSH_KEY) not set yet — skipping SSH deploy."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy via SSH to OCI VM
+        if: steps.check.outputs.configured == 'true'
+        env:
+          OCI_HOST: ${{ secrets.OCI_HOST }}
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_SSH_KEY: ${{ secrets.OCI_SSH_KEY }}
+          OCI_PORT: ${{ secrets.OCI_PORT || '22' }}
+          OCI_APP_DIR: ${{ vars.OCI_APP_DIR || '/var/www/myprefabroom' }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$OCI_SSH_KEY" > ~/.ssh/oci_key
+          chmod 600 ~/.ssh/oci_key
+          ssh-keyscan -p "$OCI_PORT" -H "$OCI_HOST" >> ~/.ssh/known_hosts
+          ssh -i ~/.ssh/oci_key -p "$OCI_PORT" "$OCI_USER@$OCI_HOST" "bash -lc '
+            set -e
+            cd $OCI_APP_DIR
+            git fetch origin main
+            git checkout main
+            git reset --hard origin/main
+            npm ci
+            npx prisma db push
+            npm run build
+            pm2 restart myprefabroom --update-env || pm2 start npm --name myprefabroom -- start -- -p 3005
+            pm2 save
+          '"
