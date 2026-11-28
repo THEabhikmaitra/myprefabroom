@@ -23,6 +23,9 @@
 # SQLite Database local state (schema & seeds are in prisma/)
 *.db
 *.db-journal
+prisma/.schema.local.prisma
+dist.tar.gz
+portadesign-dist.tar.gz
 
 # Vercel
 .vercel

@@ -1,0 +1,16 @@
+# Cloudflare Tunnel (/etc/cloudflared/config.yml) ingress entry
+# Place BEFORE the final `- service: http_status:404` catch-all:
+#
+#   - hostname: myprefabroom.com
+#     service: http://127.0.0.1:3011
+#   - hostname: www.myprefabroom.com
+#     service: http://127.0.0.1:3011
+#   - service: http_status:404
+#
+# Cloudflare DNS (Orange Cloud ON, SSL/TLS -> Full Strict):
+#   CNAME @   -> <tunnel-id>.cfargotunnel.com
+#   CNAME www -> <tunnel-id>.cfargotunnel.com
+#
+# One-time PostgreSQL setup on OCI VM:
+#   sudo -u postgres psql -c "CREATE USER portadesign WITH PASSWORD 'STRONG_PASS';"
+#   sudo -u postgres psql -c "CREATE DATABASE portadesign OWNER portadesign;"

@@ -3,12 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "postinstall": "prisma generate",
+    "postinstall": "node scripts/prisma-smart.mjs generate",
     "dev": "next dev -p 3005",
-    "build": "prisma generate && next build",
+    "build": "node scripts/prisma-smart.mjs generate && next build",
     "start": "next start -p 3005",
     "lint": "next lint",
-    "db:push": "prisma db push",
+    "db:push": "node scripts/prisma-smart.mjs db push",
     "db:seed": "tsx prisma/bootstrap.ts",
     "db:reset-clean": "tsx prisma/bootstrap.ts --clean",
     "db:studio": "prisma studio"

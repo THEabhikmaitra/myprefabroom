@@ -30,23 +30,26 @@ export function isLocalSeoEngineAllowed(): boolean {
 }
 
 export async function detectLlmProviders(): Promise<ProviderDetectionResult> {
+  const disableLocalLlm = process.env.DISABLE_LOCAL_LLM === "true";
   const baseUrl = process.env.OLLAMA_BASE_URL || "http://localhost:11434";
   const configuredModel = process.env.OLLAMA_MODEL || "qwen2.5:3b";
   let ollamaOnline = false;
   let installedModels: string[] = [];
 
-  try {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 2000);
-    const res = await fetch(`${baseUrl}/api/tags`, { signal: ctrl.signal, cache: "no-store" });
-    clearTimeout(t);
-    if (res.ok) {
-      const data = await res.json();
-      ollamaOnline = true;
-      installedModels = Array.isArray(data?.models) ? data.models.map((m: any) => String(m.name)) : [];
+  if (!disableLocalLlm) {
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 2000);
+      const res = await fetch(`${baseUrl}/api/tags`, { signal: ctrl.signal, cache: "no-store" });
+      clearTimeout(t);
+      if (res.ok) {
+        const data = await res.json();
+        ollamaOnline = true;
+        installedModels = Array.isArray(data?.models) ? data.models.map((m: any) => String(m.name)) : [];
+      }
+    } catch {
+      ollamaOnline = false;
     }
-  } catch {
-    ollamaOnline = false;
   }
 
   return {
@@ -179,7 +182,9 @@ function resolveCandidateOrder(cfg?: LlmRuntimeConfig): LlmProviderType[] {
   if (cfg?.apiKey) {
     order.push("nvidia_nim", "gemini", "openrouter", "groq");
   }
-  order.push("ollama");
+  if (process.env.DISABLE_LOCAL_LLM !== "true") {
+    order.push("ollama");
+  }
   if (process.env.GEMINI_API_KEY) order.push("gemini");
   if (process.env.NVIDIA_NIM_API_KEY) order.push("nvidia_nim");
   if (process.env.OPENROUTER_API_KEY) order.push("openrouter");

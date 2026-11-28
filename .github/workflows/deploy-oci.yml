@@ -1,50 +1,72 @@
-name: Deploy to OCI Live Server
+name: Deploy MyPrefabRoom to OCI Production
 
 on:
   push:
-    branches: ["main"]
+    branches:
+      - main
   workflow_dispatch:
 
+concurrency:
+  group: portadesign-oci-prod
+  cancel-in-progress: false
+
 jobs:
-  deploy-oci:
+  deploy:
+    name: Build & Deploy to OCI ARM64
     runs-on: ubuntu-latest
     steps:
-      - name: Check OCI SSH configuration
-        id: check
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies, generate Prisma (PG + ARM64) & build Next.js
+        env:
+          DATABASE_URL: "postgresql://portadesign:build@127.0.0.1:5432/portadesign"
+        run: |
+          npm ci --legacy-peer-deps
+          npx prisma generate
+          NODE_OPTIONS="--max-old-space-size=6144" npm run build
+          tar -czf portadesign-dist.tar.gz \
+            --exclude='prisma/*.db*' \
+            --exclude='prisma/.schema.local.prisma' \
+            .next package.json package-lock.json prisma public src/content scripts next.config.mjs deploy
+
+      - name: Check if OCI_HOST secret is configured
+        id: check_host
         env:
           OCI_HOST: ${{ secrets.OCI_HOST }}
-          OCI_USER: ${{ secrets.OCI_USER }}
-          OCI_SSH_KEY: ${{ secrets.OCI_SSH_KEY }}
         run: |
-          if [ -z "$OCI_HOST" ] || [ -z "$OCI_USER" ] || [ -z "$OCI_SSH_KEY" ]; then
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "OCI secrets (OCI_HOST, OCI_USER, OCI_SSH_KEY) not set yet — skipping SSH deploy."
+          if [ -n "$OCI_HOST" ]; then
+            echo "has_host=true" >> "$GITHUB_OUTPUT"
           else
-            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "has_host=false" >> "$GITHUB_OUTPUT"
+            echo "OCI_HOST not set yet — skipping remote deploy (build verified)."
           fi
 
-      - name: Deploy via SSH to OCI VM
-        if: steps.check.outputs.configured == 'true'
-        env:
-          OCI_HOST: ${{ secrets.OCI_HOST }}
-          OCI_USER: ${{ secrets.OCI_USER }}
-          OCI_SSH_KEY: ${{ secrets.OCI_SSH_KEY }}
-          OCI_PORT: ${{ secrets.OCI_PORT || '22' }}
-          OCI_APP_DIR: ${{ vars.OCI_APP_DIR || '/var/www/myprefabroom' }}
-        run: |
-          mkdir -p ~/.ssh
-          printf '%s\n' "$OCI_SSH_KEY" > ~/.ssh/oci_key
-          chmod 600 ~/.ssh/oci_key
-          ssh-keyscan -p "$OCI_PORT" -H "$OCI_HOST" >> ~/.ssh/known_hosts
-          ssh -i ~/.ssh/oci_key -p "$OCI_PORT" "$OCI_USER@$OCI_HOST" "bash -lc '
-            set -e
-            cd $OCI_APP_DIR
-            git fetch origin main
-            git checkout main
-            git reset --hard origin/main
-            npm ci
-            npx prisma db push
-            npm run build
-            pm2 restart myprefabroom --update-env || pm2 start npm --name myprefabroom -- start -- -p 3005
-            pm2 save
-          '"
+      - name: Upload bundle to OCI VM
+        if: steps.check_host.outputs.has_host == 'true'
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.OCI_HOST }}
+          username: ${{ secrets.OCI_USER }}
+          key: ${{ secrets.OCI_SSH_KEY }}
+          source: "portadesign-dist.tar.gz"
+          target: "/tmp"
+
+      - name: Unpack, migrate Postgres schema & reload PM2
+        if: steps.check_host.outputs.has_host == 'true'
+        uses: appleboy/ssh-action@v1.1.0
+        with:
+          host: ${{ secrets.OCI_HOST }}
+          username: ${{ secrets.OCI_USER }}
+          key: ${{ secrets.OCI_SSH_KEY }}
+          script: |
+            mkdir -p /opt/portadesign
+            tar -xzf /tmp/portadesign-dist.tar.gz -C /opt/portadesign deploy/oci-deploy.sh
+            chmod +x /opt/portadesign/deploy/oci-deploy.sh
+            /opt/portadesign/deploy/oci-deploy.sh /tmp/portadesign-dist.tar.gz

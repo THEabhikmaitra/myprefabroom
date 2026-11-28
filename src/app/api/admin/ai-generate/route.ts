@@ -19,6 +19,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Describe what modules or attributes AI should generate" }, { status: 400 });
     }
 
+    if (process.env.DISABLE_LOCAL_LLM === "true") {
+      return NextResponse.json(
+        {
+          error: "Local Ollama AI is disabled on the cloud server (DISABLE_LOCAL_LLM=true). Generate items locally or add manually.",
+          ollamaOffline: true,
+        },
+        { status: 503 }
+      );
+    }
+
     const OLLAMA_URL = process.env.OLLAMA_BASE_URL || "http://localhost:11434";
     const OLLAMA_MODEL = modelOverride || process.env.OLLAMA_MODEL || "qwen2.5";
     const safeCount = Math.min(8, Math.max(1, Number(count) || 3));

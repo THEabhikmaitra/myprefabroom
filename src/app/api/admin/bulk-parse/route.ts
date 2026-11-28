@@ -43,11 +43,12 @@ export async function POST(req: NextRequest) {
     const OLLAMA_URL = process.env.OLLAMA_BASE_URL || "http://localhost:11434";
     const OLLAMA_MODEL = process.env.OLLAMA_MODEL || "qwen2.5";
 
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000);
+    if (process.env.DISABLE_LOCAL_LLM !== "true") {
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 5000);
 
-      const prompt = `You are a 3D WebGL Portacabin Architectural Data Engineer. Parse the following catalog lines into a JSON array.
+        const prompt = `You are a 3D WebGL Portacabin Architectural Data Engineer. Parse the following catalog lines into a JSON array.
 Each object must include:
 - category: one of ["CABIN","DOOR","WINDOW","EQUIPMENT","STAIRS","POD","GLASS_TYPE","FRAME_MATERIAL","WALL_FINISH","BRAND","INSULATION"]
 - code: unique uppercase identifier with underscores
@@ -64,31 +65,32 @@ Return ONLY valid JSON array with no markdown or extra commentary.
 Text:
 ${rawText}`;
 
-      const ollamaRes = await fetch(`${OLLAMA_URL}/api/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: OLLAMA_MODEL,
-          messages: [{ role: "user", content: prompt }],
-          stream: false,
-        }),
-        signal: controller.signal,
-      });
+        const ollamaRes = await fetch(`${OLLAMA_URL}/api/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: OLLAMA_MODEL,
+            messages: [{ role: "user", content: prompt }],
+            stream: false,
+          }),
+          signal: controller.signal,
+        });
 
-      clearTimeout(timeoutId);
+        clearTimeout(timeoutId);
 
-      if (ollamaRes.ok) {
-        const ollamaJson = await ollamaRes.json();
-        const content = ollamaJson.message?.content || "";
-        const cleanJson = content.replace(/```json/g, "").replace(/```/g, "").trim();
-        const candidate = JSON.parse(cleanJson);
-        if (Array.isArray(candidate) && candidate.length > 0) {
-          parsedItems = candidate;
-          parserEngineUsed = `ollama_${OLLAMA_MODEL}`;
+        if (ollamaRes.ok) {
+          const ollamaJson = await ollamaRes.json();
+          const content = ollamaJson.message?.content || "";
+          const cleanJson = content.replace(/```json/g, "").replace(/```/g, "").trim();
+          const candidate = JSON.parse(cleanJson);
+          if (Array.isArray(candidate) && candidate.length > 0) {
+            parsedItems = candidate;
+            parserEngineUsed = `ollama_${OLLAMA_MODEL}`;
+          }
         }
+      } catch {
+        // Fall back cleanly to CSV/text parser
       }
-    } catch {
-      // Fall back cleanly to CSV/text parser
     }
 
     if (!parsedItems || parsedItems.length === 0) {
