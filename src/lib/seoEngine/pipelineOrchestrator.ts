@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { GroundedCatalogSummary, loadGroundedCatalog } from "./catalogGrounder";
-import { generateWithBestLlm } from "./llmRouter";
+import { generateWithBestLlm, hasCloudLlmConfigured } from "./llmRouter";
 import { humanizeSectionsWithAi } from "./humanizerPass";
 import { buildSchemaJsonLd } from "./guideReader";
 import { countWords, scoreSeoPost, slugifySeo } from "./complianceScorer";
@@ -462,18 +462,22 @@ export async function generateFullSeoArticle(params: {
   // Pass 2: Iterative 20-Chapter Deep Authority Generation (Zero Modulo Loop!)
   const sections: SeoSectionBlock[] = [];
   const priorHeadings: string[] = [];
+  const isCloudLlm = hasCloudLlmConfigured(params.llmConfig);
+  const localPriorityCats = new Set(["INTRO", "PLANNING", "PROBLEMS", "VERDICT"]);
 
   for (let i = 0; i < blueprint.length; i++) {
     const spec = blueprint[i];
     const deterministicCore = renderSectionBodyDeterministically(spec, keyword, targetGeo, catalog);
 
     let secBody = "";
-    // For data-exact tables/disclosures (Quick Comparison, Methodology, Vendor Profiles), anchor with deterministic truth + optional LLM narrative enrichment
-    if (
+    const shouldEnrichWithLlm =
       params.llmConfig?.provider !== "deterministic" &&
       spec.category !== "QUICK_TABLE" &&
-      spec.category !== "VENDOR_PROFILES"
-    ) {
+      spec.category !== "VENDOR_PROFILES" &&
+      (isCloudLlm || localPriorityCats.has(spec.category));
+
+    // For data-exact tables/disclosures (Quick Comparison, Methodology, Vendor Profiles), anchor with deterministic truth + optional LLM narrative enrichment
+    if (shouldEnrichWithLlm) {
       const secRes = await generateWithBestLlm(
         `You are a licensed modular construction engineer writing Chapter ${i + 1}/20 of an authoritative E-E-A-T/YMYL buyer guide for MyPrefabRoom (${geoInfo.name}).
 Write 450-650 words in clean Markdown (H3s + concrete comparison bullets/tables + internal link to [Interactive 3D Configurator](/)), zero clichés, never fabricate fake vendor ratings or awards.`,
@@ -516,6 +520,7 @@ Write 450-650 words in clean Markdown (H3s + concrete comparison bullets/tables 
       targetGeo,
       catalog,
       llmConfig: params.llmConfig,
+      skipLlm: !isCloudLlm,
     });
     enginesUsed.add(appRes.engineUsed);
     sections.push(appRes.section);
@@ -666,8 +671,9 @@ export async function buildSupplementalSection(params: {
   targetGeo: SeoGeoTarget;
   catalog: GroundedCatalogSummary;
   llmConfig?: LlmRuntimeConfig;
+  skipLlm?: boolean;
 }): Promise<{ section: SeoSectionBlock; engineUsed: string }> {
-  const { index, keyword, targetGeo, catalog, llmConfig } = params;
+  const { index, keyword, targetGeo, catalog, llmConfig, skipLlm } = params;
   const cat = SUPPLEMENTAL_CATEGORIES[(index - 1) % SUPPLEMENTAL_CATEGORIES.length];
   const secondaryCat = SUPPLEMENTAL_CATEGORIES[index % SUPPLEMENTAL_CATEGORIES.length];
   const appendixHeading = `Deep Engineering Appendix ${index}: Field Inspection, Code Compliance & Cost Control for ${keyword}`;
@@ -677,12 +683,24 @@ export async function buildSupplementalSection(params: {
     focus: "Step-by-step factory sign-off test, seam flood testing, electrical load balancing, and regional compliance checklist.",
     category: cat,
   };
+  const det = renderSectionBodyDeterministically(appSpec, keyword, targetGeo, catalog);
+  if (skipLlm || llmConfig?.provider === "deterministic") {
+    const body = `${det}\n\n${renderSectionBodyDeterministically({ ...appSpec, category: secondaryCat }, keyword, targetGeo, catalog)}`;
+    return {
+      section: {
+        id: appSpec.id,
+        heading: appendixHeading,
+        markdown: body,
+        wordCount: countWords(body),
+      },
+      engineUsed: "deterministic-grounded",
+    };
+  }
   const res = await generateWithBestLlm(
     "Write 700-900 words of technical construction inspection protocols, waterproofing verification tests, and electrical safety standards in clean Markdown.",
     `Topic: "${keyword}" (${targetGeo}). Focus: ${appendixHeading}. Grounded 20ft shell ₹${catalog.cabin20CostInr}.`,
     llmConfig
   );
-  const det = renderSectionBodyDeterministically(appSpec, keyword, targetGeo, catalog);
   const body =
     res.ok && countWords(res.text) >= 400
       ? `${res.text.trim()}\n\n${det}`

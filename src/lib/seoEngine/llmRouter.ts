@@ -110,6 +110,19 @@ async function callOpenAiCompatible(
   }
 }
 
+export function hasCloudLlmConfigured(cfg?: LlmRuntimeConfig): boolean {
+  if (cfg?.apiKey?.trim()) return true;
+  if (cfg?.provider && cfg.provider !== "auto" && cfg.provider !== "ollama" && cfg.provider !== "deterministic") {
+    return true;
+  }
+  return Boolean(
+    process.env.GEMINI_API_KEY?.trim() ||
+      process.env.NVIDIA_NIM_API_KEY?.trim() ||
+      process.env.OPENROUTER_API_KEY?.trim() ||
+      process.env.GROQ_API_KEY?.trim()
+  );
+}
+
 async function callOllama(
   model: string,
   system: string,
@@ -118,7 +131,7 @@ async function callOllama(
 ): Promise<string> {
   const baseUrl = process.env.OLLAMA_BASE_URL || "http://localhost:11434";
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 120000);
+  const timer = setTimeout(() => ctrl.abort(), 65000);
   try {
     const res = await fetch(`${baseUrl}/api/chat`, {
       method: "POST",
@@ -127,7 +140,7 @@ async function callOllama(
         model,
         stream: false,
         ...(jsonMode ? { format: "json" } : {}),
-        options: { temperature: 0.55, num_predict: 2048 },
+        options: { temperature: 0.55, num_predict: jsonMode ? 320 : 620 },
         messages: [
           { role: "system", content: system },
           { role: "user", content: user },

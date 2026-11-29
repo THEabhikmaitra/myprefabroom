@@ -198,6 +198,7 @@ export async function POST(req: NextRequest) {
           targetGeo: (row.targetGeo as SeoGeoTarget) || "GLOBAL",
           catalog,
           llmConfig: body.llmConfig,
+          skipLlm: true,
         });
         rawSections.push(sup.section);
         extraIdx++;

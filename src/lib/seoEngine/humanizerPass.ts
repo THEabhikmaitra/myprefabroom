@@ -1,5 +1,5 @@
 import { countWords } from "./complianceScorer";
-import { generateWithBestLlm } from "./llmRouter";
+import { generateWithBestLlm, hasCloudLlmConfigured } from "./llmRouter";
 import { LlmRuntimeConfig, SeoFaqItem, SeoKeyStat, SeoSectionBlock } from "./types";
 
 const FILLER_REPLACEMENTS: Array<[RegExp, string]> = [
@@ -200,19 +200,40 @@ const HUMANIZER_SYSTEM_PROMPT = [
  */
 export async function humanizeSectionsWithAi(
   sections: SeoSectionBlock[],
-  params: { keyword: string; llmConfig?: LlmRuntimeConfig }
+  params: { keyword: string; llmConfig?: LlmRuntimeConfig; maxLlmSections?: number }
 ): Promise<{ sections: SeoSectionBlock[]; engineUsed: string }> {
   const useLlm = params.llmConfig?.provider !== "deterministic";
+  const isCloud = hasCloudLlmConfigured(params.llmConfig);
+  // CPU local Ollama runs ~5-6 tok/s; cap LLM section rewrites so polish completes in <60s instead of timing out across 20+ chapters
+  const maxRewrites = params.maxLlmSections ?? (isCloud ? 8 : 2);
   const engines = new Set<string>();
   const out: SeoSectionBlock[] = [];
+  let rewritesAttempted = 0;
 
-  for (const sec of sections) {
+  // Prefer non-table narrative sections (first + last) for LLM rewrite so Markdown comparison tables stay untouched
+  const rewriteCandidates = new Set<number>();
+  if (useLlm && maxRewrites > 0) {
+    const nonTableIndices = sections
+      .map((s, idx) => ({ idx, hasTable: (s.markdown || "").includes("|---") }))
+      .filter((x) => !x.hasTable)
+      .map((x) => x.idx);
+    if (nonTableIndices.length > 0) rewriteCandidates.add(nonTableIndices[0]);
+    if (nonTableIndices.length > 1) rewriteCandidates.add(nonTableIndices[nonTableIndices.length - 1]);
+    for (const idx of nonTableIndices) {
+      if (rewriteCandidates.size >= maxRewrites) break;
+      rewriteCandidates.add(idx);
+    }
+  }
+
+  for (let i = 0; i < sections.length; i++) {
+    const sec = sections[i];
     let md = sec.markdown;
 
-    if (useLlm) {
+    if (useLlm && rewriteCandidates.has(i) && rewritesAttempted < maxRewrites) {
+      rewritesAttempted++;
       const res = await generateWithBestLlm(
         HUMANIZER_SYSTEM_PROMPT,
-        `Topic: "${params.keyword}". Section: "${sec.heading}".\n\nPolish this Markdown section:\n\n${sec.markdown}`,
+        `Topic: "${params.keyword}". Section: "${sec.heading}".\n\nPolish this Markdown section:\n\n${sec.markdown.slice(0, 3200)}`,
         params.llmConfig
       );
       engines.add(res.engineUsed);

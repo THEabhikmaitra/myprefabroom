@@ -308,10 +308,13 @@ export const AdminSeoEnginePanel: React.FC<{
   const handleAiHumanizeAll = async () => {
     if (!selectedPostId) return;
     setHumanizing(true);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 180000);
     try {
       const res = await fetch("/api/admin/seo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: ctrl.signal,
         body: JSON.stringify({
           action: "AI_HUMANIZE_POST",
           postId: selectedPostId,
@@ -332,8 +335,11 @@ export const AdminSeoEnginePanel: React.FC<{
         `AI Editorial Pass (${data.engineUsed}): Grade ${data.post.qualityAudit.grade} (${data.post.qualityAudit.pct}%)`
       );
     } catch (err: any) {
-      onNotify(`AI Humanize Error: ${err.message}`);
+      onNotify(
+        `AI Humanize Error: ${err?.name === "AbortError" ? "Request timed out after 3 minutes." : err.message}`
+      );
     } finally {
+      clearTimeout(timer);
       setHumanizing(false);
     }
   };
