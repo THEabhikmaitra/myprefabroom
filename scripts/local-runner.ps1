@@ -25,6 +25,15 @@ if ($Mode -eq "server") {
     $ServerLog = Join-Path $LogsDir "local-server.log"
     $NextDir = Join-Path $RootDir ".next"
 
+    # Stop any prior MyPrefabRoom local Next.js server / cmd wrapper holding port 3005 or log lock
+    Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+        Where-Object {
+            ($_.Name -eq "node.exe" -and $_.CommandLine -like "*$RootDir*next*start*") -or
+            ($_.Name -eq "cmd.exe" -and $_.CommandLine -like "*$RootDir*local-server.log*")
+        } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Start-Sleep -Milliseconds 500
+
     Add-Content -Path $ServerLog -Value "[$((Get-Date).ToString('o'))] Starting local server runner in $RootDir on port 3005..."
 
     if (-not (Test-Path $NextDir)) {
