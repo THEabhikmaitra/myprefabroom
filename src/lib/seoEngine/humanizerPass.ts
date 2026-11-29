@@ -45,12 +45,46 @@ const CONTRACTION_REPLACEMENTS: Array<[RegExp, string]> = [
   [/\bthat is\b/g, "that's"],
 ];
 
+const ZONE_READABLE_MAP: Record<string, string> = {
+  ROOF_TOP: "rooftop",
+  FLOOR_INTERIOR: "interior floor",
+  WALL_EXTERIOR: "exterior wall",
+  WALL_INTERIOR: "interior wall",
+  STAIRS_EXTERNAL: "external staircase",
+  PERIMETER_EDGE: "perimeter edge",
+};
+
+function stripRawUnderscoresFromText(input: string): string {
+  const preserved: string[] = [];
+  // Preserve URLs and markdown link targets so underscores in URLs are never altered
+  let s = input.replace(/(\]\([^)]+\)|https?:\/\/[^\s)>]+)/g, (m) => {
+    preserved.push(m);
+    return `\u0001U${preserved.length - 1}\u0002`;
+  });
+
+  // Drop trailing parenthesized raw database codes like " (`CABIN_20FT`)" or " (CABIN_20FT)"
+  s = s.replace(/\s*\(\s*`?[A-Z0-9]+(?:_[A-Z0-9]+)+`?\s*\)/g, "");
+  // Convert known zone enums cleanly (with or without backticks)
+  s = s.replace(/`?([A-Z]+_[A-Z_]+)`?/g, (full, code: string) => {
+    if (ZONE_READABLE_MAP[code]) return ZONE_READABLE_MAP[code];
+    if (/^[A-Z0-9]+(?:_[A-Z0-9]+)+$/.test(code)) {
+      return code.toLowerCase().replace(/_/g, " ");
+    }
+    return full;
+  });
+  // Unwrap markdown _italic_ wrappers and convert any remaining prose underscore tokens to plain spaces
+  s = s.replace(/(^|[\s(])_([^_\n]+)_(?=[\s).,!?:;]|$)/g, "$1$2");
+  s = s.replace(/_/g, " ");
+
+  return s.replace(/\u0001U(\d+)\u0002/g, (_, idx) => preserved[Number(idx)] || "");
+}
+
 /**
  * Strips AI typography tells: em-dashes (—), en-dashes (–), unicode arrows (→),
- * star symbols (★/☆), and decorative emojis.
+ * star symbols (★/☆), raw code underscores (_), and decorative emojis.
  */
 export function stripAiTypographyAndIcons(text: string): string {
-  return String(text || "")
+  const cleaned = String(text || "")
     // Replace star ratings like ★★★★★ Excellent -> Excellent
     .replace(/[★☆]{2,}\s*/g, "")
     .replace(/[★☆✅✓✗❌⚠🔴🟡🟢🎯📊▶]/g, "")
@@ -65,8 +99,9 @@ export function stripAiTypographyAndIcons(text: string): string {
     .replace(/–/g, "-")
     // Clean any double punctuation created by replacements
     .replace(/,\s*,/g, ",")
-    .replace(/:\s*:/g, ":")
-    .replace(/\s{2,}/g, " ");
+    .replace(/:\s*:/g, ":");
+
+  return stripRawUnderscoresFromText(cleaned).replace(/\s{2,}/g, " ");
 }
 
 function splitLongProseLine(line: string): string {
@@ -156,7 +191,7 @@ export function humanizeMarkdownDeterministic(markdown: string): string {
     const linkTokens: string[] = [];
     line = line.replace(/\[[^\]]+\]\([^)]+\)/g, (m) => {
       linkTokens.push(m);
-      return `__LINK_TOKEN_${linkTokens.length - 1}__`;
+      return `\u0001LNK${linkTokens.length - 1}\u0002`;
     });
 
     for (const [pattern, replacement] of CONTRACTION_REPLACEMENTS) {
@@ -171,7 +206,7 @@ export function humanizeMarkdownDeterministic(markdown: string): string {
     line = splitLongProseLine(line);
     line = stripAiTypographyAndIcons(line);
 
-    line = line.replace(/__LINK_TOKEN_(\d+)__/g, (_, idx) => linkTokens[Number(idx)] || "");
+    line = line.replace(/\u0001LNK(\d+)\u0002/g, (_, idx) => linkTokens[Number(idx)] || "");
     return line;
   });
 
@@ -203,6 +238,7 @@ const HUMANIZER_SYSTEM_PROMPT = [
   "5. Zero AI filler ('it is important to note', 'in order to', 'delve', 'landscape', 'testament').",
   "6. NEVER use em-dashes (—), en-dashes (–), unicode arrows (→), star icons (★/☆), emojis, or horizontal rule lines (---, ***, ___, <hr>). Use standard hyphens (-), commas, or periods.",
   "7. Never invent prices, ratings, or citations. Keep every Markdown table and URL unchanged.",
+  "8. NEVER use underscores (_) or raw code tokens (no snake_case or UPPER_CASE_ENUMS like ROOF_TOP or CABIN_20FT). Always write natural English words.",
 ].join("\n");
 
 const TRANSITION_INJECTIONS: string[] = [
