@@ -27,10 +27,13 @@ jobs:
       - name: Install dependencies, generate Prisma (PG + ARM64) & build Next.js
         env:
           DATABASE_URL: "postgresql://portadesign:build@127.0.0.1:5432/portadesign"
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://myprefabroom.com' }}
+          NEXT_PUBLIC_ADSENSE_CLIENT: ${{ vars.NEXT_PUBLIC_ADSENSE_CLIENT || '' }}
         run: |
           npm ci --legacy-peer-deps
           npx prisma generate
           NODE_OPTIONS="--max-old-space-size=6144" npm run build
+          ./node_modules/.bin/esbuild prisma/bootstrap.ts --bundle --platform=node --format=esm --packages=external --alias:@=./src --outfile=prisma/bootstrap.mjs
           tar -czf portadesign-dist.tar.gz \
             --exclude='prisma/*.db*' \
             --exclude='prisma/.schema.local.prisma' \

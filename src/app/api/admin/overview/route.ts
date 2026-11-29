@@ -68,17 +68,19 @@ export async function GET() {
     let ollamaOnline = false;
     let ollamaModels: string[] = [];
 
-    try {
-      const controller = new AbortController();
-      const t = setTimeout(() => controller.abort(), 1500);
-      const res = await fetch(`${OLLAMA_URL}/api/tags`, { signal: controller.signal });
-      clearTimeout(t);
-      if (res.ok) {
-        const json = await res.json();
-        ollamaOnline = true;
-        ollamaModels = Array.isArray(json.models) ? json.models.map((m: any) => m.name) : [];
-      }
-    } catch {}
+    if (process.env.DISABLE_LOCAL_LLM !== "true") {
+      try {
+        const controller = new AbortController();
+        const t = setTimeout(() => controller.abort(), 1500);
+        const res = await fetch(`${OLLAMA_URL}/api/tags`, { signal: controller.signal });
+        clearTimeout(t);
+        if (res.ok) {
+          const json = await res.json();
+          ollamaOnline = true;
+          ollamaModels = Array.isArray(json.models) ? json.models.map((m: any) => m.name) : [];
+        }
+      } catch {}
+    }
 
     const quotesGmv = quotes.reduce((sum, q) => sum + (q.negotiatedTotal || 0), 0);
     const totalImpressions = vendorAdStats._sum.adImpressions || 0;

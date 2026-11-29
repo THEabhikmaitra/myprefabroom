@@ -24,6 +24,7 @@
 *.db
 *.db-journal
 prisma/.schema.local.prisma
+prisma/bootstrap.mjs
 dist.tar.gz
 portadesign-dist.tar.gz
 

@@ -50,7 +50,7 @@ async function bootstrap() {
       console.log(`Created Admin user from env: ${adminEmail}`);
     }
   } else {
-    console.log("No ADMIN_EMAIL/ADMIN_PASSWORD env set; use /auth/signin First-Time Admin Setup UI.");
+    console.log("No ADMIN_EMAIL/ADMIN_PASSWORD env set; first user to sign in with Google at /auth/signin automatically receives ADMIN role.");
   }
 
   // 4. Core Structural Modules & ISO Standards (only inserted if catalog is empty)

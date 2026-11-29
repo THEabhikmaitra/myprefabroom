@@ -6,6 +6,16 @@ set -euo pipefail
 APP_DIR="/opt/portadesign"
 UPLOADS_DIR="/opt/portadesign-uploads"
 TARBALL="${1:-/tmp/portadesign-dist.tar.gz}"
+
+if [ ! -f "${APP_DIR}/.env" ]; then
+  echo "ERROR: ${APP_DIR}/.env missing. Create it from .env.example before running deploy.sh"
+  exit 1
+fi
+
+set -a
+source "${APP_DIR}/.env"
+set +a
+
 PORT="${PORT:-3011}"
 
 mkdir -p "${APP_DIR}" "${UPLOADS_DIR}/previews" "${UPLOADS_DIR}/catalog"
@@ -33,17 +43,11 @@ if [ -d "${APP_DIR}/public/uploads" ] && [ ! -L "${APP_DIR}/public/uploads" ]; t
 fi
 ln -sfn "${UPLOADS_DIR}" "${APP_DIR}/public/uploads"
 
-if [ ! -f "${APP_DIR}/.env" ]; then
-  echo "ERROR: ${APP_DIR}/.env missing. Create it from .env.example before running deploy.sh"
-  exit 1
-fi
-
-set -a
-source "${APP_DIR}/.env"
-set +a
-
 npm ci --omit=dev --legacy-peer-deps --no-audit --no-fund
 npx prisma db push
+if [ -f "${APP_DIR}/prisma/bootstrap.mjs" ]; then
+  node "${APP_DIR}/prisma/bootstrap.mjs"
+fi
 
 if pm2 describe portadesign >/dev/null 2>&1; then
   pm2 reload portadesign --update-env

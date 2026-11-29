@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useStudioStore } from "@/store/useStudioStore";
+import { GoogleAuthPrompt } from "./GoogleAuthPrompt";
 import { X, Save, Globe, Lock, Copy, Check, ExternalLink, Loader2, MessageCircle } from "lucide-react";
 
 interface SaveDesignModalProps {
@@ -25,8 +26,6 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [needsAuth, setNeedsAuth] = useState(false);
-  const [authEmail, setAuthEmail] = useState("");
-  const [authPassword, setAuthPassword] = useState("");
 
   if (!isOpen) return null;
 
@@ -61,41 +60,15 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
         snapshotBase64: snapshotDataUrl,
       };
 
-      let res = await fetch("/api/designs", {
+      const res = await fetch("/api/designs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(bodyPayload),
       });
 
       if (res.status === 401) {
-        if (!authEmail.trim() || authPassword.length < 6) {
-          setNeedsAuth(true);
-          throw new Error("Sign in or enter email + 6-char password below to save & get your link.");
-        }
-        await fetch("/api/auth/register", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: authEmail.trim(),
-            password: authPassword,
-            name: authEmail.split("@")[0],
-            accountType: "BUYER",
-          }),
-        });
-        const signRes = await signIn("credentials", {
-          email: authEmail.trim(),
-          password: authPassword,
-          redirect: false,
-        });
-        if (signRes?.error) {
-          setNeedsAuth(true);
-          throw new Error(signRes.error);
-        }
-        res = await fetch("/api/designs", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(bodyPayload),
-        });
+        setNeedsAuth(true);
+        return;
       }
 
       const data = await res.json();
@@ -219,28 +192,11 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
             )}
 
             {needsAuth && (
-              <div className="p-3 rounded-xl bg-slate-800/80 border border-emerald-500/40 space-y-2">
-                <div className="text-[11px] font-bold text-emerald-300">
-                  Quick Account (Sign In or Auto-Create)
-                </div>
-                <input
-                  type="email"
-                  required
-                  placeholder="Your Email"
-                  value={authEmail}
-                  onChange={(e) => setAuthEmail(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white"
-                />
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  placeholder="Password (min 6 chars)"
-                  value={authPassword}
-                  onChange={(e) => setAuthPassword(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white"
-                />
-              </div>
+              <GoogleAuthPrompt
+                title="Sign in with Google to save & share"
+                description="Sign in once with Google so your room design and shareable link are saved to your account."
+                onContinue={() => signIn("google", { callbackUrl: window.location.href })}
+              />
             )}
 
             <div>

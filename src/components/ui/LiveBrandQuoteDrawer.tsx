@@ -6,6 +6,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { useStudioStore } from "@/store/useStudioStore";
+import { GoogleAuthPrompt } from "./GoogleAuthPrompt";
 import {
   X,
   Tag,
@@ -75,7 +76,6 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
   const [formError, setFormError] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
   const [needsAuth, setNeedsAuth] = useState(false);
-  const [accountPassword, setAccountPassword] = useState("");
 
   // Fetch live SQLite-calculated quotes whenever drawer opens or logistics/scene changes
   useEffect(() => {
@@ -198,43 +198,15 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
         logistics,
       };
 
-      let res = await fetch("/api/quotes", {
+      const res = await fetch("/api/quotes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
 
       if (res.status === 401) {
-        if (!customerContact.email.trim() || accountPassword.length < 6) {
-          setNeedsAuth(true);
-          throw new Error("Please enter Email and create/enter a 6+ char Password below to submit your inquiry.");
-        }
-        // Try creating account (ignores 409 conflict if already exists), then signIn
-        await fetch("/api/auth/register", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: customerContact.email.trim(),
-            password: accountPassword,
-            name: customerContact.fullName.trim(),
-            phone: customerContact.phone.trim(),
-            accountType: "BUYER",
-          }),
-        });
-        const signRes = await signIn("credentials", {
-          email: customerContact.email.trim(),
-          password: accountPassword,
-          redirect: false,
-        });
-        if (signRes?.error) {
-          setNeedsAuth(true);
-          throw new Error(signRes.error);
-        }
-        res = await fetch("/api/quotes", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
+        setNeedsAuth(true);
+        return;
       }
 
       const data = await res.json();
@@ -372,23 +344,11 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
                 </div>
                 <input
                   type="email"
-                  required={needsAuth}
-                  placeholder={needsAuth ? "Email Address (Required to track quote) *" : "Email (for tracking your quote)"}
+                  placeholder="Email (for tracking your quote)"
                   value={customerContact.email}
                   onChange={(e) => updateCustomerContact({ email: e.target.value })}
                   className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"
                 />
-                {needsAuth && (
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    placeholder="Account Password (6+ chars — signs in or creates account) *"
-                    value={accountPassword}
-                    onChange={(e) => setAccountPassword(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-900 border border-emerald-500/60 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"
-                  />
-                )}
               </div>
 
               {/* 2. Delivery vs Self-Pickup */}
@@ -550,6 +510,14 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
                   className="px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"
                 />
               </div>
+
+              {needsAuth && (
+                <GoogleAuthPrompt
+                  title="Sign in with Google to send your quote request"
+                  description="Sign in once with Google so makers can respond and you can track your quote status."
+                  onContinue={() => signIn("google", { callbackUrl: window.location.href })}
+                />
+              )}
 
               <button
                 type="submit"
