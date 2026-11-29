@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("server", "autopublish")]
+    [ValidateSet("server", "autopublish", "ollama")]
     [string]$Mode
 )
 
@@ -46,6 +46,22 @@ if ($Mode -eq "server") {
     }
 
     & cmd.exe /c "set PORT=3005&& npm.cmd run start >> `"$ServerLog`" 2>&1"
+    exit $LASTEXITCODE
+}
+
+if ($Mode -eq "ollama") {
+    $OllamaExe = Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe"
+    $OllamaLog = Join-Path $LogsDir "ollama-serve.log"
+    if (-not (Test-Path $OllamaExe)) {
+        Add-Content -Path $OllamaLog -Value "[$((Get-Date).ToString('o'))] ollama.exe not found at $OllamaExe"
+        exit 1
+    }
+    Get-CimInstance Win32_Process -Filter "Name='ollama.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -like "*serve*" } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Start-Sleep -Milliseconds 300
+    Add-Content -Path $OllamaLog -Value "[$((Get-Date).ToString('o'))] Starting headless ollama serve..."
+    & cmd.exe /c "`"$OllamaExe`" serve >> `"$OllamaLog`" 2>&1"
     exit $LASTEXITCODE
 }
 

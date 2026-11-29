@@ -500,39 +500,25 @@ Write 450-650 words in clean Markdown (H3s + concrete comparison bullets/tables 
     priorHeadings.push(spec.heading);
   }
 
-  // Build 40+ Clustered AEO/GEO Questions
+  // Build 50+ Clustered AEO/GEO Questions
   const faqs = buildClusteredAeoFaqs(keyword, catalog);
 
-  // If custom minWords was set super high (e.g. 12,000+), allow distinct regional expansion appendix cleanly without repeating identical prose
-  const getRunningWords = (secs: SeoSectionBlock[]) =>
+  // Measure prose words only (excluding FAQs) so Pillar posts hit qualityAuditor >=8,500 prose floor
+  const getRunningProseWords = (secs: SeoSectionBlock[]) =>
     countWords(tldrAnswer) +
-    secs.reduce((s, x) => s + x.wordCount + countWords(x.heading), 0) +
-    faqs.reduce((s, f) => s + countWords(f.question) + countWords(f.answer), 0);
+    secs.reduce((s, x) => s + countWords(x.heading) + x.wordCount, 0);
 
   let appendixNum = 1;
-  while (getRunningWords(sections) < minWords && appendixNum <= 5) {
-    const appendixHeading = `Deep Appendix ${appendixNum}: Extended Field Inspection & Cost-Control Protocols for ${keyword}`;
-    const appSpec: BlueprintSectionSpec = {
-      id: `sec-app-${appendixNum}`,
-      heading: appendixHeading,
-      focus: "Step-by-step factory sign-off test, seam flood testing, electrical load balancing, and regional compliance checklist.",
-      category: appendixNum % 2 === 0 ? "MAINTENANCE" : "ELIGIBILITY",
-    };
-    const res = await generateWithBestLlm(
-      "Write 700-900 words of technical construction inspection protocols, waterproofing verification tests, and electrical safety standards in clean Markdown.",
-      `Topic: "${keyword}" (${targetGeo}). Focus: ${appendixHeading}. Grounded 20ft shell ₹${catalog.cabin20CostInr}.`,
-      params.llmConfig
-    );
-    enginesUsed.add(res.engineUsed);
-    const det = renderSectionBodyDeterministically(appSpec, keyword, targetGeo, catalog);
-    const body = res.ok && countWords(res.text) >= 400 ? `${res.text.trim()}\n\n${det}` : `${det}\n\n${renderSectionBodyDeterministically({ ...appSpec, category: "CHECKLIST" }, keyword, targetGeo, catalog)}`;
-
-    sections.push({
-      id: appSpec.id,
-      heading: appendixHeading,
-      markdown: body,
-      wordCount: countWords(body),
+  while (getRunningProseWords(sections) < minWords && appendixNum <= 8) {
+    const appRes = await buildSupplementalSection({
+      index: appendixNum,
+      keyword,
+      targetGeo,
+      catalog,
+      llmConfig: params.llmConfig,
     });
+    enginesUsed.add(appRes.engineUsed);
+    sections.push(appRes.section);
     appendixNum++;
   }
 
@@ -659,6 +645,57 @@ Write 450-650 words in clean Markdown (H3s + concrete comparison bullets/tables 
     wordCount: saved.wordCount,
     engineUsed: Array.from(enginesUsed).join(", "),
     scoreTotal: finalScore.total,
+  };
+}
+
+const SUPPLEMENTAL_CATEGORIES: BlueprintSectionSpec["category"][] = [
+  "MAINTENANCE",
+  "ELIGIBILITY",
+  "PLANNING",
+  "PROBLEMS",
+  "FINANCING",
+  "CHECKLIST",
+  "SCENARIOS",
+  "DECISION",
+];
+
+/** Builds a supplemental technical section to satisfy Pillar prose word floors without duplicating text. */
+export async function buildSupplementalSection(params: {
+  index: number;
+  keyword: string;
+  targetGeo: SeoGeoTarget;
+  catalog: GroundedCatalogSummary;
+  llmConfig?: LlmRuntimeConfig;
+}): Promise<{ section: SeoSectionBlock; engineUsed: string }> {
+  const { index, keyword, targetGeo, catalog, llmConfig } = params;
+  const cat = SUPPLEMENTAL_CATEGORIES[(index - 1) % SUPPLEMENTAL_CATEGORIES.length];
+  const secondaryCat = SUPPLEMENTAL_CATEGORIES[index % SUPPLEMENTAL_CATEGORIES.length];
+  const appendixHeading = `Deep Engineering Appendix ${index}: Field Inspection, Code Compliance & Cost Control for ${keyword}`;
+  const appSpec: BlueprintSectionSpec = {
+    id: `sec-app-${index}-${Date.now()}`,
+    heading: appendixHeading,
+    focus: "Step-by-step factory sign-off test, seam flood testing, electrical load balancing, and regional compliance checklist.",
+    category: cat,
+  };
+  const res = await generateWithBestLlm(
+    "Write 700-900 words of technical construction inspection protocols, waterproofing verification tests, and electrical safety standards in clean Markdown.",
+    `Topic: "${keyword}" (${targetGeo}). Focus: ${appendixHeading}. Grounded 20ft shell ₹${catalog.cabin20CostInr}.`,
+    llmConfig
+  );
+  const det = renderSectionBodyDeterministically(appSpec, keyword, targetGeo, catalog);
+  const body =
+    res.ok && countWords(res.text) >= 400
+      ? `${res.text.trim()}\n\n${det}`
+      : `${det}\n\n${renderSectionBodyDeterministically({ ...appSpec, category: secondaryCat }, keyword, targetGeo, catalog)}`;
+
+  return {
+    section: {
+      id: appSpec.id,
+      heading: appendixHeading,
+      markdown: body,
+      wordCount: countWords(body),
+    },
+    engineUsed: res.engineUsed,
   };
 }
 

@@ -6,7 +6,11 @@ import { prisma } from "@/lib/prisma";
 import { requireRole, logAdminAction } from "@/lib/authGuard";
 import { detectLlmProviders, generateWithBestLlm, isLocalSeoEngineAllowed } from "@/lib/seoEngine/llmRouter";
 import { GLOBAL_PREFAB_TOPICS } from "@/lib/seoEngine/defaultTopics";
-import { appendDeepSectionToPost, generateFullSeoArticle } from "@/lib/seoEngine/pipelineOrchestrator";
+import {
+  appendDeepSectionToPost,
+  buildSupplementalSection,
+  generateFullSeoArticle,
+} from "@/lib/seoEngine/pipelineOrchestrator";
 import { loadGroundedCatalog } from "@/lib/seoEngine/catalogGrounder";
 import { countWords, scoreSeoPost, slugifySeo } from "@/lib/seoEngine/complianceScorer";
 import { getGuidesStorageDir, mapDbPostToBundle } from "@/lib/seoEngine/guideReader";
@@ -176,17 +180,38 @@ export async function POST(req: NextRequest) {
       if (!row) return NextResponse.json({ error: "Post not found" }, { status: 404 });
 
       const bundle = mapDbPostToBundle(row);
-      const rawSections: SeoSectionBlock[] = Array.isArray(body.sections) ? body.sections : bundle.sections;
+      const rawSections: SeoSectionBlock[] = Array.isArray(body.sections) ? [...body.sections] : [...bundle.sections];
+      const catalog = await loadGroundedCatalog((row.targetGeo as SeoGeoTarget) || "GLOBAL");
+
+      const draftTldr = typeof body.tldrAnswer === "string" ? body.tldrAnswer : bundle.tldrAnswer;
+      const targetProseFloor = row.clusterRole === "PILLAR" ? 8500 : 5000;
+      const countProse = (secs: SeoSectionBlock[]) =>
+        countWords(
+          [draftTldr, ...secs.map((s) => `## ${s.heading}\n\n${s.markdown}`)].join("\n\n")
+        );
+
+      let extraIdx = 1;
+      while (countProse(rawSections) < targetProseFloor && extraIdx <= 6) {
+        const sup = await buildSupplementalSection({
+          index: rawSections.length + extraIdx,
+          keyword: bundle.keyword,
+          targetGeo: (row.targetGeo as SeoGeoTarget) || "GLOBAL",
+          catalog,
+          llmConfig: body.llmConfig,
+        });
+        rawSections.push(sup.section);
+        extraIdx++;
+      }
+
       const humanPass = await humanizeSectionsWithAi(rawSections, {
         keyword: bundle.keyword,
         llmConfig: body.llmConfig,
       });
-      const catalog = await loadGroundedCatalog((row.targetGeo as SeoGeoTarget) || "GLOBAL");
       const compiled = compileHumanizedPostFields({
         title: typeof body.title === "string" ? body.title : bundle.title,
         metaTitle: typeof body.metaTitle === "string" ? body.metaTitle : bundle.metaTitle,
         metaDesc: typeof body.metaDesc === "string" ? body.metaDesc : bundle.metaDesc,
-        tldrAnswer: typeof body.tldrAnswer === "string" ? body.tldrAnswer : bundle.tldrAnswer,
+        tldrAnswer: draftTldr,
         sections: humanPass.sections,
         faqs: bundle.faqs || [],
         keyStats: bundle.keyStats || [],

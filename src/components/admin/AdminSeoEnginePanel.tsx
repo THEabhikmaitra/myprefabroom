@@ -427,6 +427,12 @@ export const AdminSeoEnginePanel: React.FC<{
             <label className="block text-[10px] text-slate-400 mb-1">Model Override (Optional)</label>
             <input
               type="text"
+              name="seo-llm-model-override"
+              autoComplete="off"
+              data-lpignore="true"
+              data-1p-ignore="true"
+              readOnly
+              onFocus={(e) => e.currentTarget.removeAttribute("readonly")}
               placeholder="qwen2.5:3b | llama-3.3-70b-instruct"
               value={modelName}
               onChange={(e) => setModelName(e.target.value)}
@@ -437,6 +443,12 @@ export const AdminSeoEnginePanel: React.FC<{
             <label className="block text-[10px] text-slate-400 mb-1">Optional Session API Key (NIM / Gemini)</label>
             <input
               type="password"
+              name="seo-session-api-key"
+              autoComplete="new-password"
+              data-lpignore="true"
+              data-1p-ignore="true"
+              readOnly
+              onFocus={(e) => e.currentTarget.removeAttribute("readonly")}
               placeholder="Leave blank to use .env or local Ollama"
               value={runtimeApiKey}
               onChange={(e) => setRuntimeApiKey(e.target.value)}
