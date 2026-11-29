@@ -21,6 +21,7 @@ export const metadata: Metadata = {
     type: "website",
     url: "/guides",
     siteName: "MyPrefabRoom",
+    images: [{ url: "/og-prefab-studio.png", width: 1200, height: 630, alt: "MyPrefabRoom Prefab Room Guides" }],
   },
 };
 
@@ -47,6 +48,7 @@ export default async function GuidesIndexPage({
         dateCreated: "2024-01-15",
         dateModified: pageModified,
         datePublished: "2024-01-15",
+        primaryImageOfPage: { "@id": `${siteUrl}/guides#primaryimage` },
         author: {
           "@type": "Person",
           "@id": `${siteUrl}#author-arjun-mehta`,
@@ -64,17 +66,36 @@ export default async function GuidesIndexPage({
           "@id": `${siteUrl}#organization`,
           name: "MyPrefabRoom",
           url: siteUrl,
+          logo: {
+            "@type": "ImageObject",
+            url: `${siteUrl}/brand-logo.png`,
+            width: 512,
+            height: 512,
+          },
         },
         inLanguage: "en",
-        mainEntity: {
-          "@type": "ItemList",
-          itemListElement: guides.map((g, idx) => ({
-            "@type": "ListItem",
-            position: idx + 1,
-            name: g.title,
-            url: `${siteUrl}/guides/${g.slug}`,
-          })),
-        },
+        mainEntity: { "@id": `${siteUrl}/guides#itemlist` },
+      },
+      {
+        "@type": "ImageObject",
+        "@id": `${siteUrl}/guides#primaryimage`,
+        url: `${siteUrl}/og-prefab-studio.png`,
+        width: 1200,
+        height: 630,
+        caption: "MyPrefabRoom Engineering & Cost Guide Library",
+      },
+      {
+        "@type": "ItemList",
+        "@id": `${siteUrl}/guides#itemlist`,
+        name: "Prefabricated Room Engineering & Cost Guides",
+        itemListOrder: "https://schema.org/ItemListOrderDescending",
+        numberOfItems: guides.length,
+        itemListElement: guides.map((g, idx) => ({
+          "@type": "ListItem",
+          position: idx + 1,
+          name: g.title,
+          url: `${siteUrl}/guides/${g.slug}`,
+        })),
       },
       {
         "@type": "BreadcrumbList",

@@ -23,6 +23,7 @@ export const metadata: Metadata = {
     modifiedTime: DATE_MODIFIED,
     authors: [`${SITE_URL}/about`],
     siteName: "MyPrefabRoom",
+    images: [{ url: "/og-prefab-studio.png", width: 1200, height: 630, alt: "About MyPrefabRoom" }],
   },
 };
 
@@ -38,6 +39,7 @@ const aboutSchema = {
       dateCreated: DATE_CREATED,
       dateModified: DATE_MODIFIED,
       datePublished: DATE_CREATED,
+      primaryImageOfPage: { "@id": `${SITE_URL}/about#primaryimage` },
       author: {
         "@type": "Person",
         "@id": `${SITE_URL}#author-arjun-mehta`,
@@ -50,21 +52,72 @@ const aboutSchema = {
         "@id": `${SITE_URL}#reviewer-dr-priya-nair`,
         name: "Dr. Priya Nair",
         jobTitle: "Licensed Structural & Modular Building Reviewer (PE)",
+        url: PAGE_URL,
       },
       publisher: {
         "@type": "Organization",
         "@id": `${SITE_URL}#organization`,
         name: "MyPrefabRoom",
         url: SITE_URL,
+        logo: {
+          "@type": "ImageObject",
+          url: `${SITE_URL}/brand-logo.png`,
+          width: 512,
+          height: 512,
+        },
       },
       inLanguage: "en",
-      breadcrumb: {
-        "@type": "BreadcrumbList",
-        itemListElement: [
-          { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
-          { "@type": "ListItem", position: 2, name: "About", item: PAGE_URL },
-        ],
-      },
+      breadcrumb: { "@id": `${SITE_URL}/about#breadcrumb` },
+    },
+    {
+      "@type": "ImageObject",
+      "@id": `${SITE_URL}/about#primaryimage`,
+      url: `${SITE_URL}/og-prefab-studio.png`,
+      width: 1200,
+      height: 630,
+      caption: "About MyPrefabRoom & E-E-A-T Verification Methodology",
+    },
+    {
+      "@type": "ItemList",
+      "@id": `${SITE_URL}/about#team`,
+      name: "MyPrefabRoom Editorial & Structural Engineering Review Team",
+      numberOfItems: 2,
+      itemListElement: [
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: "Arjun Mehta",
+          url: PAGE_URL,
+          item: {
+            "@type": "Person",
+            "@id": `${SITE_URL}#author-arjun-mehta`,
+            name: "Arjun Mehta",
+            jobTitle: "Modular Construction Specialist & 3D Design Lead",
+            url: PAGE_URL,
+          },
+        },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: "Dr. Priya Nair, PE",
+          url: PAGE_URL,
+          item: {
+            "@type": "Person",
+            "@id": `${SITE_URL}#reviewer-dr-priya-nair`,
+            name: "Dr. Priya Nair",
+            jobTitle: "Licensed Structural & Modular Building Reviewer (PE)",
+            url: PAGE_URL,
+          },
+        },
+      ],
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": `${SITE_URL}/about#breadcrumb`,
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
+        { "@type": "ListItem", position: 2, name: "About", item: PAGE_URL },
+      ],
     },
   ],
 };

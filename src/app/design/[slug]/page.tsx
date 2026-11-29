@@ -90,26 +90,65 @@ export default async function PublicDesignPage({ params }: Props) {
     console.error("JSON parse error:", e);
   }
 
-  // JSON-LD Structured Schema for Search Engines (Product / Architecture Model)
-  const jsonLd = {
-    "@context": "https://schema.org/",
-    "@type": "Product",
-    name: design.title,
-    description: design.description,
-    image: design.previewImage || "https://porta.local/preview.png",
-    sku: `PORTA-${design.slug.toUpperCase()}`,
-    offers: {
-      "@type": "Offer",
-      priceCurrency: "INR",
-      price: bomData.totalCost || 350000,
-      itemCondition: "https://schema.org/NewCondition",
-      availability: "https://schema.org/InStock",
-      seller: {
-        "@type": "Organization",
-        name: "Verified MyPrefabRoom Modular Fabricators",
+  // JSON-LD Structured Schema for Search Engines (Product + BOM ItemList + BreadcrumbList)
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://myprefabroom.com").replace(/\/$/, "");
+  const designUrl = `${siteUrl}/design/${design.slug}`;
+  const rawImg = design.previewImage || "/og-prefab-studio.png";
+  const resolvedImg = rawImg.startsWith("http") ? rawImg : `${siteUrl}${rawImg.startsWith("/") ? "" : "/"}${rawImg}`;
+
+  const bomItems = Array.isArray(bomData?.items) ? bomData.items.slice(0, 20) : [];
+  const jsonLdGraph: Record<string, any>[] = [
+    {
+      "@type": "Product",
+      "@id": `${designUrl}#product`,
+      name: design.title,
+      description: design.description,
+      image: resolvedImg,
+      sku: `PORTA-${design.slug.toUpperCase()}`,
+      brand: { "@type": "Brand", name: "MyPrefabRoom" },
+      offers: {
+        "@type": "Offer",
+        priceCurrency: "INR",
+        price: bomData.totalCost || 350000,
+        itemCondition: "https://schema.org/NewCondition",
+        availability: "https://schema.org/InStock",
+        url: designUrl,
+        seller: {
+          "@type": "Organization",
+          "@id": `${siteUrl}#organization`,
+          name: "Verified MyPrefabRoom Modular Fabricators",
+        },
       },
+      category: "Modular Portacabin / Prefab Architecture",
     },
-    category: "Modular Portacabin / Prefab Architecture",
+    {
+      "@type": "BreadcrumbList",
+      "@id": `${designUrl}#breadcrumb`,
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
+        { "@type": "ListItem", position: 2, name: design.title, item: designUrl },
+      ],
+    },
+  ];
+
+  if (bomItems.length > 0) {
+    jsonLdGraph.push({
+      "@type": "ItemList",
+      "@id": `${designUrl}#bom`,
+      name: `${design.title} — Bill of Materials & Components`,
+      numberOfItems: bomItems.length,
+      itemListElement: bomItems.map((it: any, idx: number) => ({
+        "@type": "ListItem",
+        position: idx + 1,
+        name: String(it.name || it.label || it.code || `Module Component ${idx + 1}`),
+        url: designUrl,
+      })),
+    });
+  }
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": jsonLdGraph,
   };
 
   return (

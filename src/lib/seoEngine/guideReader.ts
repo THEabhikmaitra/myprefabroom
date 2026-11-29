@@ -44,50 +44,102 @@ export function buildSchemaJsonLd(bundle: {
   sections?: SeoSectionBlock[];
   vendors?: SeoVendorSnapshot[];
   guideImages?: SeoGuideImage[];
+  citations?: SeoCitation[];
+  relatedGuides?: Array<{ slug: string; title: string; targetGeo?: string }>;
   wordCount: number;
   updatedAt?: string;
 }): Record<string, any> {
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://myprefabroom.com").replace(/\/$/, "");
   const pageUrl = `${siteUrl}/guides/${bundle.slug}`;
   const dateIso = bundle.updatedAt || new Date().toISOString();
+  const fallbackOgUrl = `${siteUrl}/og-prefab-studio.png`;
+  const logoUrl = `${siteUrl}/brand-logo.png`;
+
+  const imageObjects: Record<string, any>[] =
+    bundle.guideImages && bundle.guideImages.length > 0
+      ? bundle.guideImages.map((img, idx) => ({
+          "@type": "ImageObject",
+          ...(idx === 0 ? { "@id": `${pageUrl}#primaryimage` } : {}),
+          url: img.url.startsWith("http") ? img.url : `${siteUrl}${img.url}`,
+          caption: img.caption || img.alt || bundle.title,
+        }))
+      : [
+          {
+            "@type": "ImageObject",
+            "@id": `${pageUrl}#primaryimage`,
+            url: fallbackOgUrl,
+            width: 1200,
+            height: 630,
+            caption: bundle.title,
+          },
+        ];
+
+  const primaryImageUrls = imageObjects.map((im) => String(im.url));
+
+  const webPageNode: Record<string, any> = {
+    "@type": "WebPage",
+    "@id": `${pageUrl}#webpage`,
+    url: pageUrl,
+    name: bundle.title,
+    description: bundle.metaDesc,
+    inLanguage: "en",
+    isPartOf: { "@id": `${siteUrl}#website` },
+    primaryImageOfPage: { "@id": `${pageUrl}#primaryimage` },
+    breadcrumb: { "@id": `${pageUrl}#breadcrumb` },
+    speakable: {
+      "@type": "SpeakableSpecification",
+      cssSelector: ["h1", ".aeo-tldr-box"],
+    },
+  };
 
   const articleNode: Record<string, any> = {
     "@type": ["Article", "TechArticle"],
     "@id": `${pageUrl}#article`,
-    mainEntityOfPage: pageUrl,
+    mainEntityOfPage: { "@id": `${pageUrl}#webpage` },
+    isPartOf: { "@id": `${pageUrl}#webpage` },
     headline: bundle.title,
     description: bundle.metaDesc,
     keywords: bundle.keyword,
     wordCount: bundle.wordCount,
     datePublished: dateIso,
     dateModified: dateIso,
+    inLanguage: "en",
+    image: imageObjects,
     author: {
       "@type": "Person",
+      "@id": `${siteUrl}#author-arjun-mehta`,
       name: bundle.authorName,
       jobTitle: bundle.authorRole,
+      url: `${siteUrl}/about`,
     },
     publisher: {
       "@type": "Organization",
       "@id": `${siteUrl}#organization`,
       name: "MyPrefabRoom",
       url: siteUrl,
+      logo: {
+        "@type": "ImageObject",
+        url: logoUrl,
+        width: 512,
+        height: 512,
+      },
     },
   };
 
   if (bundle.reviewerName) {
     articleNode.reviewedBy = {
       "@type": "Person",
+      "@id": `${siteUrl}#reviewer-dr-priya-nair`,
       name: bundle.reviewerName,
       description: bundle.reviewerCreds || "Structural & Modular Building Reviewer",
+      url: `${siteUrl}/about`,
     };
   }
 
-  if (bundle.guideImages && bundle.guideImages.length > 0) {
-    articleNode.image = bundle.guideImages.map((img) => ({
-      "@type": "ImageObject",
-      url: img.url.startsWith("http") ? img.url : `${siteUrl}${img.url}`,
-      caption: img.caption || img.alt,
-    }));
+  if (bundle.citations && bundle.citations.length > 0) {
+    articleNode.citation = bundle.citations
+      .map((c) => c.reference)
+      .filter((r) => typeof r === "string" && r.startsWith("http"));
   }
 
   // Grounded Product + AggregateOffer using verified SQLite vendor catalog pricing (never fabricated ratings)
@@ -102,6 +154,9 @@ export function buildSchemaJsonLd(bundle: {
     "@id": `${pageUrl}#product`,
     name: `Configurable Modular Prefab Room (${bundle.keyword})`,
     description: bundle.metaDesc,
+    image: primaryImageUrls,
+    sku: `MPR-${bundle.slug.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 24)}`,
+    category: "Modular Prefabricated Rooms & Backyard Pods",
     brand: {
       "@type": "Brand",
       name: "MyPrefabRoom",
@@ -158,11 +213,14 @@ export function buildSchemaJsonLd(bundle: {
   };
 
   const graph: any[] = [
+    webPageNode,
+    imageObjects[0],
     articleNode,
     productNode,
     howToNode,
     {
       "@type": "BreadcrumbList",
+      "@id": `${pageUrl}#breadcrumb`,
       itemListElement: [
         { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
         { "@type": "ListItem", position: 2, name: "Guides", item: `${siteUrl}/guides` },
@@ -171,18 +229,25 @@ export function buildSchemaJsonLd(bundle: {
     },
   ];
 
-  // Emit ItemList -> LocalBusiness ONLY from verified SQLite vendor fields (zero fabricated ratings/awards)
+  // ItemList #1: Verified Fabricators (LocalBusiness + url matching visible #vendors block)
   if (bundle.vendors && bundle.vendors.length > 0) {
     graph.push({
       "@type": "ItemList",
       "@id": `${pageUrl}#providers`,
       name: `Verified Prefabricated Room Manufacturers Referenced in ${bundle.title}`,
+      itemListOrder: "https://schema.org/ItemListOrderAscending",
+      numberOfItems: bundle.vendors.length,
       itemListElement: bundle.vendors.map((v, idx) => ({
         "@type": "ListItem",
         position: idx + 1,
+        name: v.companyName,
+        url: `${pageUrl}#vendors`,
         item: {
           "@type": "LocalBusiness",
           name: v.companyName,
+          url: `${siteUrl}/vendor`,
+          image: logoUrl,
+          priceRange: v.cabin20PriceInr ? `₹${v.cabin20PriceInr.toLocaleString("en-IN")}+` : "$$",
           address: {
             "@type": "PostalAddress",
             addressLocality: v.city,
@@ -190,6 +255,40 @@ export function buildSchemaJsonLd(bundle: {
           ...(v.phone ? { telephone: v.phone } : {}),
           knowsAbout: v.bestSuitedFor,
         },
+      })),
+    });
+  }
+
+  // ItemList #2: Engineering Guide Chapters (anchor URLs matching visible Table of Contents)
+  if (bundle.sections && bundle.sections.length > 0) {
+    graph.push({
+      "@type": "ItemList",
+      "@id": `${pageUrl}#chapters`,
+      name: `${bundle.title} — Chapter Index`,
+      itemListOrder: "https://schema.org/ItemListOrderAscending",
+      numberOfItems: bundle.sections.length,
+      itemListElement: bundle.sections.map((sec, idx) => ({
+        "@type": "ListItem",
+        position: idx + 1,
+        name: sec.heading,
+        url: `${pageUrl}#${sec.id}`,
+      })),
+    });
+  }
+
+  // ItemList #3: Supporting Related Cluster Guides (canonical URLs matching visible cards)
+  if (bundle.relatedGuides && bundle.relatedGuides.length > 0) {
+    graph.push({
+      "@type": "ItemList",
+      "@id": `${pageUrl}#related-guides`,
+      name: `Related Prefab Cost, Permit & Regional Buyer Guides`,
+      itemListOrder: "https://schema.org/ItemListOrderAscending",
+      numberOfItems: bundle.relatedGuides.length,
+      itemListElement: bundle.relatedGuides.map((rg, idx) => ({
+        "@type": "ListItem",
+        position: idx + 1,
+        name: rg.title,
+        url: `${siteUrl}/guides/${rg.slug}`,
       })),
     });
   }
@@ -287,6 +386,7 @@ export function mapDbPostToBundle(row: any): GeneratedSeoBundle {
       sections,
       vendors,
       guideImages,
+      citations,
       wordCount: row.wordCount,
       updatedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : undefined,
     }),
@@ -310,6 +410,7 @@ function withFreshSchema(bundle: GeneratedSeoBundle): GeneratedSeoBundle {
       sections: bundle.sections || [],
       vendors: bundle.vendors || [],
       guideImages: bundle.guideImages || [],
+      citations: bundle.citations || [],
       wordCount: bundle.wordCount,
       updatedAt: bundle.pushedLiveAt || bundle.reviewedAt || undefined,
     }),

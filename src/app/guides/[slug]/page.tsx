@@ -13,7 +13,7 @@ import {
   BookOpen,
   Scale,
 } from "lucide-react";
-import { getPublishedGuideBySlug, getRelatedClusterGuides } from "@/lib/seoEngine/guideReader";
+import { buildSchemaJsonLd, getPublishedGuideBySlug, getRelatedClusterGuides } from "@/lib/seoEngine/guideReader";
 import { getAuthorAvatarUrl } from "@/lib/seoEngine/authorAvatars";
 import { GuideMarkdownView } from "@/components/seo/GuideMarkdownView";
 import { AdSenseSlot } from "@/components/seo/AdSenseSlot";
@@ -69,7 +69,11 @@ export async function generateMetadata({
       publishedTime: pubDate,
       modifiedTime: modDate,
       authors: [guide.authorName || "Arjun Mehta"],
-      ...(guide.guideImages?.[0]?.url ? { images: [{ url: guide.guideImages[0].url }] } : {}),
+      images: [
+        guide.guideImages?.[0]?.url
+          ? { url: guide.guideImages[0].url, alt: guide.guideImages[0].alt || guide.title }
+          : { url: "/og-prefab-studio.png", width: 1200, height: 630, alt: guide.title },
+      ],
     },
   };
 }
@@ -93,43 +97,36 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
   const metrics = getSeededPostMetrics(guide.slug);
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://myprefabroom.com").replace(/\/$/, "");
   const pageUrl = `${siteUrl}/guides/${guide.slug}`;
-  const reviewSchema = {
-    "@context": "https://schema.org",
-    "@type": "CreativeWorkSeries",
-    name: guide.title,
-    url: pageUrl,
-    aggregateRating: {
-      "@type": "AggregateRating",
-      ratingValue: metrics.ratingValue,
-      bestRating: 5,
-      worstRating: 1,
-      ratingCount: metrics.reviewCount,
-    },
-    review: {
-      "@type": "Review",
-      reviewRating: {
-        "@type": "Rating",
-        ratingValue: metrics.ratingValue,
-        bestRating: 5,
-      },
-      author: {
-        "@type": "Person",
-        name: guide.reviewerName || "Dr. Priya Nair",
-      },
-      reviewBody: `Technical accuracy, cost benchmarks, and building-code citations verified for ${guide.keyword}.`,
-    },
-  };
+  const schemaGraph = buildSchemaJsonLd({
+    slug: guide.slug,
+    title: guide.title,
+    metaDesc: guide.metaDesc,
+    keyword: guide.keyword,
+    authorName: guide.authorName,
+    authorRole: guide.authorRole,
+    reviewerName: guide.reviewerName || null,
+    reviewerCreds: guide.reviewerCreds || null,
+    reviewedAt: guide.reviewedAt || null,
+    faqs: guide.faqs || [],
+    sections: guide.sections || [],
+    vendors: guide.vendors || [],
+    guideImages: guide.guideImages || [],
+    citations: guide.citations || [],
+    relatedGuides: relatedGuides.map((rg) => ({
+      slug: rg.slug,
+      title: rg.title,
+      targetGeo: rg.targetGeo,
+    })),
+    wordCount: guide.wordCount,
+    updatedAt: guide.pushedLiveAt || guide.reviewedAt || undefined,
+  });
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans">
-      {/* Unified JSON-LD Graph: Article + Organization + Person (Author/Reviewer) + ItemList (Verified Providers) + ImageObject + Breadcrumb + FAQPage */}
+      {/* Unified JSON-LD Graph: WebPage + Speakable + ImageObject + Article/TechArticle + Product + BreadcrumbList + ItemList (Providers/Chapters/Related) + HowTo + FAQPage */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(guide.schemaJsonLd) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(reviewSchema) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaGraph) }}
       />
 
       <SiteHeader />
@@ -265,7 +262,7 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
             <Sparkles className="w-3.5 h-3.5" />
             <span>Quick Summary</span>
           </div>
-          <p className="text-sm sm:text-base text-white leading-relaxed font-medium">{guide.tldrAnswer}</p>
+          <p className="aeo-tldr-box text-sm sm:text-base text-white leading-relaxed font-medium">{guide.tldrAnswer}</p>
         </section>
 
         {/* Admin-Uploaded Original Diagrams / Hero Visuals */}
@@ -414,6 +411,35 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
           </div>
           <p className="text-xs text-slate-300 leading-relaxed">{guide.ymylDisclaimer}</p>
         </section>
+
+        {/* Visible Verified Fabricators Directory (grounds LocalBusiness + ItemList JSON-LD) */}
+        {guide.vendors?.length > 0 && (
+          <section id="vendors" className="p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm sm:text-base font-bold text-white flex items-center space-x-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <span>Benchmarked Fabricators &amp; Reference Tiers ({guide.vendors.length})</span>
+              </h2>
+              <Link href="/vendor" className="text-xs font-semibold text-cyan-400 hover:underline">
+                Compare or List Workshop
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {guide.vendors.map((v, idx) => (
+                <div key={`${v.companyName}-${idx}`} className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-1.5 text-xs">
+                  <div className="font-bold text-white">{v.companyName}</div>
+                  <div className="text-[11px] text-cyan-300 font-mono">
+                    {v.city} · {v.warrantyYears}yr Warranty
+                  </div>
+                  <div className="text-[11px] text-slate-400 line-clamp-2">{v.bestSuitedFor}</div>
+                  <div className="pt-1 text-[11px] font-mono text-emerald-300">
+                    20ft: ₹{v.cabin20PriceInr.toLocaleString("en-IN")} | 40ft: ₹{v.cabin40PriceInr.toLocaleString("en-IN")}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Authoritative External Citations */}
         {guide.citations?.length > 0 && (

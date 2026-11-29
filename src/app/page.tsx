@@ -1,56 +1,161 @@
 import React from "react";
 import Link from "next/link";
+import { prisma } from "@/lib/prisma";
+import { listPublishedGuides } from "@/lib/seoEngine/guideReader";
 import { getPublicSiteSeoConfig } from "@/lib/seoEngine/siteConfigReader";
 import { StudioPortalClient } from "@/components/ui/StudioPortalClient";
 
+export const dynamic = "force-dynamic";
+
 export default async function HomeStudioPage() {
-  const siteCfg = await getPublicSiteSeoConfig();
+  const [siteCfg, presetsRes, guidesRes] = await Promise.all([
+    getPublicSiteSeoConfig(),
+    prisma.roomPreset
+      .findMany({
+        where: { isActive: true },
+        orderBy: { sortOrder: "asc" },
+        take: 10,
+      })
+      .catch(() => []),
+    listPublishedGuides().catch(() => []),
+  ]);
   const siteUrl = siteCfg.siteUrl;
+  const presets = presetsRes || [];
+  const guides = guidesRes.slice(0, 8);
+
+  const presetBudgets = presets
+    .map((p) => Number(p.targetBudget))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  const lowPrice = presetBudgets.length > 0 ? Math.min(...presetBudgets) : 320000;
+  const highPrice = presetBudgets.length > 0 ? Math.max(...presetBudgets, 2450000) : 2450000;
+  const ogImageUrl = `${siteUrl}/og-prefab-studio.png`;
+
+  const graphNodes: Record<string, any>[] = [
+    {
+      "@type": "WebPage",
+      "@id": `${siteUrl}/#webpage`,
+      url: siteUrl,
+      name: "MyPrefabRoom — 3D Prefab Room Configurator & Turnkey Cost Estimator",
+      description: siteCfg.llmsSummaryNote,
+      inLanguage: "en",
+      isPartOf: { "@id": `${siteUrl}#website` },
+      primaryImageOfPage: { "@id": `${siteUrl}/#primaryimage` },
+      breadcrumb: { "@id": `${siteUrl}/#breadcrumb` },
+    },
+    {
+      "@type": "ImageObject",
+      "@id": `${siteUrl}/#primaryimage`,
+      url: ogImageUrl,
+      width: 1200,
+      height: 630,
+      caption: "MyPrefabRoom 3D Prefab Room Studio & Turnkey Cost Planner",
+    },
+    {
+      "@type": ["WebApplication", "SoftwareApplication"],
+      "@id": `${siteUrl}/#webapp`,
+      name: "MyPrefabRoom 3D Prefab Room Configurator",
+      url: siteUrl,
+      applicationCategory: "DesignApplication",
+      operatingSystem: "Any",
+      browserRequirements: "Requires WebGL / HTML5",
+      image: ogImageUrl,
+      screenshot: ogImageUrl,
+      featureList: "3D Prefab Module Builder, Real-Time BOM Calculator, Crane Reach Estimator, Turnkey Vendor Matching",
+      description: siteCfg.llmsSummaryNote,
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "USD",
+        availability: "https://schema.org/InStock",
+      },
+      publisher: { "@id": `${siteUrl}#organization` },
+    },
+    {
+      "@type": "Product",
+      "@id": `${siteUrl}/#modular-room-catalog`,
+      name: "Customizable Modular Prefab Room & Backyard Office Pod",
+      description:
+        "Configure custom 20ft and 40ft steel-frame backyard studios, garden pods, and rooftop cabins with crane logistics and instant vendor pricing.",
+      image: [ogImageUrl],
+      sku: "MPR-MODULAR-CATALOG",
+      category: "Modular Prefabricated Buildings & Office Pods",
+      brand: { "@type": "Brand", name: "MyPrefabRoom" },
+      offers: {
+        "@type": "AggregateOffer",
+        priceCurrency: "INR",
+        lowPrice,
+        highPrice,
+        offerCount: Math.max(presets.length, 4),
+        availability: "https://schema.org/InStock",
+        url: siteUrl,
+      },
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": `${siteUrl}/#breadcrumb`,
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "3D Prefab Studio", item: siteUrl },
+      ],
+    },
+  ];
+
+  if (presets.length > 0) {
+    graphNodes.push({
+      "@type": "ItemList",
+      "@id": `${siteUrl}/#preset-catalog`,
+      name: "Modular Prefab Room 3D Presets & Floorplans",
+      itemListOrder: "https://schema.org/ItemListOrderAscending",
+      numberOfItems: presets.length,
+      itemListElement: presets.map((p, idx) => {
+        const presetUrl = `${siteUrl}/?preset=${encodeURIComponent(p.code)}`;
+        return {
+          "@type": "ListItem",
+          position: idx + 1,
+          name: p.title,
+          url: presetUrl,
+          item: {
+            "@type": "Product",
+            name: `${p.title} (${p.sizeLabel})`,
+            description: p.subtitle,
+            image: p.thumbUrl?.startsWith("http")
+              ? p.thumbUrl
+              : p.thumbUrl
+              ? `${siteUrl}${p.thumbUrl}`
+              : ogImageUrl,
+            sku: `MPR-PRESET-${p.code.toUpperCase()}`,
+            brand: { "@type": "Brand", name: "MyPrefabRoom" },
+            offers: {
+              "@type": "Offer",
+              price: Math.round(Number(p.targetBudget) || 380000),
+              priceCurrency: "INR",
+              availability: "https://schema.org/InStock",
+              url: presetUrl,
+            },
+          },
+        };
+      }),
+    });
+  }
+
+  if (guides.length > 0) {
+    graphNodes.push({
+      "@type": "ItemList",
+      "@id": `${siteUrl}/#featured-guides`,
+      name: "PE-Reviewed Prefab Room Cost, Permit & Crane Buyer Guides",
+      itemListOrder: "https://schema.org/ItemListOrderAscending",
+      numberOfItems: guides.length,
+      itemListElement: guides.map((g, idx) => ({
+        "@type": "ListItem",
+        position: idx + 1,
+        name: g.title,
+        url: `${siteUrl}/guides/${g.slug}`,
+      })),
+    });
+  }
 
   const appSchema = {
     "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": ["WebApplication", "SoftwareApplication"],
-        "@id": `${siteUrl}/#webapp`,
-        name: "MyPrefabRoom 3D Prefab Room Configurator",
-        url: siteUrl,
-        applicationCategory: "DesignApplication",
-        operatingSystem: "Any",
-        browserRequirements: "Requires WebGL / HTML5",
-        description: siteCfg.llmsSummaryNote,
-        offers: {
-          "@type": "Offer",
-          price: "0",
-          priceCurrency: "USD",
-          availability: "https://schema.org/InStock",
-        },
-        publisher: { "@id": `${siteUrl}#organization` },
-      },
-      {
-        "@type": "Product",
-        "@id": `${siteUrl}/#modular-room-catalog`,
-        name: "Customizable Modular Prefab Room & Backyard Office Pod",
-        description:
-          "Configure custom 20ft and 40ft steel-frame backyard studios, garden pods, and rooftop cabins with crane logistics and instant vendor pricing.",
-        brand: { "@type": "Brand", name: "MyPrefabRoom" },
-        offers: {
-          "@type": "AggregateOffer",
-          priceCurrency: "INR",
-          lowPrice: 320000,
-          highPrice: 2450000,
-          offerCount: 5,
-          availability: "https://schema.org/InStock",
-          url: siteUrl,
-        },
-      },
-      {
-        "@type": "BreadcrumbList",
-        itemListElement: [
-          { "@type": "ListItem", position: 1, name: "3D Prefab Studio", item: siteUrl },
-        ],
-      },
-    ],
+    "@graph": graphNodes,
   };
 
   return (
@@ -67,7 +172,18 @@ export default async function HomeStudioPage() {
       <nav aria-label="Primary Site Resources" className="sr-only">
         <Link href="/guides">Engineering &amp; Cost Buyer Guides</Link>
         <Link href="/about">About &amp; E-E-A-T Methodology</Link>
+        <Link href="/contact">Contact &amp; Engineering Desk</Link>
         <Link href="/privacy">Privacy Policy &amp; Disclaimers</Link>
+        {presets.map((p) => (
+          <Link key={p.code} href={`/?preset=${encodeURIComponent(p.code)}`}>
+            {p.title} ({p.sizeLabel})
+          </Link>
+        ))}
+        {guides.map((g) => (
+          <Link key={g.slug} href={`/guides/${g.slug}`}>
+            {g.title}
+          </Link>
+        ))}
       </nav>
 
       <StudioPortalClient />

@@ -23,6 +23,14 @@ export const metadata: Metadata = {
   openGraph: {
     siteName: "MyPrefabRoom",
     type: "website",
+    images: [
+      {
+        url: "/og-prefab-studio.png",
+        width: 1200,
+        height: 630,
+        alt: "MyPrefabRoom 3D Prefab Room Configurator & Cost Estimator",
+      },
+    ],
   },
 };
 
@@ -77,9 +85,12 @@ export default async function RootLayout({
         },
         logo: {
           "@type": "ImageObject",
-          url: `${siteUrl}/icon.svg`,
+          url: `${siteUrl}/brand-logo.png`,
+          width: 512,
+          height: 512,
           caption: "MyPrefabRoom Logo",
         },
+        image: `${siteUrl}/og-prefab-studio.png`,
         sameAs: [
           `${siteUrl}`,
         ],
