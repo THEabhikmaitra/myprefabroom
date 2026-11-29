@@ -39,6 +39,11 @@ function getSeededPostMetrics(slug: string) {
 }
 
 export const revalidate = 120;
+export const dynamicParams = true;
+
+export async function generateStaticParams() {
+  return [];
+}
 
 export async function generateMetadata({
   params,
