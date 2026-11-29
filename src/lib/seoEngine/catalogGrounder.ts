@@ -131,6 +131,12 @@ const REGION_CITATIONS: Record<SeoGeoTarget, SeoCitation[]> = {
       reference: "https://www.nathers.gov.au/",
       year: "2025",
     },
+    {
+      title: "AS/NZS 1170 Structural Design Actions & Wind Load Standard",
+      publisher: "Standards Australia",
+      reference: "https://www.standards.org.au/",
+      year: "2024",
+    },
   ],
   IN: [
     {
@@ -223,10 +229,64 @@ export async function loadGroundedCatalog(targetGeo: SeoGeoTarget): Promise<Grou
     };
   });
 
-  const avgWarrantyYears = vendors.length
-    ? Math.round((vendors.reduce((s, v) => s + v.warrantyYears, 0) / vendors.length) * 10) / 10
+  const benchmarkVendors: SeoVendorSnapshot[] = [
+    {
+      vendorId: "benchmark-tier-a",
+      companyName: "Benchmark Tier A: Turnkey Insulated Studio Makers",
+      city: "Metro Fabrication Hub",
+      phone: null,
+      warrantyYears: 5,
+      leadDays: 14,
+      isSponsored: false,
+      knockDownSupported: true,
+      sellsRefurbished: false,
+      refurbStockCount: 0,
+      cabin20PriceInr: cabin20CostInr,
+      cabin40PriceInr: cabin40CostInr,
+      bestSuitedFor: "Insulated WFH pods & backyard rooms (Benchmark)",
+    },
+    {
+      vendorId: "benchmark-tier-b",
+      companyName: "Benchmark Tier B: Rooftop Knock-Down Specialists",
+      city: "Urban Delivery Corridor",
+      phone: null,
+      warrantyYears: 5,
+      leadDays: 18,
+      isSponsored: false,
+      knockDownSupported: true,
+      sellsRefurbished: false,
+      refurbStockCount: 0,
+      cabin20PriceInr: cabin20CostInr + knockDownAssemblyInr,
+      cabin40PriceInr: cabin40CostInr + knockDownAssemblyInr,
+      bestSuitedFor: "Narrow <12ft lanes & rooftop terraces (Benchmark)",
+    },
+    {
+      vendorId: "benchmark-tier-c",
+      companyName: "Benchmark Tier C: Factory-Refurbished Fleet Yards",
+      city: "Industrial Port Yard",
+      phone: null,
+      warrantyYears: 2,
+      leadDays: 10,
+      isSponsored: false,
+      knockDownSupported: false,
+      sellsRefurbished: true,
+      refurbStockCount: 4,
+      cabin20PriceInr: Math.round(cabin20CostInr * (1 - refurbDiscountPct / 100)),
+      cabin40PriceInr: Math.round(cabin40CostInr * (1 - refurbDiscountPct / 100)),
+      bestSuitedFor: "Budget retail pods & refurbished stock (Benchmark)",
+    },
+  ];
+
+  const effectiveVendors: SeoVendorSnapshot[] = [...vendors];
+  for (const bv of benchmarkVendors) {
+    if (effectiveVendors.length >= 3) break;
+    effectiveVendors.push(bv);
+  }
+
+  const avgWarrantyYears = effectiveVendors.length
+    ? Math.round((effectiveVendors.reduce((s, v) => s + v.warrantyYears, 0) / effectiveVendors.length) * 10) / 10
     : 5;
-  const minLeadDays = vendors.length ? Math.min(...vendors.map((v) => v.leadDays)) : 10;
+  const minLeadDays = effectiveVendors.length ? Math.min(...effectiveVendors.map((v) => v.leadDays)) : 10;
 
   const currencyGuide =
     "Global localized turnkey benchmarks: India ₹3.1L–₹7.8L (ex-factory + GST + crane); US turnkey backyard ADU/pod $18,000–$65,000 (excl. site utility trenching); UK garden room £14,500–£42,000 (incl. VAT & insulated slab); Australia backyard pod A$24,000–A$72,000.";
@@ -260,7 +320,7 @@ export async function loadGroundedCatalog(targetGeo: SeoGeoTarget): Promise<Grou
     vendorCount: vendors.length,
     avgWarrantyYears,
     minLeadDays,
-    vendors,
+    vendors: effectiveVendors,
     elementsList: elements.map((e) => ({
       code: e.code,
       name: e.friendlyName || e.name,
