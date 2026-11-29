@@ -17,6 +17,11 @@ fi
 
 cd "${APP_DIR}"
 
+# Unlink existing uploads symlink before extracting so tar does not fail on re-deploys
+if [ -L "${APP_DIR}/public/uploads" ]; then
+  rm -f "${APP_DIR}/public/uploads"
+fi
+
 # Extract release bundle without clobbering .env or live uploads
 tar -xzf "${TARBALL}" -C "${APP_DIR}"
 rm -f "${TARBALL}"
@@ -43,7 +48,7 @@ npx prisma db push
 if pm2 describe portadesign >/dev/null 2>&1; then
   pm2 reload portadesign --update-env
 else
-  pm2 start npm --name portadesign -- start -- -p "${PORT}"
+  pm2 start ./node_modules/.bin/next --name portadesign -- start -p "${PORT}"
 fi
 pm2 save
 
