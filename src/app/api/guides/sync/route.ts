@@ -1,9 +1,9 @@
 import fs from "fs";
 import path from "path";
-import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { verifyHmacSignature } from "@/lib/adminSync";
 import { countWords } from "@/lib/seoEngine/complianceScorer";
 import { getGuidesStorageDir } from "@/lib/seoEngine/guideReader";
 
@@ -11,17 +11,9 @@ export async function POST(req: NextRequest) {
   try {
     const rawBody = await req.text();
     const sig = req.headers.get("x-seo-signature") || "";
-    const secret = (process.env.SEO_SYNC_SECRET || process.env.NEXTAUTH_SECRET || "").trim();
-
-    if (!secret || !sig) {
-      return NextResponse.json({ error: "Unauthorized sync request" }, { status: 401 });
-    }
-
-    const expected = crypto.createHmac("sha256", secret).update(rawBody).digest("hex");
-    const sigBuf = Buffer.from(sig, "utf8");
-    const expBuf = Buffer.from(expected, "utf8");
-    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
-      return NextResponse.json({ error: "Invalid HMAC signature" }, { status: 403 });
+    const authCheck = verifyHmacSignature(rawBody, sig);
+    if (!authCheck.ok) {
+      return NextResponse.json({ error: authCheck.error }, { status: authCheck.status });
     }
 
     const bundle = JSON.parse(rawBody);

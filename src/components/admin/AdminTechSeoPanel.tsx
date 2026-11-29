@@ -109,7 +109,12 @@ export const AdminTechSeoPanel: React.FC<{
       setHasGoogleKey(Boolean(data.hasGoogleServiceAccount));
       setGoogleEmail(data.googleServiceAccountEmail || null);
       setGoogleKeyDraft("");
-      onNotify(`Saved & synced site SEO bundle -> ${data.bundlePath}`);
+      const syncMsg = data.liveSynced
+        ? " & synced live"
+        : data.liveSyncError
+        ? ` (live sync warning: ${data.liveSyncError})`
+        : "";
+      onNotify(`Saved site SEO bundle -> ${data.bundlePath}${syncMsg}`);
     } catch (err: any) {
       onNotify(`Save Error: ${err.message}`);
     } finally {
@@ -120,7 +125,7 @@ export const AdminTechSeoPanel: React.FC<{
   const handleRunLocalAudit = async () => {
     setAuditing(true);
     try {
-      const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:3010";
+      const origin = typeof window !== "undefined" ? window.location.origin : "http://localhost:3005";
       const res = await fetch(`/api/admin/seo/audit?origin=${encodeURIComponent(origin)}`, {
         cache: "no-store",
       });

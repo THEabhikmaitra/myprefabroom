@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireRole, logAdminAction } from "@/lib/authGuard";
+import { pushAdminSyncEvent } from "@/lib/adminSync";
 import {
   getPublicSiteSeoConfig,
   writePublicSiteSeoBundle,
@@ -143,6 +144,22 @@ export async function POST(req: NextRequest) {
       updatedGoogleKey: Boolean(body.googleServiceAcctJson || body.clearGoogleServiceAccount),
     });
 
+    const syncRes = await pushAdminSyncEvent({
+      type: "SITE_SEO_CONFIG",
+      config: {
+        siteUrl: nextSiteUrl,
+        headerHtml: nextHeaderHtml,
+        bodyTopHtml: nextBodyTopHtml,
+        footerHtml: nextFooterHtml,
+        customGlobalSchemaJson: nextCustomSchema,
+        indexNowKey: nextIndexNowKey,
+        llmsSummaryNote: nextLlmsNote,
+        ...(body.googleServiceAcctJson || body.clearGoogleServiceAccount
+          ? { googleServiceAcctJson: nextGoogleJson }
+          : {}),
+      },
+    });
+
     const publicCfg = await getPublicSiteSeoConfig();
     const acctMeta = inspectServiceAccountMeta(nextGoogleJson || process.env.GOOGLE_INDEXING_KEY_JSON);
 
@@ -152,6 +169,7 @@ export async function POST(req: NextRequest) {
       config: publicCfg,
       hasGoogleServiceAccount: acctMeta.configured,
       googleServiceAccountEmail: acctMeta.clientEmail,
+      ...syncRes,
     });
   } catch (err: any) {
     console.error("POST /api/admin/seo/site-config error:", err);

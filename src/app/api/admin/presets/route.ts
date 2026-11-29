@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole, logAdminAction } from "@/lib/authGuard";
+import { collectLocalCatalogAssets, pushAdminSyncEvent } from "@/lib/adminSync";
 
 export const dynamic = "force-dynamic";
 
@@ -68,7 +69,12 @@ export async function POST(req: NextRequest) {
     });
 
     await logAdminAction(auth.actor.id, "PRESET_UPSERT", "RoomPreset", preset.id, { code });
-    return NextResponse.json({ success: true, preset });
+    const syncRes = await pushAdminSyncEvent({
+      type: "PRESETS_UPSERT",
+      items: [preset],
+      assets: collectLocalCatalogAssets([preset.thumbUrl]),
+    });
+    return NextResponse.json({ success: true, preset, ...syncRes });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -101,7 +107,12 @@ export async function PATCH(req: NextRequest) {
 
     const updated = await prisma.roomPreset.update({ where: { id: String(id) }, data });
     await logAdminAction(auth.actor.id, "PRESET_UPDATE", "RoomPreset", updated.id, { code: updated.code });
-    return NextResponse.json({ success: true, preset: updated });
+    const syncRes = await pushAdminSyncEvent({
+      type: "PRESETS_UPSERT",
+      items: [updated],
+      assets: collectLocalCatalogAssets([updated.thumbUrl]),
+    });
+    return NextResponse.json({ success: true, preset: updated, ...syncRes });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -115,9 +126,13 @@ export async function DELETE(req: NextRequest) {
     const id = new URL(req.url).searchParams.get("id");
     if (!id) return NextResponse.json({ error: "Preset id required" }, { status: 400 });
 
+    const existing = await prisma.roomPreset.findUnique({ where: { id } });
+    if (!existing) return NextResponse.json({ error: "Preset not found" }, { status: 404 });
+
     await prisma.roomPreset.delete({ where: { id } });
-    await logAdminAction(auth.actor.id, "PRESET_DELETE", "RoomPreset", id);
-    return NextResponse.json({ success: true });
+    await logAdminAction(auth.actor.id, "PRESET_DELETE", "RoomPreset", id, { code: existing.code });
+    const syncRes = await pushAdminSyncEvent({ type: "PRESET_DELETE", code: existing.code });
+    return NextResponse.json({ success: true, ...syncRes });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

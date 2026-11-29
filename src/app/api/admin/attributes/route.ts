@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole, logAdminAction } from "@/lib/authGuard";
+import { collectLocalCatalogAssets, pushAdminSyncEvent } from "@/lib/adminSync";
 
 export const dynamic = "force-dynamic";
 
@@ -79,7 +80,13 @@ export async function POST(req: NextRequest) {
       { codes: saved.map((s) => s.code) }
     );
 
-    return NextResponse.json({ success: true, count: saved.length, attributes: saved });
+    const syncRes = await pushAdminSyncEvent({
+      type: "ATTRIBUTES_UPSERT",
+      items: saved,
+      assets: collectLocalCatalogAssets(saved.flatMap((s) => [s.iconUrl, s.textureUrl])),
+    });
+
+    return NextResponse.json({ success: true, count: saved.length, attributes: saved, ...syncRes });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -114,8 +121,13 @@ export async function PATCH(req: NextRequest) {
 
     const updated = await prisma.masterAttribute.update({ where: { id: String(id) }, data });
     await logAdminAction(auth.actor.id, "ATTR_UPDATE", "MasterAttribute", updated.id, { code: updated.code });
+    const syncRes = await pushAdminSyncEvent({
+      type: "ATTRIBUTES_UPSERT",
+      items: [updated],
+      assets: collectLocalCatalogAssets([updated.iconUrl, updated.textureUrl]),
+    });
 
-    return NextResponse.json({ success: true, attribute: updated });
+    return NextResponse.json({ success: true, attribute: updated, ...syncRes });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -135,8 +147,9 @@ export async function DELETE(req: NextRequest) {
 
     await prisma.masterAttribute.delete({ where: { id } });
     await logAdminAction(auth.actor.id, "ATTR_DELETE", "MasterAttribute", id, { code: existing.code });
+    const syncRes = await pushAdminSyncEvent({ type: "ATTRIBUTE_DELETE", code: existing.code });
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, ...syncRes });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

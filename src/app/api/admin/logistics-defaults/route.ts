@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole, logAdminAction } from "@/lib/authGuard";
+import { pushAdminSyncEvent } from "@/lib/adminSync";
 
 export const dynamic = "force-dynamic";
 
@@ -59,7 +60,11 @@ export async function PATCH(req: NextRequest) {
     });
 
     await logAdminAction(auth.actor.id, "LOGISTICS_DEFAULTS_UPDATE", "LogisticsDefaults", "singleton", data);
-    return NextResponse.json({ success: true, defaults: updated });
+    const syncRes = await pushAdminSyncEvent({
+      type: "LOGISTICS_DEFAULTS",
+      defaults: updated,
+    });
+    return NextResponse.json({ success: true, defaults: updated, ...syncRes });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

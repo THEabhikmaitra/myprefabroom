@@ -13,7 +13,8 @@
     "db:reset-clean": "tsx prisma/bootstrap.ts --clean",
     "db:studio": "prisma studio",
     "seo:auto-publish": "tsx scripts/auto-publish-guide.ts",
-    "seo:sync-pending": "tsx scripts/auto-publish-guide.ts --sync-pending --sync-only"
+    "seo:sync-pending": "tsx scripts/auto-publish-guide.ts --sync-pending --sync-only",
+    "admin:sync-live": "tsx scripts/sync-admin-settings.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",

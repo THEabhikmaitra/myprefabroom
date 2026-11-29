@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole, logAdminAction } from "@/lib/authGuard";
+import { collectLocalCatalogAssets, pushAdminSyncEvent } from "@/lib/adminSync";
 
 export const dynamic = "force-dynamic";
 
@@ -61,7 +62,12 @@ export async function POST(req: NextRequest) {
     });
 
     await logAdminAction(auth.actor.id, "CHALLENGE_UPSERT", "DesignChallenge", challenge.id, { code });
-    return NextResponse.json({ success: true, challenge });
+    const syncRes = await pushAdminSyncEvent({
+      type: "CHALLENGES_UPSERT",
+      items: [challenge],
+      assets: collectLocalCatalogAssets([challenge.badgeIconUrl]),
+    });
+    return NextResponse.json({ success: true, challenge, ...syncRes });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -91,7 +97,12 @@ export async function PATCH(req: NextRequest) {
 
     const updated = await prisma.designChallenge.update({ where: { id: String(id) }, data });
     await logAdminAction(auth.actor.id, "CHALLENGE_UPDATE", "DesignChallenge", updated.id, { code: updated.code });
-    return NextResponse.json({ success: true, challenge: updated });
+    const syncRes = await pushAdminSyncEvent({
+      type: "CHALLENGES_UPSERT",
+      items: [updated],
+      assets: collectLocalCatalogAssets([updated.badgeIconUrl]),
+    });
+    return NextResponse.json({ success: true, challenge: updated, ...syncRes });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -105,9 +116,13 @@ export async function DELETE(req: NextRequest) {
     const id = new URL(req.url).searchParams.get("id");
     if (!id) return NextResponse.json({ error: "Challenge id required" }, { status: 400 });
 
+    const existing = await prisma.designChallenge.findUnique({ where: { id } });
+    if (!existing) return NextResponse.json({ error: "Challenge not found" }, { status: 404 });
+
     await prisma.designChallenge.delete({ where: { id } });
-    await logAdminAction(auth.actor.id, "CHALLENGE_DELETE", "DesignChallenge", id);
-    return NextResponse.json({ success: true });
+    await logAdminAction(auth.actor.id, "CHALLENGE_DELETE", "DesignChallenge", id, { code: existing.code });
+    const syncRes = await pushAdminSyncEvent({ type: "CHALLENGE_DELETE", code: existing.code });
+    return NextResponse.json({ success: true, ...syncRes });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

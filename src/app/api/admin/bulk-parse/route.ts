@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole, logAdminAction } from "@/lib/authGuard";
+import { pushAdminSyncEvent } from "@/lib/adminSync";
 
 interface ParsedItem {
   category: string;
@@ -98,11 +99,17 @@ ${rawText}`;
       parsedItems = parseCatalogDeterministically(rawText);
     }
 
+    let syncRes: { liveSynced: boolean; skipped?: boolean; liveSyncError?: string } = {
+      liveSynced: false,
+      skipped: true,
+    };
     if (autoCommit && parsedItems.length > 0) {
+      const committedElements: any[] = [];
+      const committedAttributes: any[] = [];
       for (const item of parsedItems) {
         const cat = String(item.category || "EQUIPMENT").toUpperCase();
         if (ELEMENT_CATEGORIES.has(cat)) {
-          await prisma.masterElement.upsert({
+          const el = await prisma.masterElement.upsert({
             where: { code: item.code },
             update: {
               name: item.name,
@@ -141,8 +148,9 @@ ${rawText}`;
               }),
             },
           });
+          committedElements.push(el);
         } else {
-          await prisma.masterAttribute.upsert({
+          const attr = await prisma.masterAttribute.upsert({
             where: { code: item.code },
             update: {
               name: item.name,
@@ -167,7 +175,16 @@ ${rawText}`;
               ),
             },
           });
+          committedAttributes.push(attr);
         }
+      }
+
+      if (committedElements.length > 0 || committedAttributes.length > 0) {
+        syncRes = await pushAdminSyncEvent({
+          type: "FULL_ADMIN_SNAPSHOT",
+          elements: committedElements,
+          attributes: committedAttributes,
+        });
       }
 
       await logAdminAction(auth.actor.id, "BULK_PARSE_COMMIT", "Catalog", undefined, {
@@ -181,6 +198,7 @@ ${rawText}`;
       engine: parserEngineUsed,
       count: parsedItems.length,
       items: parsedItems,
+      ...syncRes,
     });
   } catch (error: any) {
     console.error("POST /api/admin/bulk-parse error:", error);
