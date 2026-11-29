@@ -38,7 +38,7 @@ function getSeededPostMetrics(slug: string) {
   };
 }
 
-export const dynamic = "force-dynamic";
+export const revalidate = 120;
 
 export async function generateMetadata({
   params,
@@ -336,7 +336,7 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
         <article className="space-y-10">
           {sections.map((sec, idx) => (
             <React.Fragment key={sec.id}>
-              <section id={sec.id} className="scroll-mt-24 space-y-3 pb-4">
+              <section id={sec.id} className={`scroll-mt-24 space-y-3 pb-4${idx >= 2 ? " guide-lazy-section" : ""}`}>
                 <h2 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
                   {String(idx + 1).padStart(2, "0")}. {sec.heading}
                 </h2>
@@ -351,7 +351,7 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
 
         {/* Clustered AEO/GEO FAQ Bank */}
         {faqClusters.size > 0 && (
-          <section id="faq" className="p-6 rounded-3xl bg-slate-900 border border-slate-800 space-y-6">
+          <section id="faq" className="guide-lazy-section p-6 rounded-3xl bg-slate-900 border border-slate-800 space-y-4">
             <div>
               <h2 className="text-xl sm:text-2xl font-extrabold text-white">
                 Frequently Asked Questions ({guide.faqs.length})
@@ -361,12 +361,16 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
               </p>
             </div>
 
-            {Array.from(faqClusters.entries()).map(([clusterName, items]) => (
-              <div key={clusterName} className="space-y-2.5">
-                <h3 className="text-sm font-bold text-cyan-300 border-b border-slate-800 pb-1">
-                  {clusterName} ({items.length})
-                </h3>
-                <div className="grid grid-cols-1 gap-2.5">
+            {Array.from(faqClusters.entries()).map(([clusterName, items], cIdx) => (
+              <details key={clusterName} open={cIdx === 0} className="group rounded-2xl border border-slate-800 bg-slate-950/50 p-3.5">
+                <summary className="cursor-pointer flex items-center justify-between gap-2 text-sm font-bold text-cyan-300">
+                  <h3 className="inline text-sm font-bold text-cyan-300">
+                    {clusterName} ({items.length})
+                  </h3>
+                  <span className="text-[11px] font-mono text-slate-400 group-open:hidden">Expand</span>
+                  <span className="text-[11px] font-mono text-slate-400 hidden group-open:inline">Hide</span>
+                </summary>
+                <div className="mt-3 grid grid-cols-1 gap-2.5">
                   {items.map((faq, idx) => (
                     <div key={idx} className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-1">
                       <h4 className="text-xs sm:text-sm font-bold text-emerald-300">{faq.question}</h4>
@@ -374,7 +378,7 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
                     </div>
                   ))}
                 </div>
-              </div>
+              </details>
             ))}
           </section>
         )}
@@ -414,7 +418,7 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
 
         {/* Visible Verified Fabricators Directory (grounds LocalBusiness + ItemList JSON-LD) */}
         {guide.vendors?.length > 0 && (
-          <section id="vendors" className="p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-3">
+          <section id="vendors" className="guide-lazy-section p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm sm:text-base font-bold text-white flex items-center space-x-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />

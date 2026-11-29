@@ -1,6 +1,5 @@
 import React from "react";
 import Link from "next/link";
-import { SortableSearchableTable } from "./SortableSearchableTable";
 
 function renderInlineFormatting(text: string): React.ReactNode[] {
   const parts: React.ReactNode[] = [];
@@ -67,11 +66,32 @@ export const GuideMarkdownView: React.FC<{ markdown: string }> = ({ markdown }) 
         i++;
       }
       blocks.push(
-        <SortableSearchableTable
-          key={`tbl-${keyCounter++}`}
-          headers={headerCells}
-          rows={rows}
-        />
+        <div key={`tbl-${keyCounter++}`} className="my-5 rounded-2xl border border-slate-700/80 bg-slate-900 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead className="bg-slate-800 text-white">
+                <tr>
+                  {headerCells.map((h, hIdx) => (
+                    <th key={hIdx} className="px-4 py-3 font-bold border-b border-slate-700 whitespace-nowrap">
+                      {h.replace(/\*\*/g, "")}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800 text-slate-200">
+                {rows.map((row, rIdx) => (
+                  <tr key={rIdx} className="hover:bg-slate-800/40 transition">
+                    {headerCells.map((_, cIdx) => (
+                      <td key={cIdx} className="px-4 py-2.5 align-top">
+                        {renderInlineFormatting(row[cIdx] || "-")}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       );
       continue;
     }

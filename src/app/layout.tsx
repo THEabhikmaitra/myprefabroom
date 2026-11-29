@@ -1,13 +1,14 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import "./globals.css";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import { AuthSessionProvider } from "@/components/providers/AuthSessionProvider";
 import { getPublicSiteSeoConfig } from "@/lib/seoEngine/siteConfigReader";
 import { CustomBodyHtmlSlot } from "@/components/seo/CustomHtmlInjector";
 import { CookieConsentBanner } from "@/components/seo/CookieConsentBanner";
 import { parseSafeHeadTags } from "@/lib/seoEngine/headTagParser";
 import { TopProgressBar } from "@/components/ui/TopProgressBar";
+
+export const revalidate = 120;
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://myprefabroom.com"),
@@ -55,12 +56,11 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [siteCfg, session] = await Promise.all([
-    getPublicSiteSeoConfig(),
-    getServerSession(authOptions),
-  ]);
+  const siteCfg = await getPublicSiteSeoConfig();
   const siteUrl = siteCfg.siteUrl;
   const headTags = parseSafeHeadTags(siteCfg.headerHtml);
+  const nonScriptHeadTags = headTags.filter((t) => t.tag !== "script");
+  const scriptHeadTags = headTags.filter((t) => t.tag === "script");
   const customGlobalSchema = parseValidCustomSchema(siteCfg.customGlobalSchemaJson);
   const adsenseClient = (process.env.NEXT_PUBLIC_ADSENSE_CLIENT || "").trim();
 
@@ -136,13 +136,8 @@ export default async function RootLayout({
       <head>
         <link rel="icon" href="/icon.svg" type="image/svg+xml" />
         <link rel="alternate" type="application/rss+xml" title="MyPrefabRoom Prefab Room Guides" href="/feed.xml" />
-        {adsenseClient && (
-          <script
-            async
-            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(adsenseClient)}`}
-            crossOrigin="anonymous"
-          />
-        )}
+        <link rel="preconnect" href="https://www.googletagmanager.com" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://scripts.clarity.ms" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(rootGraph) }}
@@ -153,27 +148,46 @@ export default async function RootLayout({
             dangerouslySetInnerHTML={{ __html: JSON.stringify(customGlobalSchema) }}
           />
         )}
-        {headTags.map((tag, idx) => {
+        {nonScriptHeadTags.map((tag, idx) => {
           if (tag.tag === "meta") return <meta key={`ch-m-${idx}`} {...tag.attrs} />;
           if (tag.tag === "link") return <link key={`ch-l-${idx}`} {...tag.attrs} />;
-          if (tag.tag === "style") {
-            return <style key={`ch-st-${idx}`} {...tag.attrs} dangerouslySetInnerHTML={{ __html: tag.inner }} />;
-          }
-          return (
-            <script
-              key={`ch-sc-${idx}`}
-              {...tag.attrs}
-              {...(tag.inner ? { dangerouslySetInnerHTML: { __html: tag.inner } } : {})}
-            />
-          );
+          return <style key={`ch-st-${idx}`} {...tag.attrs} dangerouslySetInnerHTML={{ __html: tag.inner }} />;
         })}
       </head>
       <body className="bg-slate-50 text-slate-900 antialiased min-h-screen">
         <TopProgressBar />
         <CustomBodyHtmlSlot html={siteCfg.bodyTopHtml} slotName="body-top" />
-        <AuthSessionProvider session={session}>{children}</AuthSessionProvider>
+        <AuthSessionProvider>{children}</AuthSessionProvider>
         <CookieConsentBanner />
         <CustomBodyHtmlSlot html={siteCfg.footerHtml} slotName="footer" />
+        {adsenseClient && (
+          <Script
+            id="adsense-loader"
+            strategy="lazyOnload"
+            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(adsenseClient)}`}
+            crossOrigin="anonymous"
+          />
+        )}
+        {scriptHeadTags.map((tag, idx) => {
+          const { src, id: attrId, async: _a, defer: _d, ...restAttrs } = tag.attrs;
+          return src ? (
+            <Script
+              key={`ch-sc-${idx}`}
+              id={attrId || `hdr-script-src-${idx}`}
+              strategy="lazyOnload"
+              src={src}
+              {...restAttrs}
+            />
+          ) : (
+            <Script
+              key={`ch-sc-${idx}`}
+              id={attrId || `hdr-script-inline-${idx}`}
+              strategy="lazyOnload"
+              {...restAttrs}
+              dangerouslySetInnerHTML={{ __html: tag.inner }}
+            />
+          );
+        })}
       </body>
     </html>
   );
