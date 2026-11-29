@@ -316,6 +316,16 @@ function withFreshSchema(bundle: GeneratedSeoBundle): GeneratedSeoBundle {
   };
 }
 
+function pickNewerGuide(
+  dbBundle: GeneratedSeoBundle,
+  fsBundle: GeneratedSeoBundle
+): GeneratedSeoBundle {
+  const dbTs = new Date(dbBundle.pushedLiveAt || dbBundle.reviewedAt || 0).getTime();
+  const fsTs = new Date(fsBundle.pushedLiveAt || fsBundle.reviewedAt || 0).getTime();
+  // Prefer DB on matching or tied timestamps so stale git JSON never shadows live DB updates
+  return fsTs > dbTs ? fsBundle : dbBundle;
+}
+
 export async function listPublishedGuides(geoFilter?: string): Promise<GeneratedSeoBundle[]> {
   const map = new Map<string, GeneratedSeoBundle>();
 
@@ -339,9 +349,9 @@ export async function listPublishedGuides(geoFilter?: string): Promise<Generated
       orderBy: [{ pushedLiveAt: "desc" }, { updatedAt: "desc" }],
     });
     for (const row of dbRows) {
-      if (!map.has(row.slug)) {
-        map.set(row.slug, mapDbPostToBundle(row));
-      }
+      const dbBundle = mapDbPostToBundle(row);
+      const existingFs = map.get(row.slug);
+      map.set(row.slug, existingFs ? pickNewerGuide(dbBundle, existingFs) : dbBundle);
     }
   } catch {
     // Graceful skip on static/edge read
@@ -363,23 +373,35 @@ export async function listPublishedGuides(geoFilter?: string): Promise<Generated
 
 export async function getPublishedGuideBySlug(slug: string): Promise<GeneratedSeoBundle | null> {
   const cleanSlug = slug.replace(/[^a-z0-9-]/gi, "").toLowerCase();
-  const filePath = path.join(getGuidesStorageDir(), `${cleanSlug}.json`);
+  if (!cleanSlug) return null;
 
-  if (fs.existsSync(filePath)) {
-    const parsed = safeParse<GeneratedSeoBundle | null>(fs.readFileSync(filePath, "utf8"), null);
-    if (parsed && parsed.status === "PUBLISHED") return withFreshSchema(parsed);
+  let fsBundle: GeneratedSeoBundle | null = null;
+  try {
+    const filePath = path.join(getGuidesStorageDir(), `${cleanSlug}.json`);
+    if (fs.existsSync(filePath)) {
+      const parsed = safeParse<GeneratedSeoBundle | null>(fs.readFileSync(filePath, "utf8"), null);
+      if (parsed && parsed.status === "PUBLISHED") {
+        fsBundle = withFreshSchema(parsed);
+      }
+    }
+  } catch {
+    fsBundle = null;
   }
 
+  let dbBundle: GeneratedSeoBundle | null = null;
   try {
     const row = await prisma.seoPost.findUnique({ where: { slug: cleanSlug } });
     if (row && row.status === "PUBLISHED") {
-      return mapDbPostToBundle(row);
+      dbBundle = mapDbPostToBundle(row);
     }
   } catch {
-    return null;
+    dbBundle = null;
   }
 
-  return null;
+  if (dbBundle && fsBundle) {
+    return pickNewerGuide(dbBundle, fsBundle);
+  }
+  return dbBundle || fsBundle;
 }
 
 export async function getRelatedClusterGuides(

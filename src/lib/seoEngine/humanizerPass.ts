@@ -1,6 +1,6 @@
 import { countWords } from "./complianceScorer";
 import { generateWithBestLlm } from "./llmRouter";
-import { LlmRuntimeConfig, SeoSectionBlock } from "./types";
+import { LlmRuntimeConfig, SeoFaqItem, SeoKeyStat, SeoSectionBlock } from "./types";
 
 const FILLER_REPLACEMENTS: Array<[RegExp, string]> = [
   [/\bit is important to note that\s+/gi, ""],
@@ -202,7 +202,7 @@ export async function humanizeSectionsWithAi(
   sections: SeoSectionBlock[],
   params: { keyword: string; llmConfig?: LlmRuntimeConfig }
 ): Promise<{ sections: SeoSectionBlock[]; engineUsed: string }> {
-  const useLlm = params.llmConfig?.provider && params.llmConfig.provider !== "deterministic";
+  const useLlm = params.llmConfig?.provider !== "deterministic";
   const engines = new Set<string>();
   const out: SeoSectionBlock[] = [];
 
@@ -238,4 +238,61 @@ export async function humanizeSectionsWithAi(
     sections: out,
     engineUsed: Array.from(engines).join(", ") || "deterministic-humanizer",
   };
+}
+
+/**
+ * Plain-text polishes metadata/FAQs/keyStats and compiles canonical guide Markdown
+ * after `humanizeSectionsWithAi`.
+ */
+export function compileHumanizedPostFields(input: {
+  title: string;
+  metaTitle: string;
+  metaDesc: string;
+  tldrAnswer: string;
+  sections: SeoSectionBlock[];
+  faqs: SeoFaqItem[];
+  keyStats: SeoKeyStat[];
+  targetGeo: string;
+  vendorCount: number;
+  avgWarrantyYears: number;
+}): {
+  title: string;
+  metaTitle: string;
+  metaDesc: string;
+  tldrAnswer: string;
+  sections: SeoSectionBlock[];
+  faqs: SeoFaqItem[];
+  keyStats: SeoKeyStat[];
+  contentMarkdown: string;
+} {
+  const sections = input.sections.map((s) => ({
+    ...s,
+    heading: humanizeTextPlain(s.heading),
+  }));
+  const title = humanizeTextPlain(input.title);
+  const metaTitle = humanizeTextPlain(input.metaTitle);
+  const metaDesc = humanizeTextPlain(input.metaDesc);
+  const tldrAnswer = humanizeTextPlain(input.tldrAnswer);
+  const faqs = (input.faqs || []).map((f) => ({
+    ...f,
+    question: humanizeTextPlain(f.question),
+    answer: humanizeTextPlain(f.answer),
+  }));
+  const keyStats = (input.keyStats || []).map((k) => ({
+    ...k,
+    label: humanizeTextPlain(k.label),
+    value: humanizeTextPlain(k.value),
+    context: humanizeTextPlain(k.context),
+  }));
+  const contentMarkdown = [
+    humanizeTextPlain(
+      `> **Direct Answer (${input.targetGeo}):** ${tldrAnswer}\n\nExplore layouts in [MyPrefabRoom 3D](/), browse our [Guides Library](/guides), or read our [editorial methodology](/about).`
+    ),
+    ...sections.map((s) => `## ${s.heading}\n\n${s.markdown}`),
+    humanizeTextPlain(
+      `## Methodology & Verified Citations\n\nAll base prices, freight formulas, crane fees, thermal drops, and warranties were benchmarked across ${input.vendorCount} active fabricators (${input.avgWarrantyYears}-year avg warranty).`
+    ),
+  ].join("\n\n");
+
+  return { title, metaTitle, metaDesc, tldrAnswer, sections, faqs, keyStats, contentMarkdown };
 }

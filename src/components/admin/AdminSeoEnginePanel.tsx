@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Sparkles,
@@ -72,31 +72,10 @@ export const AdminSeoEnginePanel: React.FC<{
   const [webhookUrl, setWebhookUrl] = useState("");
   const [gitPushEnabled, setGitPushEnabled] = useState(false);
   const [pingIndexersOnPush, setPingIndexersOnPush] = useState(true);
+  const selectedPostIdRef = useRef<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/admin/seo", { cache: "no-store" });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to load SEO Engine");
-      setQueue(data.queue || []);
-      setPosts(data.posts || []);
-      setProviders(data.providers || null);
-      if (data.posts?.length > 0 && !selectedPostId) {
-        selectPostForHitl(data.posts[0]);
-      }
-    } catch (err: any) {
-      onNotify(`SEO Engine Load Error: ${err.message}`);
-    } finally {
-      setLoading(false);
-    }
-  }, [onNotify, selectedPostId]);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  const selectPostForHitl = (post: any) => {
+  const selectPostForHitl = useCallback((post: any) => {
+    selectedPostIdRef.current = post.id;
     setSelectedPostId(post.id);
     setEditTitle(post.title || "");
     setEditMetaTitle(post.metaTitle || "");
@@ -112,7 +91,30 @@ export const AdminSeoEnginePanel: React.FC<{
     setEditSections(Array.isArray(post.sections) ? post.sections : []);
     setEditImages(Array.isArray(post.guideImages) ? post.guideImages : []);
     setActiveSectionId(post.sections?.[0]?.id || null);
-  };
+  }, []);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/admin/seo", { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to load SEO Engine");
+      setQueue(data.queue || []);
+      setPosts(data.posts || []);
+      setProviders(data.providers || null);
+      if (data.posts?.length > 0 && !selectedPostIdRef.current) {
+        selectPostForHitl(data.posts[0]);
+      }
+    } catch (err: any) {
+      onNotify(`SEO Engine Load Error: ${err.message}`);
+    } finally {
+      setLoading(false);
+    }
+  }, [onNotify, selectPostForHitl]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   const llmConfigPayload = {
     provider,
@@ -178,38 +180,44 @@ export const AdminSeoEnginePanel: React.FC<{
     }
   };
 
-  const handleSaveHitl = async (markApproved = false) => {
-    if (!selectedPostId) return;
-    const res = await fetch("/api/admin/seo", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        id: selectedPostId,
-        title: editTitle,
-        metaTitle: editMetaTitle,
-        metaDesc: editMetaDesc,
-        clusterRole: editClusterRole,
-        parentPillarSlug: editParentPillar.trim() || null,
-        tldrAnswer: editTldr,
-        ymylDisclaimer: editYmyl,
-        sponsorshipDisclosure: editSponsorship,
-        authorName: editAuthor,
-        reviewerName: editReviewer,
-        reviewerCreds: editReviewerCreds,
-        sections: editSections,
-        guideImages: editImages,
-        ...(markApproved ? { status: "APPROVED" } : {}),
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      onNotify(`Save Error: ${data.error}`);
-      return;
+  const handleSaveHitl = async (markApproved = false): Promise<boolean> => {
+    if (!selectedPostId) return false;
+    try {
+      const res = await fetch("/api/admin/seo", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: selectedPostId,
+          title: editTitle,
+          metaTitle: editMetaTitle,
+          metaDesc: editMetaDesc,
+          clusterRole: editClusterRole,
+          parentPillarSlug: editParentPillar.trim() || null,
+          tldrAnswer: editTldr,
+          ymylDisclaimer: editYmyl,
+          sponsorshipDisclosure: editSponsorship,
+          authorName: editAuthor,
+          reviewerName: editReviewer,
+          reviewerCreds: editReviewerCreds,
+          sections: editSections,
+          guideImages: editImages,
+          ...(markApproved ? { status: "APPROVED" } : {}),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        onNotify(`Save Error: ${data.error}`);
+        return false;
+      }
+      onNotify(
+        `HITL Updated (${data.post.wordCount.toLocaleString()} words • Score ${data.post.score.total}/100)`
+      );
+      await loadData();
+      return true;
+    } catch (err: any) {
+      onNotify(`Save Error: ${err.message}`);
+      return false;
     }
-    onNotify(
-      `HITL Updated (${data.post.wordCount.toLocaleString()} words • Score ${data.post.score.total}/100)`
-    );
-    loadData();
   };
 
   const handleAppendDeepSection = async () => {
@@ -335,7 +343,8 @@ export const AdminSeoEnginePanel: React.FC<{
     setPushing(true);
     try {
       // Save latest HITL edits & reviewer signature first
-      await handleSaveHitl(true);
+      const savedOk = await handleSaveHitl(true);
+      if (!savedOk) return;
 
       const res = await fetch("/api/admin/seo/push-live", {
         method: "POST",

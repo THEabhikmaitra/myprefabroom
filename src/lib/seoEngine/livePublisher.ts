@@ -43,7 +43,9 @@ export async function pushApprovedPostToLive(opts: PushLiveOptions): Promise<{
     faqs: bundle.faqs,
     keyStats: bundle.keyStats,
     citations: bundle.citations,
+    vendors: bundle.vendors,
     ymylDisclaimer: bundle.ymylDisclaimer,
+    sponsorshipDisclosure: bundle.sponsorshipDisclosure,
     authorName: bundle.authorName,
     reviewerName: bundle.reviewerName,
   });
@@ -59,34 +61,36 @@ export async function pushApprovedPostToLive(opts: PushLiveOptions): Promise<{
     );
   }
 
-  const nowIso = new Date().toISOString();
-  const updatedRow = await prisma.seoPost.update({
-    where: { id: row.id },
-    data: {
-      status: "PUBLISHED",
-      wordCount: latestScore.wordCount,
-      scoreJson: JSON.stringify({ ...latestScore, readyToPublish: true }),
-      pushedLiveAt: new Date(),
-      reviewedAt: row.reviewedAt || new Date(),
-      pushTarget: opts.webhookUrl ? "STATIC+WEBHOOK" : opts.gitPush ? "STATIC+GIT" : "LOCAL_STATIC_BUNDLE",
-    },
-  });
-
-  const publishedBundle = mapDbPostToBundle(updatedRow);
-  publishedBundle.status = "PUBLISHED";
-  publishedBundle.pushedLiveAt = nowIso;
-
-  // Write portable SSR JSON bundle to src/content/guides/<slug>.json
-  const dir = getGuidesStorageDir();
-  const filePath = path.join(dir, `${publishedBundle.slug}.json`);
-  fs.writeFileSync(filePath, JSON.stringify(publishedBundle, null, 2), "utf8");
-
-  let webhookSynced = false;
   const targetUrl = (opts.webhookUrl || process.env.LIVE_SYNC_URL || "").trim();
   const syncSecret = (process.env.SEO_SYNC_SECRET || process.env.NEXTAUTH_SECRET || "").trim();
+  if (targetUrl && !syncSecret) {
+    throw new Error("Missing SEO_SYNC_SECRET / NEXTAUTH_SECRET for remote webhook sync");
+  }
 
-  if (targetUrl && syncSecret) {
-    const payload = JSON.stringify(publishedBundle);
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const reviewedAt = row.reviewedAt || now;
+  const pushTarget = targetUrl
+    ? "REMOTE_WEBHOOK_SYNC"
+    : opts.gitPush
+    ? "STATIC+GIT"
+    : "LOCAL_STATIC_BUNDLE";
+  const nextScoreJson = JSON.stringify({ ...latestScore, readyToPublish: true });
+
+  // Build candidate bundle & perform remote webhook POST before marking local DB PUBLISHED
+  const candidateBundle = mapDbPostToBundle({
+    ...row,
+    status: "PUBLISHED",
+    wordCount: latestScore.wordCount,
+    scoreJson: nextScoreJson,
+    pushedLiveAt: now,
+    reviewedAt,
+    pushTarget,
+  });
+
+  let webhookSynced = false;
+  if (targetUrl) {
+    const payload = JSON.stringify(candidateBundle);
     const sig = crypto.createHmac("sha256", syncSecret).update(payload).digest("hex");
     const syncRes = await fetch(targetUrl, {
       method: "POST",
@@ -103,18 +107,47 @@ export async function pushApprovedPostToLive(opts: PushLiveOptions): Promise<{
     webhookSynced = true;
   }
 
+  const updatedRow = await prisma.seoPost.update({
+    where: { id: row.id },
+    data: {
+      status: "PUBLISHED",
+      wordCount: latestScore.wordCount,
+      scoreJson: nextScoreJson,
+      pushedLiveAt: now,
+      reviewedAt,
+      pushTarget,
+    },
+  });
+
+  const publishedBundle = mapDbPostToBundle(updatedRow);
+  publishedBundle.status = "PUBLISHED";
+  publishedBundle.pushedLiveAt = nowIso;
+
+  // Write portable SSR JSON bundle to src/content/guides/<slug>.json
+  const dir = getGuidesStorageDir();
+  const filePath = path.join(dir, `${publishedBundle.slug}.json`);
+  fs.writeFileSync(filePath, JSON.stringify(publishedBundle, null, 2), "utf8");
+
   let gitPushed = false;
   if (opts.gitPush) {
+    const relBundlePath = `src/content/guides/${publishedBundle.slug}.json`;
     const safeMsg = (opts.commitMessage || `content(guides): publish ${publishedBundle.slug}`).replace(
       /["\r\n]/g,
       " "
     );
-    await execFileAsync("git", ["add", `src/content/guides/${publishedBundle.slug}.json`], {
+    await execFileAsync("git", ["add", relBundlePath], {
       cwd: process.cwd(),
     });
-    await execFileAsync("git", ["commit", "-m", safeMsg], { cwd: process.cwd() });
-    await execFileAsync("git", ["push", "origin", "main"], { cwd: process.cwd() });
-    gitPushed = true;
+    const { stdout: statusOut } = await execFileAsync(
+      "git",
+      ["status", "--porcelain", "--", relBundlePath],
+      { cwd: process.cwd() }
+    );
+    if (statusOut.trim().length > 0) {
+      await execFileAsync("git", ["commit", "-m", safeMsg], { cwd: process.cwd() });
+      await execFileAsync("git", ["push", "origin", "main"], { cwd: process.cwd() });
+      gitPushed = true;
+    }
   }
 
   let indexingResult: any = undefined;

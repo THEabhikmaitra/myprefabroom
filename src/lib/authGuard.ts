@@ -19,8 +19,20 @@ export function isLocalAdminAllowed(): boolean {
   if (process.env.NODE_ENV !== "production") return true;
   try {
     const h = headers();
-    const host = (h.get("x-forwarded-host") || h.get("host") || "").toLowerCase();
-    return host.startsWith("localhost") || host.startsWith("127.0.0.1") || host.startsWith("[::1]");
+    const rawHost = (h.get("host") || "").trim().toLowerCase();
+    // Strip :port while handling both bracketed IPv6 ([::1]:port) and host:port
+    let hostname = rawHost;
+    if (rawHost.startsWith("[")) {
+      hostname = rawHost.replace(/:\d+$/, "");
+    } else if (rawHost.indexOf(":") === rawHost.lastIndexOf(":")) {
+      hostname = rawHost.replace(/:\d+$/, "");
+    }
+    return (
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname === "::1" ||
+      hostname === "[::1]"
+    );
   } catch {
     return false;
   }

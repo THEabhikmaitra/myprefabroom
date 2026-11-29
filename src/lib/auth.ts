@@ -5,6 +5,16 @@ import { prisma } from "@/lib/prisma";
 const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim() || "";
 const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim() || "";
 
+function getAdminEmailAllowlist(): string[] {
+  const raw = [process.env.ADMIN_EMAILS || "", process.env.ADMIN_EMAIL || ""]
+    .filter(Boolean)
+    .join(",");
+  return raw
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+}
+
 export const authOptions: NextAuthOptions = {
   session: {
     strategy: "jwt",
@@ -23,25 +33,41 @@ export const authOptions: NextAuthOptions = {
       const email = user.email?.toLowerCase().trim();
       if (!email) return false;
 
+      const adminAllowlist = getAdminEmailAllowlist();
+      const hasAllowlist = adminAllowlist.length > 0;
+      const isAllowlistedAdmin = hasAllowlist && adminAllowlist.includes(email);
+
       let dbUser = await prisma.user.findUnique({
         where: { email },
         include: { vendorProfile: true },
       });
 
       if (!dbUser) {
-        const adminCount = await prisma.user.count({ where: { role: "ADMIN" } });
+        let role: string;
+        if (hasAllowlist) {
+          role = isAllowlistedAdmin ? "ADMIN" : "BUYER";
+        } else {
+          const adminCount = await prisma.user.count({ where: { role: "ADMIN" } });
+          role = adminCount === 0 ? "ADMIN" : "BUYER";
+        }
         dbUser = await prisma.user.create({
           data: {
             email,
             name: user.name?.trim() || email.split("@")[0],
             password: "",
-            role: adminCount === 0 ? "ADMIN" : "BUYER",
+            role,
             status: "ACTIVE",
           },
           include: { vendorProfile: true },
         });
       } else if (dbUser.status !== "ACTIVE") {
         return false;
+      } else if (isAllowlistedAdmin && dbUser.role !== "ADMIN") {
+        dbUser = await prisma.user.update({
+          where: { id: dbUser.id },
+          data: { role: "ADMIN" },
+          include: { vendorProfile: true },
+        });
       }
 
       user.id = dbUser.id;

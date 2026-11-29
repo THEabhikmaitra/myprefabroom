@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireRole, logAdminAction } from "@/lib/authGuard";
 import { detectLlmProviders, generateWithBestLlm, isLocalSeoEngineAllowed } from "@/lib/seoEngine/llmRouter";
@@ -8,12 +9,38 @@ import { GLOBAL_PREFAB_TOPICS } from "@/lib/seoEngine/defaultTopics";
 import { appendDeepSectionToPost, generateFullSeoArticle } from "@/lib/seoEngine/pipelineOrchestrator";
 import { loadGroundedCatalog } from "@/lib/seoEngine/catalogGrounder";
 import { countWords, scoreSeoPost, slugifySeo } from "@/lib/seoEngine/complianceScorer";
-import { buildSchemaJsonLd, getGuidesStorageDir, mapDbPostToBundle } from "@/lib/seoEngine/guideReader";
-import { humanizeSectionsWithAi, humanizeTextPlain } from "@/lib/seoEngine/humanizerPass";
+import { getGuidesStorageDir, mapDbPostToBundle } from "@/lib/seoEngine/guideReader";
+import { compileHumanizedPostFields, humanizeSectionsWithAi } from "@/lib/seoEngine/humanizerPass";
 import { auditSeoPostQuality } from "@/lib/seoEngine/qualityAuditor";
-import { SeoFaqItem, SeoGeoTarget, SeoIntentType, SeoKeyStat, SeoSectionBlock } from "@/lib/seoEngine/types";
+import { SeoGeoTarget, SeoIntentType, SeoSectionBlock } from "@/lib/seoEngine/types";
 
 export const dynamic = "force-dynamic";
+
+function revalidateGuidePaths(slug: string) {
+  revalidatePath("/guides");
+  revalidatePath(`/guides/${slug}`);
+  revalidatePath("/sitemap.xml");
+  revalidatePath("/feed.xml");
+  revalidatePath("/llms.txt");
+}
+
+function syncPublishedGuideFileAndCache(row: any) {
+  if (!row || row.status !== "PUBLISHED") return;
+  try {
+    const bundle = mapDbPostToBundle(row);
+    const guidesDir = getGuidesStorageDir();
+    fs.writeFileSync(path.join(guidesDir, `${row.slug}.json`), JSON.stringify(bundle, null, 2), "utf8");
+  } catch {
+    // Read-only filesystem safe ignore
+  }
+  revalidateGuidePaths(row.slug);
+}
+
+function parseArrayOrJson<T>(arrVal: unknown, jsonVal: unknown, existingJson: string | null | undefined): T {
+  if (arrVal !== undefined) return arrVal as T;
+  if (typeof jsonVal === "string") return JSON.parse(jsonVal || "[]") as T;
+  return JSON.parse(existingJson || "[]") as T;
+}
 
 export async function GET() {
   try {
@@ -154,47 +181,30 @@ export async function POST(req: NextRequest) {
         keyword: bundle.keyword,
         llmConfig: body.llmConfig,
       });
-      const cleanSections = humanPass.sections.map((s) => ({
-        ...s,
-        heading: humanizeTextPlain(s.heading),
-      }));
-      const cleanTitle = humanizeTextPlain(typeof body.title === "string" ? body.title : bundle.title);
-      const cleanMetaTitle = humanizeTextPlain(typeof body.metaTitle === "string" ? body.metaTitle : bundle.metaTitle);
-      const cleanMetaDesc = humanizeTextPlain(typeof body.metaDesc === "string" ? body.metaDesc : bundle.metaDesc);
-      const cleanTldr = humanizeTextPlain(typeof body.tldrAnswer === "string" ? body.tldrAnswer : bundle.tldrAnswer);
-      const cleanFaqs: SeoFaqItem[] = (bundle.faqs || []).map((f) => ({
-        ...f,
-        question: humanizeTextPlain(f.question),
-        answer: humanizeTextPlain(f.answer),
-      }));
-      const cleanKeyStats: SeoKeyStat[] = (bundle.keyStats || []).map((k) => ({
-        ...k,
-        label: humanizeTextPlain(k.label),
-        value: humanizeTextPlain(k.value),
-        context: humanizeTextPlain(k.context),
-      }));
-
       const catalog = await loadGroundedCatalog((row.targetGeo as SeoGeoTarget) || "GLOBAL");
-      const compiledMarkdown = [
-        humanizeTextPlain(
-          `> **Direct Answer (${row.targetGeo}):** ${cleanTldr}\n\nExplore layouts in [MyPrefabRoom 3D](/), browse our [Guides Library](/guides), or read our [editorial methodology](/about).`
-        ),
-        ...cleanSections.map((s) => `## ${s.heading}\n\n${s.markdown}`),
-        humanizeTextPlain(
-          `## Methodology & Verified Citations\n\nAll base prices, freight formulas, crane fees, thermal drops, and warranties were benchmarked across ${catalog.vendorCount} active fabricators (${catalog.avgWarrantyYears}-year avg warranty).`
-        ),
-      ].join("\n\n");
+      const compiled = compileHumanizedPostFields({
+        title: typeof body.title === "string" ? body.title : bundle.title,
+        metaTitle: typeof body.metaTitle === "string" ? body.metaTitle : bundle.metaTitle,
+        metaDesc: typeof body.metaDesc === "string" ? body.metaDesc : bundle.metaDesc,
+        tldrAnswer: typeof body.tldrAnswer === "string" ? body.tldrAnswer : bundle.tldrAnswer,
+        sections: humanPass.sections,
+        faqs: bundle.faqs || [],
+        keyStats: bundle.keyStats || [],
+        targetGeo: row.targetGeo,
+        vendorCount: catalog.vendorCount,
+        avgWarrantyYears: catalog.avgWarrantyYears,
+      });
 
       const score = scoreSeoPost({
-        title: cleanTitle,
+        title: compiled.title,
         slug: row.slug,
-        metaTitle: cleanMetaTitle,
-        metaDesc: cleanMetaDesc,
+        metaTitle: compiled.metaTitle,
+        metaDesc: compiled.metaDesc,
         keyword: row.keyword,
-        tldrAnswer: cleanTldr,
-        contentMarkdown: compiledMarkdown,
-        faqs: cleanFaqs,
-        keyStats: cleanKeyStats,
+        tldrAnswer: compiled.tldrAnswer,
+        contentMarkdown: compiled.contentMarkdown,
+        faqs: compiled.faqs,
+        keyStats: compiled.keyStats,
         citations: bundle.citations,
         vendors: bundle.vendors,
         ymylDisclaimer: row.ymylDisclaimer,
@@ -206,14 +216,14 @@ export async function POST(req: NextRequest) {
       const updatedRow = await prisma.seoPost.update({
         where: { id: row.id },
         data: {
-          title: cleanTitle,
-          metaTitle: cleanMetaTitle,
-          metaDesc: cleanMetaDesc,
-          tldrAnswer: cleanTldr,
-          sectionsJson: JSON.stringify(cleanSections),
-          faqJson: JSON.stringify(cleanFaqs),
-          keyStatsJson: JSON.stringify(cleanKeyStats),
-          contentMarkdown: compiledMarkdown,
+          title: compiled.title,
+          metaTitle: compiled.metaTitle,
+          metaDesc: compiled.metaDesc,
+          tldrAnswer: compiled.tldrAnswer,
+          sectionsJson: JSON.stringify(compiled.sections),
+          faqJson: JSON.stringify(compiled.faqs),
+          keyStatsJson: JSON.stringify(compiled.keyStats),
+          contentMarkdown: compiled.contentMarkdown,
           wordCount: score.wordCount,
           readingMinutes: Math.max(20, Math.round(score.wordCount / 220)),
           scoreJson: JSON.stringify(score),
@@ -221,19 +231,7 @@ export async function POST(req: NextRequest) {
       });
 
       const updatedBundle = mapDbPostToBundle(updatedRow);
-      if (updatedRow.status === "PUBLISHED") {
-        const guidesDir = getGuidesStorageDir();
-        const filePath = path.join(guidesDir, `${updatedRow.slug}.json`);
-        const withSchema = {
-          ...updatedBundle,
-          schemaJsonLd: buildSchemaJsonLd({
-            ...updatedBundle,
-            sections: cleanSections,
-            vendors: updatedBundle.vendors,
-          }),
-        };
-        fs.writeFileSync(filePath, JSON.stringify(withSchema, null, 2), "utf8");
-      }
+      syncPublishedGuideFileAndCache(updatedRow);
 
       const qualityAudit = auditSeoPostQuality(updatedBundle);
       await logAdminAction(auth.actor.id, "SEO_AI_HUMANIZE_POST", "SeoPost", row.id, {
@@ -251,6 +249,8 @@ export async function POST(req: NextRequest) {
 
     if (action === "APPEND_SECTION") {
       const result = await appendDeepSectionToPost(String(body.postId), body.customHeading, body.llmConfig);
+      const updatedRow = await prisma.seoPost.findUnique({ where: { id: String(body.postId) } });
+      syncPublishedGuideFileAndCache(updatedRow);
       await logAdminAction(auth.actor.id, "SEO_APPEND_SECTION", "SeoPost", String(body.postId), result);
       return NextResponse.json({ success: true, ...result });
     }
@@ -297,12 +297,14 @@ export async function POST(req: NextRequest) {
         faqs: JSON.parse(row.faqJson || "[]"),
         keyStats: JSON.parse(row.keyStatsJson || "[]"),
         citations: JSON.parse(row.citationsJson || "[]"),
+        vendors: JSON.parse(row.vendorSnapshotJson || "[]"),
         ymylDisclaimer: row.ymylDisclaimer,
+        sponsorshipDisclosure: row.sponsorshipDisclosure,
         authorName: row.authorName,
         reviewerName: row.reviewerName,
       });
 
-      await prisma.seoPost.update({
+      const updatedRow = await prisma.seoPost.update({
         where: { id: row.id },
         data: {
           sectionsJson: JSON.stringify(sections),
@@ -312,6 +314,7 @@ export async function POST(req: NextRequest) {
           scoreJson: JSON.stringify(score),
         },
       });
+      syncPublishedGuideFileAndCache(updatedRow);
       return NextResponse.json({ success: true, wordCount: score.wordCount, scoreTotal: score.total });
     }
 
@@ -320,7 +323,7 @@ export async function POST(req: NextRequest) {
     if (action === "RUN_NEXT_QUEUED") {
       topicRow = await prisma.seoTopicQueue.findFirst({
         where: { status: "QUEUED" },
-        orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
+        orderBy: [{ publishTier: "asc" }, { priority: "desc" }, { createdAt: "asc" }],
       });
       if (!topicRow) {
         return NextResponse.json({ error: "No QUEUED topics left in Topic Queue." }, { status: 404 });
@@ -415,11 +418,11 @@ export async function PATCH(req: NextRequest) {
       updates.reviewerName !== undefined ? String(updates.reviewerName).trim() || null : existing.reviewerName;
     const reviewerCreds =
       updates.reviewerCreds !== undefined ? String(updates.reviewerCreds).trim() || null : existing.reviewerCreds;
-    const faqs = updates.faqs ? updates.faqs : JSON.parse(existing.faqJson || "[]");
-    const keyStats = updates.keyStats ? updates.keyStats : JSON.parse(existing.keyStatsJson || "[]");
-    const citations = updates.citations ? updates.citations : JSON.parse(existing.citationsJson || "[]");
-    const vendors = updates.vendors ? updates.vendors : JSON.parse(existing.vendorSnapshotJson || "[]");
-    const guideImages = updates.guideImages ? updates.guideImages : JSON.parse(existing.guideImagesJson || "[]");
+    const faqs = parseArrayOrJson<any[]>(updates.faqs, updates.faqJson, existing.faqJson);
+    const keyStats = parseArrayOrJson<any[]>(updates.keyStats, updates.keyStatsJson, existing.keyStatsJson);
+    const citations = parseArrayOrJson<any[]>(updates.citations, updates.citationsJson, existing.citationsJson);
+    const vendors = parseArrayOrJson<any[]>(updates.vendors, updates.vendorSnapshotJson, existing.vendorSnapshotJson);
+    const guideImages = parseArrayOrJson<any[]>(updates.guideImages, updates.guideImagesJson, existing.guideImagesJson);
     const sponsorshipDisclosure =
       updates.sponsorshipDisclosure !== undefined
         ? String(updates.sponsorshipDisclosure)
@@ -472,6 +475,15 @@ export async function PATCH(req: NextRequest) {
         wordCount: score.wordCount,
         readingMinutes: Math.max(20, Math.round(score.wordCount / 220)),
         faqJson: JSON.stringify(faqs),
+        ...(updates.keyStats !== undefined || updates.keyStatsJson !== undefined
+          ? { keyStatsJson: JSON.stringify(keyStats) }
+          : {}),
+        ...(updates.citations !== undefined || updates.citationsJson !== undefined
+          ? { citationsJson: JSON.stringify(citations) }
+          : {}),
+        ...(updates.vendors !== undefined || updates.vendorSnapshotJson !== undefined
+          ? { vendorSnapshotJson: JSON.stringify(vendors) }
+          : {}),
         guideImagesJson: JSON.stringify(guideImages),
         ymylDisclaimer,
         sponsorshipDisclosure,
@@ -484,6 +496,8 @@ export async function PATCH(req: NextRequest) {
         status: nextStatus,
       },
     });
+
+    syncPublishedGuideFileAndCache(updated);
 
     await logAdminAction(auth.actor.id, "SEO_HITL_UPDATE", "SeoPost", updated.id, {
       wordCount: score.wordCount,
@@ -513,8 +527,27 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ success: true });
     }
 
+    const existing = await prisma.seoPost.findUnique({
+      where: { id },
+      select: { id: true, slug: true },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: "Post not found" }, { status: 404 });
+    }
+
     await prisma.seoPost.delete({ where: { id } });
-    return NextResponse.json({ success: true });
+
+    try {
+      const filePath = path.join(getGuidesStorageDir(), `${existing.slug}.json`);
+      if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+      }
+    } catch {
+      // Read-only filesystem safe ignore
+    }
+
+    revalidateGuidePaths(existing.slug);
+    return NextResponse.json({ success: true, slug: existing.slug });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

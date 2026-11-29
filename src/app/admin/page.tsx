@@ -143,7 +143,7 @@ export default function AdminPortalPage() {
           <p className="text-xs text-slate-400">{authError}</p>
           <div className="flex justify-center gap-2 pt-2">
             <Link
-              href="/auth/signin"
+              href="/auth/signin?callbackUrl=/admin"
               className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 font-bold text-xs"
             >
               Sign In / Initialize Admin

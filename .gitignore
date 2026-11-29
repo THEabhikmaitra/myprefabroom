@@ -34,3 +34,6 @@ portadesign-dist.tar.gz
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts
+
+# Runner logs
+logs/

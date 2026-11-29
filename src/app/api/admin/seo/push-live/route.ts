@@ -33,6 +33,8 @@ export async function POST(req: NextRequest) {
     revalidatePath("/guides");
     revalidatePath(`/guides/${res.slug}`);
     revalidatePath("/sitemap.xml");
+    revalidatePath("/feed.xml");
+    revalidatePath("/llms.txt");
 
     await logAdminAction(auth.actor.id, "SEO_PUSH_LIVE", "SeoPost", String(postId), res);
     return NextResponse.json(res);
