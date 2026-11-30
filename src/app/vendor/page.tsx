@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { signOut } from "next-auth/react";
+import { signIn, signOut, useSession } from "next-auth/react";
 import {
   Building2,
   DollarSign,
@@ -25,6 +25,7 @@ import {
   Lock,
   AlertTriangle,
   LogOut,
+  Loader2,
 } from "lucide-react";
 import { DEFAULT_VENDOR_LOGISTICS } from "@/lib/logisticsEngine";
 import { VendorLogisticsSettings } from "@/types";
@@ -32,8 +33,10 @@ import { VendorLogisticsSettings } from "@/types";
 type VendorTab = "leads" | "rates" | "factory";
 
 export default function VendorPortalPage() {
+  const { data: session, status: sessionStatus, update: updateSession } = useSession();
   const [activeTab, setActiveTab] = useState<VendorTab>("leads");
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authStatusCode, setAuthStatusCode] = useState<number | null>(null);
   const [selectedVendorId, setSelectedVendorId] = useState<string>("");
   const [allVendors, setAllVendors] = useState<any[]>([]);
   const [profile, setProfile] = useState<any>(null);
@@ -41,6 +44,16 @@ export default function VendorPortalPage() {
   const [masterAttributes, setMasterAttributes] = useState<any[]>([]);
   const [rateCards, setRateCards] = useState<Record<string, number>>({});
   const [attributeMods, setAttributeMods] = useState<Record<string, number>>({});
+
+  // Self-Serve Vendor Onboarding Form (for signed-in BUYER accounts)
+  const [regCompanyName, setRegCompanyName] = useState("");
+  const [regCity, setRegCity] = useState("");
+  const [regPhone, setRegPhone] = useState("");
+  const [regContactEmail, setRegContactEmail] = useState("");
+  const [regLeadDays, setRegLeadDays] = useState(10);
+  const [regWarrantyYears, setRegWarrantyYears] = useState(5);
+  const [isRegistering, setIsRegistering] = useState(false);
+  const [regError, setRegError] = useState<string | null>(null);
 
   // Factory Profile Fields
   const [companyName, setCompanyName] = useState("");
@@ -62,9 +75,16 @@ export default function VendorPortalPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (session?.user?.email && !regContactEmail) {
+      setRegContactEmail(session.user.email);
+    }
+  }, [session?.user?.email, regContactEmail]);
+
   const fetchVendorData = useCallback(async (vendorIdOverride?: string) => {
     try {
       setAuthError(null);
+      setAuthStatusCode(null);
       const qs = vendorIdOverride ? `?vendorId=${vendorIdOverride}` : "";
       const [rateRes, quotesRes] = await Promise.all([
         fetch(`/api/vendor/rate-cards${qs}`),
@@ -73,6 +93,7 @@ export default function VendorPortalPage() {
 
       if (rateRes.status === 401 || rateRes.status === 403) {
         const errBody = await rateRes.json().catch(() => ({}));
+        setAuthStatusCode(rateRes.status);
         setAuthError(errBody.error || "Sign in with a Maker / Vendor or Admin account to open this console.");
         return;
       }
@@ -137,6 +158,38 @@ export default function VendorPortalPage() {
     setStatusMessage(null);
     setActiveQuote(null);
     fetchVendorData(newVendorId);
+  };
+
+  const handleCreateVendorAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsRegistering(true);
+    setRegError(null);
+    try {
+      const res = await fetch("/api/vendor/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyName: regCompanyName,
+          city: regCity,
+          phone: regPhone,
+          contactEmail: regContactEmail,
+          leadDays: regLeadDays,
+          leadTimeDays: regLeadDays,
+          warrantyYears: regWarrantyYears,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Could not create vendor account.");
+      }
+      await updateSession?.().catch(() => {});
+      setStatusMessage("Vendor account created! Configure your unit rates and factory logistics below.");
+      await fetchVendorData();
+    } catch (err: any) {
+      setRegError(err.message || "Could not create vendor account.");
+    } finally {
+      setIsRegistering(false);
+    }
   };
 
   // Bulk Margin / Market Steel Adjuster (Real Fabricator Tool)
@@ -286,28 +339,185 @@ export default function VendorPortalPage() {
   ];
 
   if (authError) {
+    const signedInUser = session?.user as
+      | { email?: string | null; name?: string | null; role?: string | null }
+      | undefined;
+    const isUnauthenticated =
+      authStatusCode === 401 || (!signedInUser && sessionStatus === "unauthenticated");
+    const canSelfRegisterVendor =
+      Boolean(signedInUser) && signedInUser?.role !== "ADMIN" && authStatusCode === 403;
+
     return (
       <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
-        <div className="max-w-md w-full p-6 rounded-3xl bg-slate-900 border border-slate-800 text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto">
-            <Lock className="w-6 h-6" />
-          </div>
-          <h1 className="text-lg font-bold text-white">Maker / Vendor Portal</h1>
-          <p className="text-xs text-slate-400">{authError}</p>
-          <div className="flex justify-center gap-2 pt-2">
-            <Link
-              href="/auth/signin?tab=vendor"
-              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-bold text-xs"
-            >
-              Sign In / Apply as Maker
-            </Link>
+        <div className="max-w-lg w-full p-6 sm:p-7 rounded-3xl bg-slate-900 border border-slate-800 space-y-5 shadow-2xl">
+          <div className="flex items-center justify-between gap-3">
             <Link
               href="/"
-              className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-200 text-xs font-semibold"
+              className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition"
             >
-              3D Studio
+              <ArrowLeft className="w-3.5 h-3.5 text-emerald-400" />
+              <span>3D Studio</span>
             </Link>
+            {signedInUser?.email && (
+              <span className="px-2.5 py-1 rounded-full bg-slate-950 border border-slate-800 text-[11px] text-slate-300 truncate max-w-[230px]">
+                {signedInUser.email}
+              </span>
+            )}
           </div>
+
+          {sessionStatus === "loading" ? (
+            <div className="py-10 flex flex-col items-center justify-center gap-3 text-slate-400 text-xs">
+              <Loader2 className="w-6 h-6 animate-spin text-amber-400" />
+              <span>Checking Maker Portal access...</span>
+            </div>
+          ) : canSelfRegisterVendor ? (
+            <form onSubmit={handleCreateVendorAccount} className="space-y-4">
+              <div className="flex items-start gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
+                  <Building2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h1 className="text-lg font-bold text-white">Create Your Vendor / Maker Account</h1>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Upgrade your account to publish prefab factory rates, lead times, and receive buyer quote requests.
+                  </p>
+                </div>
+              </div>
+
+              {regError && (
+                <div className="p-3 rounded-xl bg-red-950/50 border border-red-800 text-xs text-red-300">
+                  {regError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] text-slate-400 mb-1">Factory / Brand Name *</label>
+                  <input
+                    type="text"
+                    required
+                    minLength={2}
+                    placeholder="e.g. Bharat Modular Cabins Pvt Ltd"
+                    value={regCompanyName}
+                    onChange={(e) => setRegCompanyName(e.target.value)}
+                    className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">City / Manufacturing Hub *</label>
+                  <input
+                    type="text"
+                    required
+                    minLength={2}
+                    placeholder="e.g. Pune, Maharashtra"
+                    value={regCity}
+                    onChange={(e) => setRegCity(e.target.value)}
+                    className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Phone / WhatsApp</label>
+                  <input
+                    type="tel"
+                    placeholder="e.g. +91 98765 43210"
+                    value={regPhone}
+                    onChange={(e) => setRegPhone(e.target.value)}
+                    className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Business Contact Email</label>
+                  <input
+                    type="email"
+                    placeholder="factory@company.com"
+                    value={regContactEmail}
+                    onChange={(e) => setRegContactEmail(e.target.value)}
+                    className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">Dispatch Days</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={180}
+                      value={regLeadDays}
+                      onChange={(e) => setRegLeadDays(Math.max(1, Number(e.target.value) || 10))}
+                      className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-400 mb-1">Warranty (Yrs)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={25}
+                      value={regWarrantyYears}
+                      onChange={(e) => setRegWarrantyYears(Math.max(1, Number(e.target.value) || 5))}
+                      className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-amber-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-[11px] text-slate-400 leading-relaxed">
+                New maker profiles start with <span className="text-amber-300 font-semibold">PENDING</span> verification. You can configure unit rate cards right away; buyers see your live quotes once Admin approves your factory.
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="submit"
+                  disabled={isRegistering}
+                  className="flex-1 min-w-[200px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-bold text-xs transition disabled:opacity-60"
+                >
+                  {isRegistering && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isRegistering ? "Creating Vendor Account..." : "Create Vendor Account & Open Portal"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => signOut({ callbackUrl: "/vendor" })}
+                  className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Switch Account</span>
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="text-center space-y-4">
+              <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto">
+                <Lock className="w-6 h-6" />
+              </div>
+              <h1 className="text-lg font-bold text-white">Maker / Vendor Portal</h1>
+              <p className="text-xs text-slate-400">{authError}</p>
+              <div className="flex flex-wrap justify-center gap-2 pt-2">
+                {isUnauthenticated ? (
+                  <button
+                    type="button"
+                    onClick={() => signIn("google", { callbackUrl: "/vendor" })}
+                    className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-bold text-xs"
+                  >
+                    Continue with Google
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => fetchVendorData()}
+                    className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-bold text-xs"
+                  >
+                    Retry Portal Access
+                  </button>
+                )}
+                <Link
+                  href="/"
+                  className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-200 text-xs font-semibold"
+                >
+                  3D Studio
+                </Link>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     );

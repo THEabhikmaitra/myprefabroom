@@ -1,21 +1,33 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useStudioStore } from "@/store/useStudioStore";
 import { GoogleAuthPrompt } from "./GoogleAuthPrompt";
-import { X, Save, Globe, Lock, Copy, Check, ExternalLink, Loader2, MessageCircle } from "lucide-react";
+import {
+  captureCompressedCanvasSnapshot,
+  clearPendingDesignDraft,
+  copyTextToClipboard,
+  savePendingDesignDraft,
+} from "@/lib/browserShare";
+import { X, Save, Globe, Lock, Copy, Check, ExternalLink, Loader2, MessageCircle, Share2 } from "lucide-react";
 
 interface SaveDesignModalProps {
   isOpen: boolean;
   onClose: () => void;
+  initialDraft?: {
+    title?: string;
+    description?: string;
+    isPublic?: boolean;
+  } | null;
 }
 
-export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClose }) => {
+export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClose, initialDraft }) => {
   const cabins = useStudioStore((state) => state.cabins);
   const equipment = useStudioStore((state) => state.equipment);
   const environment = useStudioStore((state) => state.environment);
   const dayNight = useStudioStore((state) => state.dayNight);
+  const targetBudget = useStudioStore((state) => state.targetBudget);
   const getBom = useStudioStore((state) => state.getBom);
 
   const [title, setTitle] = useState("My Custom Room");
@@ -27,9 +39,39 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
   const [error, setError] = useState<string | null>(null);
   const [needsAuth, setNeedsAuth] = useState(false);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    if (initialDraft) {
+      if (initialDraft.title) setTitle(initialDraft.title);
+      if (typeof initialDraft.description === "string") setDescription(initialDraft.description);
+      if (typeof initialDraft.isPublic === "boolean") setIsPublic(initialDraft.isPublic);
+    }
+    setError(null);
+    setNeedsAuth(false);
+  }, [isOpen, initialDraft]);
+
   if (!isOpen) return null;
 
   const bom = getBom();
+  const buildSceneData = () => ({
+    environment,
+    dayNight,
+    cabins,
+    equipment,
+    targetBudget,
+  });
+
+  const handleContinueWithGoogle = () => {
+    savePendingDesignDraft({
+      title,
+      description,
+      isPublic,
+      sceneData: buildSceneData(),
+    });
+    const cbUrl = new URL(window.location.href);
+    cbUrl.searchParams.set("pendingSave", "1");
+    signIn("google", { callbackUrl: cbUrl.toString() });
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,18 +79,8 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
     setError(null);
 
     try {
-      let snapshotDataUrl: string | null = null;
-      const canvasEl = document.querySelector("canvas");
-      if (canvasEl) {
-        snapshotDataUrl = canvasEl.toDataURL("image/png");
-      }
-
-      const sceneData = {
-        environment,
-        dayNight,
-        cabins,
-        equipment,
-      };
+      const snapshotDataUrl = captureCompressedCanvasSnapshot(960, 540, 0.82);
+      const sceneData = buildSceneData();
 
       const bodyPayload = {
         title,
@@ -67,15 +99,32 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
       });
 
       if (res.status === 401) {
+        savePendingDesignDraft({
+          title,
+          description,
+          isPublic,
+          sceneData,
+        });
         setNeedsAuth(true);
         return;
       }
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Could not save your room");
+      const rawText = await res.text();
+      let data: any = null;
+      try {
+        data = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        data = null;
       }
 
+      if (!res.ok) {
+        throw new Error(data?.error || `Could not save your room (${res.status})`);
+      }
+      if (!data?.design?.slug) {
+        throw new Error("Server returned an incomplete response. Please try again.");
+      }
+
+      clearPendingDesignDraft();
       setNeedsAuth(false);
       setSavedSlug(data.design.slug);
     } catch (err: any) {
@@ -88,11 +137,39 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
   const shareableUrl =
     typeof window !== "undefined" && savedSlug ? `${window.location.origin}/design/${savedSlug}` : "";
 
-  const handleCopy = () => {
-    if (shareableUrl) {
-      navigator.clipboard.writeText(shareableUrl);
+  const trackShareClick = (slug: string) => {
+    fetch(`/api/designs/${encodeURIComponent(slug)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "increment_share" }),
+    }).catch(() => {});
+  };
+
+  const handleCopy = async () => {
+    if (!shareableUrl) return;
+    const ok = await copyTextToClipboard(shareableUrl);
+    if (ok) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
+      if (savedSlug) trackShareClick(savedSlug);
+    } else {
+      setError("Could not copy automatically. Please copy the link manually.");
+    }
+  };
+
+  const canNativeShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+
+  const handleNativeShare = async () => {
+    if (!shareableUrl || !canNativeShare) return;
+    try {
+      await navigator.share({
+        title: `${title} - 3D Room Design`,
+        text: `Look at this room I designed in 3D (${title}, approx ₹${bom.totalCost.toLocaleString("en-IN")})`,
+        url: shareableUrl,
+      });
+      if (savedSlug) trackShareClick(savedSlug);
+    } catch {
+      // User dismissed share sheet
     }
   };
 
@@ -140,16 +217,29 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
               </p>
             </div>
 
-            {/* 1-Click WhatsApp Share */}
-            <a
-              href={whatsappHref}
-              target="_blank"
-              rel="noreferrer"
-              className="w-full flex items-center justify-center space-x-2 py-3 px-4 rounded-xl bg-[#25D366] hover:bg-[#22c35e] text-slate-950 font-bold text-xs transition shadow-lg"
-            >
-              <MessageCircle className="w-4 h-4" />
-              <span>Share on WhatsApp</span>
-            </a>
+            {/* 1-Click WhatsApp & Native Share */}
+            <div className="flex gap-2">
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => savedSlug && trackShareClick(savedSlug)}
+                className="flex-1 flex items-center justify-center space-x-2 py-3 px-4 rounded-xl bg-[#25D366] hover:bg-[#22c35e] text-slate-950 font-bold text-xs transition shadow-lg"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>Share on WhatsApp</span>
+              </a>
+              {canNativeShare && (
+                <button
+                  type="button"
+                  onClick={handleNativeShare}
+                  className="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs inline-flex items-center space-x-1.5 transition"
+                >
+                  <Share2 className="w-4 h-4 text-emerald-400" />
+                  <span>Share</span>
+                </button>
+              )}
+            </div>
 
             <div className="p-2.5 bg-slate-950 border border-slate-800 rounded-xl flex items-center justify-between text-xs font-mono">
               <span className="truncate text-slate-300 pr-2">{shareableUrl}</span>
@@ -194,8 +284,8 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
             {needsAuth && (
               <GoogleAuthPrompt
                 title="Sign in with Google to save & share"
-                description="Sign in once with Google so your room design and shareable link are saved to your account."
-                onContinue={() => signIn("google", { callbackUrl: window.location.href })}
+                description="Sign in once with Google so your 3D room design and shareable link are saved to your account."
+                onContinue={handleContinueWithGoogle}
               />
             )}
 

@@ -649,10 +649,10 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
                 </p>
                 <div className="flex justify-center gap-2">
                   <Link
-                    href="/auth/signin?tab=vendor"
+                    href="/vendor"
                     className="px-3.5 py-2 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 font-semibold"
                   >
-                    Register as Maker
+                    Create Vendor Account
                   </Link>
                 </div>
               </div>

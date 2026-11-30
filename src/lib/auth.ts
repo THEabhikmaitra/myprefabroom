@@ -87,19 +87,25 @@ export const authOptions: NextAuthOptions = {
       return token;
     },
     async session({ session, token }) {
-      if (session.user && token.id) {
-        const fresh = await prisma.user.findUnique({
-          where: { id: String(token.id) },
-          select: {
-            id: true,
-            role: true,
-            status: true,
-            xp: true,
-            name: true,
-            email: true,
-            vendorProfile: { select: { id: true, approvalStatus: true } },
-          },
-        });
+      if (session.user && (token.id || session.user.email)) {
+        const selectFields = {
+          id: true,
+          role: true,
+          status: true,
+          xp: true,
+          name: true,
+          email: true,
+          vendorProfile: { select: { id: true, approvalStatus: true } },
+        };
+        let fresh = token.id
+          ? await prisma.user.findUnique({ where: { id: String(token.id) }, select: selectFields })
+          : null;
+        if (!fresh && session.user.email) {
+          fresh = await prisma.user.findUnique({
+            where: { email: session.user.email.toLowerCase().trim() },
+            select: selectFields,
+          });
+        }
         if (fresh) {
           (session.user as any).id = fresh.id;
           (session.user as any).role = fresh.role;

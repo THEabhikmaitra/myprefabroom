@@ -53,21 +53,31 @@ export async function requireRole(
 
   const session = await getServerSession(authOptions);
   const sessionUserId = (session?.user as any)?.id;
+  const sessionEmail = session?.user?.email?.toLowerCase().trim();
 
-  if (!sessionUserId) {
+  if (!sessionUserId && !sessionEmail) {
     return {
       error: NextResponse.json({ error: "Authentication required" }, { status: 401 }),
     };
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: String(sessionUserId) },
-    include: {
-      vendorProfile: {
-        select: { id: true, approvalStatus: true },
-      },
+  const includeProfile = {
+    vendorProfile: {
+      select: { id: true, approvalStatus: true },
     },
-  });
+  };
+  let user = sessionUserId
+    ? await prisma.user.findUnique({
+        where: { id: String(sessionUserId) },
+        include: includeProfile,
+      })
+    : null;
+  if (!user && sessionEmail) {
+    user = await prisma.user.findUnique({
+      where: { email: sessionEmail },
+      include: includeProfile,
+    });
+  }
 
   if (!user) {
     return {

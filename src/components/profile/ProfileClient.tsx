@@ -8,6 +8,7 @@ import {
   Check,
   Copy,
   Download,
+  ExternalLink,
   Eye,
   GitFork,
   Globe,
@@ -18,6 +19,7 @@ import {
   Trash2,
   User as UserIcon,
 } from "lucide-react";
+import { copyTextToClipboard } from "@/lib/browserShare";
 
 interface DesignItem {
   id: string;
@@ -215,7 +217,7 @@ export const ProfileClient: React.FC<{
 
   const handleShare = async (design: DesignItem) => {
     const shareUrl = `${window.location.origin}/design/${design.slug}`;
-    await navigator.clipboard.writeText(shareUrl).catch(() => {});
+    await copyTextToClipboard(shareUrl);
     setCopiedSlug(design.slug);
     setTimeout(() => setCopiedSlug(null), 2000);
 
@@ -223,19 +225,21 @@ export const ProfileClient: React.FC<{
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "increment_share" }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setProfile((prev) =>
-        prev
-          ? {
-              ...prev,
-              designs: prev.designs.map((d) =>
-                d.slug === design.slug ? { ...d, shareCount: data.design.shareCount } : d
-              ),
-            }
-          : prev
-      );
+    }).catch(() => null);
+    if (res?.ok) {
+      const data = await res.json().catch(() => null);
+      if (data?.design) {
+        setProfile((prev) =>
+          prev
+            ? {
+                ...prev,
+                designs: prev.designs.map((d) =>
+                  d.slug === design.slug ? { ...d, shareCount: data.design.shareCount } : d
+                ),
+              }
+            : prev
+        );
+      }
     }
   };
 
@@ -305,6 +309,14 @@ export const ProfileClient: React.FC<{
             <span className="px-2.5 py-1 rounded-full bg-slate-950 border border-slate-800 text-cyan-300">
               {profile.xp} XP
             </span>
+            {profile.role === "BUYER" && (
+              <Link
+                href="/vendor"
+                className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 hover:bg-amber-500/25 font-semibold transition"
+              >
+                Create Vendor Account
+              </Link>
+            )}
             {profile.role === "VENDOR" && (
               <Link href="/vendor" className="px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 hover:underline">
                 Vendor Portal
@@ -448,6 +460,14 @@ export const ProfileClient: React.FC<{
                         className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold"
                       >
                         Open 3D
+                      </Link>
+                      <Link
+                        href={`/design/${encodeURIComponent(design.slug)}`}
+                        className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold inline-flex items-center space-x-1"
+                        title="Open shareable design page"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        <span>View</span>
                       </Link>
                       <button
                         type="button"

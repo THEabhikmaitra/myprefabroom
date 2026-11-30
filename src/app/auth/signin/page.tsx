@@ -42,6 +42,10 @@ export default function SignInPage() {
   }, []);
 
   const redirectForRole = (role?: string) => {
+    if (callbackUrl && callbackUrl !== "/") {
+      router.push(callbackUrl);
+      return;
+    }
     if (role === "ADMIN") router.push("/admin");
     else if (role === "VENDOR") router.push("/vendor");
     else router.push("/");
@@ -92,14 +96,26 @@ export default function SignInPage() {
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => redirectForRole(currentUser.role)}
-                className="flex-1 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold transition"
+                className="flex-1 min-w-[140px] py-2 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold transition"
               >
-                Open Portal
+                {callbackUrl === "/vendor" && currentUser.role === "BUYER"
+                  ? "Create Vendor Account"
+                  : callbackUrl === "/vendor"
+                    ? "Open Vendor Portal"
+                    : "Open Portal"}
               </button>
+              {currentUser.role === "BUYER" && callbackUrl !== "/vendor" && (
+                <Link
+                  href="/vendor"
+                  className="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-semibold transition"
+                >
+                  Create Vendor Account
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={() => signOut({ callbackUrl: "/auth/signin" })}

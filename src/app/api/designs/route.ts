@@ -84,28 +84,42 @@ export async function POST(req: NextRequest) {
       snapshotBase64,
     } = body;
 
-    if (!title || !sceneJson) {
+    const cleanTitle = String(title || "").trim().slice(0, 120);
+    const cleanDesc = description ? String(description).trim().slice(0, 500) : null;
+    const serializedScene = typeof sceneJson === "string" ? sceneJson : JSON.stringify(sceneJson);
+    const serializedBom =
+      bomJson === undefined || bomJson === null
+        ? "{}"
+        : typeof bomJson === "string"
+        ? bomJson
+        : JSON.stringify(bomJson);
+
+    if (!cleanTitle || !serializedScene) {
       return NextResponse.json({ error: "Title and scene configuration required" }, { status: 400 });
     }
 
-    const cleanTitle = title
+    const slugBase = cleanTitle
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/(^-|-$)+/g, "");
-    const slug = `${cleanTitle || "room"}-${Math.random().toString(36).substring(2, 7)}`;
+    const slug = `${slugBase || "room"}-${Math.random().toString(36).substring(2, 7)}`;
 
     let previewImagePath: string | null = null;
-    if (snapshotBase64 && snapshotBase64.startsWith("data:image")) {
+    if (typeof snapshotBase64 === "string" && snapshotBase64.startsWith("data:image/")) {
       try {
-        const uploadsDir = path.join(process.cwd(), "public", "uploads", "previews");
-        if (!fs.existsSync(uploadsDir)) {
-          fs.mkdirSync(uploadsDir, { recursive: true });
+        const mimeMatch = snapshotBase64.match(/^data:image\/(png|jpeg|jpg|webp);base64,(.+)$/i);
+        if (mimeMatch) {
+          const extRaw = mimeMatch[1].toLowerCase();
+          const ext = extRaw === "jpeg" ? "jpg" : extRaw;
+          const uploadsDir = path.join(process.cwd(), "public", "uploads", "previews");
+          if (!fs.existsSync(uploadsDir)) {
+            fs.mkdirSync(uploadsDir, { recursive: true });
+          }
+          const fileName = `${slug}.${ext}`;
+          const filePath = path.join(uploadsDir, fileName);
+          fs.writeFileSync(filePath, Buffer.from(mimeMatch[2], "base64"));
+          previewImagePath = `/uploads/previews/${fileName}`;
         }
-        const fileName = `${slug}.png`;
-        const filePath = path.join(uploadsDir, fileName);
-        const base64Data = snapshotBase64.replace(/^data:image\/\w+;base64,/, "");
-        fs.writeFileSync(filePath, Buffer.from(base64Data, "base64"));
-        previewImagePath = `/uploads/previews/${fileName}`;
       } catch (err) {
         console.error("Snapshot save warning:", err);
       }
@@ -114,18 +128,18 @@ export async function POST(req: NextRequest) {
     const design = await prisma.design.create({
       data: {
         userId,
-        title,
+        title: cleanTitle,
         slug,
-        description,
-        isPublic,
+        description: cleanDesc,
+        isPublic: Boolean(isPublic),
         previewImage: previewImagePath,
         versions: {
           create: [
             {
               versionNumber: 1,
-              commitNote,
-              sceneJson,
-              bomJson: bomJson || "{}",
+              commitNote: String(commitNote || "Initial layout").slice(0, 180),
+              sceneJson: serializedScene,
+              bomJson: serializedBom,
               snapshotUrl: previewImagePath,
             },
           ],

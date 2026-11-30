@@ -9,6 +9,7 @@ import { FloatingPillCustomizer } from "@/components/ui/FloatingPillCustomizer";
 import { PurposePickerOverlay } from "@/components/ui/PurposePickerOverlay";
 import { PortalLoadingState } from "@/components/ui/PortalLoadingState";
 import { useStudioStore } from "@/store/useStudioStore";
+import { consumePendingDesignDraft } from "@/lib/browserShare";
 
 const StudioCanvas = dynamic(
   () => import("@/components/canvas/StudioCanvas").then((m) => m.StudioCanvas),
@@ -47,6 +48,11 @@ const SaveDesignModal = dynamic(
 export const StudioPortalClient: React.FC = () => {
   const [isEquipmentPickerOpen, setIsEquipmentPickerOpen] = useState(false);
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
+  const [restoredDraft, setRestoredDraft] = useState<{
+    title?: string;
+    description?: string;
+    isPublic?: boolean;
+  } | null>(null);
   const [slowNetBanner, setSlowNetBanner] = useState<string | null>(null);
   const [bannerDismissed, setBannerDismissed] = useState(false);
 
@@ -56,18 +62,42 @@ export const StudioPortalClient: React.FC = () => {
   const cameraMode = useStudioStore((s) => s.cameraMode);
   const activeDrawer = useStudioStore((s) => s.activeDrawer);
 
-  // Check for saved scene URL (?design=ID) and slow-network status on mount
+  // Restore saved/shared/preset scene (?design=, ?load=, ?remix=, ?preset=, ?pendingSave=1) and monitor network
   useEffect(() => {
-    loadCatalog();
     const params = new URLSearchParams(window.location.search);
-    const designId = params.get("design");
-    if (designId) {
+    const pendingSave = params.get("pendingSave") === "1";
+    const designId = params.get("design") || params.get("load") || params.get("remix");
+    const presetCode = params.get("preset");
+
+    if (pendingSave) {
+      loadCatalog();
+      const draft = consumePendingDesignDraft();
+      if (draft?.sceneData) {
+        loadScene(draft.sceneData);
+        setRestoredDraft({
+          title: draft.title,
+          description: draft.description,
+          isPublic: draft.isPublic,
+        });
+        setIsSaveModalOpen(true);
+      }
+      params.delete("pendingSave");
+      const nextSearch = params.toString();
+      window.history.replaceState(
+        {},
+        "",
+        `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}`
+      );
+    } else if (designId) {
+      loadCatalog();
       fetch(`/api/designs?id=${encodeURIComponent(designId)}`)
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
-          if (data?.sceneJson) {
+          const row = data?.design || data?.designs?.[0];
+          const rawScene = row?.versions?.[0]?.sceneJson || data?.sceneJson;
+          if (rawScene) {
             try {
-              const parsed = JSON.parse(data.sceneJson);
+              const parsed = typeof rawScene === "string" ? JSON.parse(rawScene) : rawScene;
               loadScene(parsed);
             } catch {
               // ignore corrupted saved JSON
@@ -75,6 +105,14 @@ export const StudioPortalClient: React.FC = () => {
           }
         })
         .catch(() => {});
+    } else if (presetCode) {
+      loadCatalog()
+        .then(() => {
+          useStudioStore.getState().applyPreset(presetCode);
+        })
+        .catch(() => {});
+    } else {
+      loadCatalog();
     }
 
     const updateConn = () => {
@@ -102,7 +140,7 @@ export const StudioPortalClient: React.FC = () => {
       window.removeEventListener("offline", updateConn);
       conn?.removeEventListener?.("change", updateConn);
     };
-  }, [loadScene]);
+  }, [loadCatalog, loadScene]);
 
   return (
     <>
@@ -217,7 +255,11 @@ export const StudioPortalClient: React.FC = () => {
       {isSaveModalOpen && (
         <SaveDesignModal
           isOpen={isSaveModalOpen}
-          onClose={() => setIsSaveModalOpen(false)}
+          initialDraft={restoredDraft}
+          onClose={() => {
+            setIsSaveModalOpen(false);
+            setRestoredDraft(null);
+          }}
         />
       )}
     </>
