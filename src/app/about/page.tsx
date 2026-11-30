@@ -54,20 +54,13 @@ const aboutSchema = {
         jobTitle: "Licensed Structural & Modular Building Reviewer (PE)",
         url: PAGE_URL,
       },
-      publisher: {
-        "@type": "Organization",
-        "@id": `${SITE_URL}#organization`,
-        name: "MyPrefabRoom",
-        url: SITE_URL,
-        logo: {
-          "@type": "ImageObject",
-          url: `${SITE_URL}/brand-logo.png`,
-          width: 512,
-          height: 512,
-        },
-      },
+      publisher: { "@id": `${SITE_URL}#organization` },
       inLanguage: "en",
       breadcrumb: { "@id": `${SITE_URL}/about#breadcrumb` },
+      mentions: [
+        { "@id": `${SITE_URL}#author-arjun-mehta` },
+        { "@id": `${SITE_URL}#reviewer-dr-priya-nair` },
+      ],
     },
     {
       "@type": "ImageObject",
@@ -76,40 +69,6 @@ const aboutSchema = {
       width: 1200,
       height: 630,
       caption: "About MyPrefabRoom & E-E-A-T Verification Methodology",
-    },
-    {
-      "@type": "ItemList",
-      "@id": `${SITE_URL}/about#team`,
-      name: "MyPrefabRoom Editorial & Structural Engineering Review Team",
-      numberOfItems: 2,
-      itemListElement: [
-        {
-          "@type": "ListItem",
-          position: 1,
-          name: "Arjun Mehta",
-          url: PAGE_URL,
-          item: {
-            "@type": "Person",
-            "@id": `${SITE_URL}#author-arjun-mehta`,
-            name: "Arjun Mehta",
-            jobTitle: "Modular Construction Specialist & 3D Design Lead",
-            url: PAGE_URL,
-          },
-        },
-        {
-          "@type": "ListItem",
-          position: 2,
-          name: "Dr. Priya Nair, PE",
-          url: PAGE_URL,
-          item: {
-            "@type": "Person",
-            "@id": `${SITE_URL}#reviewer-dr-priya-nair`,
-            name: "Dr. Priya Nair",
-            jobTitle: "Licensed Structural & Modular Building Reviewer (PE)",
-            url: PAGE_URL,
-          },
-        },
-      ],
     },
     {
       "@type": "BreadcrumbList",

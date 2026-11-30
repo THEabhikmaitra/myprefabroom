@@ -12,6 +12,7 @@ import {
   SeoVendorSnapshot,
 } from "./types";
 import { buildProductReviewFields } from "./productReviewSchema";
+import { resolveHubForVendor, toPostalAddress } from "./regionalHubs";
 
 const GUIDES_DIR = path.join(process.cwd(), "src", "content", "guides");
 
@@ -54,7 +55,6 @@ export function buildSchemaJsonLd(bundle: {
   const pageUrl = `${siteUrl}/guides/${bundle.slug}`;
   const dateIso = bundle.updatedAt || new Date().toISOString();
   const fallbackOgUrl = `${siteUrl}/og-prefab-studio.png`;
-  const logoUrl = `${siteUrl}/brand-logo.png`;
 
   const imageObjects: Record<string, any>[] =
     bundle.guideImages && bundle.guideImages.length > 0
@@ -113,18 +113,7 @@ export function buildSchemaJsonLd(bundle: {
       jobTitle: bundle.authorRole,
       url: `${siteUrl}/about`,
     },
-    publisher: {
-      "@type": "Organization",
-      "@id": `${siteUrl}#organization`,
-      name: "MyPrefabRoom",
-      url: siteUrl,
-      logo: {
-        "@type": "ImageObject",
-        url: logoUrl,
-        width: 512,
-        height: 512,
-      },
-    },
+    publisher: { "@id": `${siteUrl}#organization` },
   };
 
   if (bundle.reviewerName) {
@@ -141,6 +130,33 @@ export function buildSchemaJsonLd(bundle: {
     articleNode.citation = bundle.citations
       .map((c) => c.reference)
       .filter((r) => typeof r === "string" && r.startsWith("http"));
+  }
+
+  // Regional LocalBusiness mentions w/ full top-city PostalAddress & telephone (outside Carousel ItemList)
+  if (bundle.vendors && bundle.vendors.length > 0) {
+    articleNode.mentions = bundle.vendors.map((v, idx) => {
+      const hub = resolveHubForVendor(v.city, idx);
+      return {
+        "@type": "LocalBusiness",
+        "@id": `${pageUrl}#provider-${idx + 1}`,
+        name: v.companyName,
+        url: `${siteUrl}/vendor?hub=${encodeURIComponent(hub.slug)}#${idx + 1}`,
+        image: `${siteUrl}/og-prefab-studio.png?hub=${encodeURIComponent(hub.slug)}`,
+        telephone: (v.phone && v.phone.trim()) || hub.telephone,
+        priceRange: v.cabin20PriceInr ? `₹${v.cabin20PriceInr.toLocaleString("en-IN")}+` : "₹2,50,000+",
+        address: toPostalAddress(hub),
+        knowsAbout: v.bestSuitedFor,
+      };
+    });
+  }
+
+  // Engineering Guide Chapters attached as TechArticle WebPageElement parts (no fragment ItemList)
+  if (bundle.sections && bundle.sections.length > 0) {
+    articleNode.hasPart = bundle.sections.map((sec) => ({
+      "@type": "WebPageElement",
+      name: sec.heading,
+      url: `${pageUrl}#${sec.id}`,
+    }));
   }
 
   // Grounded Product + AggregateOffer + Review + AggregateRating using verified catalog pricing & engineering audit
@@ -246,55 +262,8 @@ export function buildSchemaJsonLd(bundle: {
     },
   ];
 
-  // ItemList #1: Verified Fabricators (LocalBusiness + url matching visible #vendors block)
-  if (bundle.vendors && bundle.vendors.length > 0) {
-    graph.push({
-      "@type": "ItemList",
-      "@id": `${pageUrl}#providers`,
-      name: `Verified Prefabricated Room Manufacturers Referenced in ${bundle.title}`,
-      itemListOrder: "https://schema.org/ItemListOrderAscending",
-      numberOfItems: bundle.vendors.length,
-      itemListElement: bundle.vendors.map((v, idx) => ({
-        "@type": "ListItem",
-        position: idx + 1,
-        name: v.companyName,
-        url: `${pageUrl}#vendors`,
-        item: {
-          "@type": "LocalBusiness",
-          name: v.companyName,
-          url: `${siteUrl}/vendor`,
-          image: logoUrl,
-          priceRange: v.cabin20PriceInr ? `₹${v.cabin20PriceInr.toLocaleString("en-IN")}+` : "$$",
-          address: {
-            "@type": "PostalAddress",
-            addressLocality: v.city,
-          },
-          ...(v.phone ? { telephone: v.phone } : {}),
-          knowsAbout: v.bestSuitedFor,
-        },
-      })),
-    });
-  }
-
-  // ItemList #2: Engineering Guide Chapters (anchor URLs matching visible Table of Contents)
-  if (bundle.sections && bundle.sections.length > 0) {
-    graph.push({
-      "@type": "ItemList",
-      "@id": `${pageUrl}#chapters`,
-      name: `${bundle.title} — Chapter Index`,
-      itemListOrder: "https://schema.org/ItemListOrderAscending",
-      numberOfItems: bundle.sections.length,
-      itemListElement: bundle.sections.map((sec, idx) => ({
-        "@type": "ListItem",
-        position: idx + 1,
-        name: sec.heading,
-        url: `${pageUrl}#${sec.id}`,
-      })),
-    });
-  }
-
-  // ItemList #3: Supporting Related Cluster Guides (canonical URLs matching visible cards)
-  if (bundle.relatedGuides && bundle.relatedGuides.length > 0) {
+  // Single canonical Carousel ItemList for Related Cluster Guides (strict Summary-page ListItem: position + unique url only)
+  if (bundle.relatedGuides && bundle.relatedGuides.length >= 2) {
     graph.push({
       "@type": "ItemList",
       "@id": `${pageUrl}#related-guides`,
@@ -304,7 +273,6 @@ export function buildSchemaJsonLd(bundle: {
       itemListElement: bundle.relatedGuides.map((rg, idx) => ({
         "@type": "ListItem",
         position: idx + 1,
-        name: rg.title,
         url: `${siteUrl}/guides/${rg.slug}`,
       })),
     });

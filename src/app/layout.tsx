@@ -7,6 +7,7 @@ import { CustomBodyHtmlSlot } from "@/components/seo/CustomHtmlInjector";
 import { CookieConsentBanner } from "@/components/seo/CookieConsentBanner";
 import { parseSafeHeadTags } from "@/lib/seoEngine/headTagParser";
 import { TopProgressBar } from "@/components/ui/TopProgressBar";
+import { TOP_CITY_HUBS, toPostalAddress } from "@/lib/seoEngine/regionalHubs";
 
 export const revalidate = 120;
 
@@ -77,11 +78,21 @@ export default async function RootLayout({
         url: siteUrl,
         description: siteCfg.llmsSummaryNote,
         foundingDate: "2024",
+        telephone: TOP_CITY_HUBS[0].telephone,
+        email: "support@myprefabroom.com",
+        address: TOP_CITY_HUBS.map(toPostalAddress),
+        areaServed: TOP_CITY_HUBS.map((h) => ({
+          "@type": "City",
+          name: h.city,
+        })),
         contactPoint: {
           "@type": "ContactPoint",
           contactType: "customer support",
+          telephone: TOP_CITY_HUBS[0].telephone,
+          email: "support@myprefabroom.com",
           url: `${siteUrl}/contact`,
-          availableLanguage: ["English"],
+          areaServed: ["IN", "US", "GB", "AU"],
+          availableLanguage: ["English", "Hindi"],
         },
         logo: {
           "@type": "ImageObject",

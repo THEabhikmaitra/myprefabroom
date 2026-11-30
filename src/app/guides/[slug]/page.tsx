@@ -21,6 +21,7 @@ import { InteractiveDecisionWizard } from "@/components/seo/InteractiveDecisionW
 import { PostEngagementBar } from "@/components/seo/PostEngagementBar";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
+import { resolveHubForVendor } from "@/lib/seoEngine/regionalHubs";
 import { SeoFaqItem } from "@/lib/seoEngine/types";
 
 function getSeededPostMetrics(slug: string) {
@@ -440,18 +441,24 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
               </Link>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {guide.vendors.map((v, idx) => (
-                <div key={`${v.companyName}-${idx}`} className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-1.5 text-xs">
-                  <div className="font-bold text-white">{v.companyName}</div>
-                  <div className="text-[11px] text-cyan-300 font-mono">
-                    {v.city} · {v.warrantyYears}yr Warranty
+              {guide.vendors.map((v, idx) => {
+                const hub = resolveHubForVendor(v.city, idx);
+                return (
+                  <div key={`${v.companyName}-${idx}`} className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-1.5 text-xs">
+                    <div className="font-bold text-white">{v.companyName}</div>
+                    <div className="text-[11px] text-cyan-300 font-mono">
+                      {hub.city} ({hub.postalCode}) · {v.warrantyYears}yr Warranty
+                    </div>
+                    <div className="text-[10px] text-slate-400">
+                      {hub.streetAddress} · {(v.phone && v.phone.trim()) || hub.telephone}
+                    </div>
+                    <div className="text-[11px] text-slate-400 line-clamp-2">{v.bestSuitedFor}</div>
+                    <div className="pt-1 text-[11px] font-mono text-emerald-300">
+                      20ft: ₹{v.cabin20PriceInr.toLocaleString("en-IN")} | 40ft: ₹{v.cabin40PriceInr.toLocaleString("en-IN")}
+                    </div>
                   </div>
-                  <div className="text-[11px] text-slate-400 line-clamp-2">{v.bestSuitedFor}</div>
-                  <div className="pt-1 text-[11px] font-mono text-emerald-300">
-                    20ft: ₹{v.cabin20PriceInr.toLocaleString("en-IN")} | 40ft: ₹{v.cabin40PriceInr.toLocaleString("en-IN")}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         )}

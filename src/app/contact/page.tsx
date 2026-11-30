@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
+import { TOP_CITY_HUBS } from "@/lib/seoEngine/regionalHubs";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://myprefabroom.com";
 const PAGE_URL = `${SITE_URL}/contact`;
@@ -43,12 +44,7 @@ const contactSchema = {
         "@id": `${SITE_URL}#author-arjun-mehta`,
         name: "Arjun Mehta",
       },
-      publisher: {
-        "@type": "Organization",
-        "@id": `${SITE_URL}#organization`,
-        name: "MyPrefabRoom",
-        url: SITE_URL,
-      },
+      publisher: { "@id": `${SITE_URL}#organization` },
       inLanguage: "en",
       breadcrumb: {
         "@type": "BreadcrumbList",
@@ -108,6 +104,21 @@ export default function ContactPage() {
             </Link>
           </section>
         </div>
+
+        <section className="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
+          <h2 className="text-sm font-bold text-white">Top Metro Engineering &amp; Dispatch Hubs</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            {TOP_CITY_HUBS.map((hub) => (
+              <div key={hub.slug} className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-0.5">
+                <div className="font-bold text-white">
+                  {hub.city}, {hub.region} ({hub.postalCode}, {hub.country})
+                </div>
+                <div className="text-slate-400">{hub.streetAddress}</div>
+                <div className="font-mono text-emerald-400">{hub.telephone}</div>
+              </div>
+            ))}
+          </div>
+        </section>
 
         <section className="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 text-xs text-slate-400 space-y-1.5">
           <div className="font-semibold text-slate-200">Response SLA &amp; Editorial Independence</div>

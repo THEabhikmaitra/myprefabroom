@@ -43,12 +43,7 @@ const termsSchema = {
         "@id": `${SITE_URL}#author-arjun-mehta`,
         name: "Arjun Mehta",
       },
-      publisher: {
-        "@type": "Organization",
-        "@id": `${SITE_URL}#organization`,
-        name: "MyPrefabRoom",
-        url: SITE_URL,
-      },
+      publisher: { "@id": `${SITE_URL}#organization` },
       inLanguage: "en",
       breadcrumb: {
         "@type": "BreadcrumbList",

@@ -115,6 +115,45 @@ export default async function HomeStudioPage() {
       },
       review: catalogReview.review,
       aggregateRating: catalogReview.aggregateRating,
+      ...(presets.length > 0
+        ? {
+            isRelatedTo: presets.map((p) => {
+              const presetUrl = `${siteUrl}/?preset=${encodeURIComponent(p.code)}`;
+              const presetName = `${p.title} (${p.sizeLabel})`;
+              const presetPrice = Math.round(Number(p.targetBudget) || 380000);
+              const presetReview = buildProductReviewFields({
+                productName: presetName,
+                reviewerName: "Dr. Priya Nair",
+                reviewerRole: "PE Structural & Modular Building Reviewer",
+                reviewerUrl: `${siteUrl}/about`,
+                datePublished: p.updatedAt ? new Date(p.updatedAt).toISOString() : latestUpdateIso,
+                reviewBody: `Verified ${p.sizeLabel} ${p.environment} modular preset (${p.title}) evaluated for structural steel framing, thermal envelope, and turnkey budget benchmark around ₹${presetPrice.toLocaleString("en-IN")}.`,
+                vendorRatings,
+              });
+              return {
+                "@type": "Product",
+                name: presetName,
+                description: p.subtitle,
+                image: p.thumbUrl?.startsWith("http")
+                  ? p.thumbUrl
+                  : p.thumbUrl
+                  ? `${siteUrl}${p.thumbUrl}`
+                  : `${ogImageUrl}?preset=${encodeURIComponent(p.code)}`,
+                sku: `MPR-PRESET-${p.code.toUpperCase()}`,
+                brand: { "@type": "Brand", name: "MyPrefabRoom" },
+                offers: {
+                  "@type": "Offer",
+                  price: presetPrice,
+                  priceCurrency: "INR",
+                  availability: "https://schema.org/InStock",
+                  url: presetUrl,
+                },
+                review: presetReview.review,
+                aggregateRating: presetReview.aggregateRating,
+              };
+            }),
+          }
+        : {}),
     },
     {
       "@type": "BreadcrumbList",
@@ -125,58 +164,7 @@ export default async function HomeStudioPage() {
     },
   ];
 
-  if (presets.length > 0) {
-    graphNodes.push({
-      "@type": "ItemList",
-      "@id": `${siteUrl}/#preset-catalog`,
-      name: "Modular Prefab Room 3D Presets & Floorplans",
-      itemListOrder: "https://schema.org/ItemListOrderAscending",
-      numberOfItems: presets.length,
-      itemListElement: presets.map((p, idx) => {
-        const presetUrl = `${siteUrl}/?preset=${encodeURIComponent(p.code)}`;
-        const presetName = `${p.title} (${p.sizeLabel})`;
-        const presetPrice = Math.round(Number(p.targetBudget) || 380000);
-        const presetReview = buildProductReviewFields({
-          productName: presetName,
-          reviewerName: "Dr. Priya Nair",
-          reviewerRole: "PE Structural & Modular Building Reviewer",
-          reviewerUrl: `${siteUrl}/about`,
-          datePublished: p.updatedAt ? new Date(p.updatedAt).toISOString() : latestUpdateIso,
-          reviewBody: `Verified ${p.sizeLabel} ${p.environment} modular preset (${p.title}) evaluated for structural steel framing, thermal envelope, and turnkey budget benchmark around ₹${presetPrice.toLocaleString("en-IN")}.`,
-          vendorRatings,
-        });
-        return {
-          "@type": "ListItem",
-          position: idx + 1,
-          name: p.title,
-          url: presetUrl,
-          item: {
-            "@type": "Product",
-            name: presetName,
-            description: p.subtitle,
-            image: p.thumbUrl?.startsWith("http")
-              ? p.thumbUrl
-              : p.thumbUrl
-              ? `${siteUrl}${p.thumbUrl}`
-              : ogImageUrl,
-            sku: `MPR-PRESET-${p.code.toUpperCase()}`,
-            brand: { "@type": "Brand", name: "MyPrefabRoom" },
-            offers: {
-              "@type": "Offer",
-              price: presetPrice,
-              priceCurrency: "INR",
-              availability: "https://schema.org/InStock",
-              url: presetUrl,
-            },
-            review: presetReview.review,
-            aggregateRating: presetReview.aggregateRating,
-          },
-        };
-      }),
-    });
-  }
-
-  if (guides.length > 0) {
+  if (guides.length >= 2) {
     graphNodes.push({
       "@type": "ItemList",
       "@id": `${siteUrl}/#featured-guides`,
@@ -186,7 +174,6 @@ export default async function HomeStudioPage() {
       itemListElement: guides.map((g, idx) => ({
         "@type": "ListItem",
         position: idx + 1,
-        name: g.title,
         url: `${siteUrl}/guides/${g.slug}`,
       })),
     });

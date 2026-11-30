@@ -61,18 +61,7 @@ export default async function GuidesIndexPage({
           name: "Dr. Priya Nair",
           jobTitle: "Licensed Structural & Modular Building Reviewer (PE)",
         },
-        publisher: {
-          "@type": "Organization",
-          "@id": `${siteUrl}#organization`,
-          name: "MyPrefabRoom",
-          url: siteUrl,
-          logo: {
-            "@type": "ImageObject",
-            url: `${siteUrl}/brand-logo.png`,
-            width: 512,
-            height: 512,
-          },
-        },
+        publisher: { "@id": `${siteUrl}#organization` },
         inLanguage: "en",
         mainEntity: { "@id": `${siteUrl}/guides#itemlist` },
       },
@@ -93,7 +82,6 @@ export default async function GuidesIndexPage({
         itemListElement: guides.map((g, idx) => ({
           "@type": "ListItem",
           position: idx + 1,
-          name: g.title,
           url: `${siteUrl}/guides/${g.slug}`,
         })),
       },

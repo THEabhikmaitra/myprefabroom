@@ -132,15 +132,21 @@ export default async function PublicDesignPage({ params }: Props) {
         itemCondition: "https://schema.org/NewCondition",
         availability: "https://schema.org/InStock",
         url: designUrl,
-        seller: {
-          "@type": "Organization",
-          "@id": `${siteUrl}#organization`,
-          name: "Verified MyPrefabRoom Modular Fabricators",
-        },
+        seller: { "@id": `${siteUrl}#organization` },
       },
       category: "Modular Portacabin / Prefab Architecture",
       review: designReview.review,
       aggregateRating: designReview.aggregateRating,
+      ...(bomItems.length > 0
+        ? {
+            additionalProperty: bomItems.map((it: any, idx: number) => ({
+              "@type": "PropertyValue",
+              name: String(it.name || it.label || it.code || `Module Component ${idx + 1}`),
+              value: Number(it.total || it.unitPrice || 0),
+              unitText: "INR",
+            })),
+          }
+        : {}),
     },
     {
       "@type": "BreadcrumbList",
@@ -151,21 +157,6 @@ export default async function PublicDesignPage({ params }: Props) {
       ],
     },
   ];
-
-  if (bomItems.length > 0) {
-    jsonLdGraph.push({
-      "@type": "ItemList",
-      "@id": `${designUrl}#bom`,
-      name: `${design.title} — Bill of Materials & Components`,
-      numberOfItems: bomItems.length,
-      itemListElement: bomItems.map((it: any, idx: number) => ({
-        "@type": "ListItem",
-        position: idx + 1,
-        name: String(it.name || it.label || it.code || `Module Component ${idx + 1}`),
-        url: designUrl,
-      })),
-    });
-  }
 
   const jsonLd = {
     "@context": "https://schema.org",
