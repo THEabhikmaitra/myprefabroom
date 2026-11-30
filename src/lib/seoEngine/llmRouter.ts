@@ -29,7 +29,36 @@ export function isLocalSeoEngineAllowed(): boolean {
   return process.env.NODE_ENV !== "production";
 }
 
-export async function detectLlmProviders(): Promise<ProviderDetectionResult> {
+export async function runWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<R>
+): Promise<R[]> {
+  if (items.length === 0) return [];
+  const cap = Math.max(1, Math.min(concurrency, items.length));
+  const results = new Array<R>(items.length);
+  let cursor = 0;
+
+  async function next() {
+    while (true) {
+      const idx = cursor++;
+      if (idx >= items.length) break;
+      results[idx] = await worker(items[idx], idx);
+    }
+  }
+
+  await Promise.all(Array.from({ length: cap }, () => next()));
+  return results;
+}
+
+const PROVIDER_CACHE_TTL_MS = 15000;
+let cachedDetection: { value: ProviderDetectionResult; expiresAt: number } | null = null;
+
+export async function detectLlmProviders(forceFresh = false): Promise<ProviderDetectionResult> {
+  if (!forceFresh && cachedDetection && Date.now() < cachedDetection.expiresAt) {
+    return cachedDetection.value;
+  }
+
   const disableLocalLlm = process.env.DISABLE_LOCAL_LLM === "true";
   const baseUrl = process.env.OLLAMA_BASE_URL || "http://localhost:11434";
   const configuredModel = process.env.OLLAMA_MODEL || "qwen2.5:3b";
@@ -39,7 +68,7 @@ export async function detectLlmProviders(): Promise<ProviderDetectionResult> {
   if (!disableLocalLlm) {
     try {
       const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 2000);
+      const t = setTimeout(() => ctrl.abort(), 800);
       const res = await fetch(`${baseUrl}/api/tags`, { signal: ctrl.signal, cache: "no-store" });
       clearTimeout(t);
       if (res.ok) {
@@ -52,7 +81,7 @@ export async function detectLlmProviders(): Promise<ProviderDetectionResult> {
     }
   }
 
-  return {
+  const result: ProviderDetectionResult = {
     localEngineAllowed: isLocalSeoEngineAllowed(),
     ollama: {
       online: ollamaOnline,
@@ -67,6 +96,8 @@ export async function detectLlmProviders(): Promise<ProviderDetectionResult> {
       groq: Boolean(process.env.GROQ_API_KEY?.trim()),
     },
   };
+  cachedDetection = { value: result, expiresAt: Date.now() + PROVIDER_CACHE_TTL_MS };
+  return result;
 }
 
 async function callOpenAiCompatible(
@@ -139,6 +170,7 @@ async function callOllama(
       body: JSON.stringify({
         model,
         stream: false,
+        keep_alive: "10m",
         ...(jsonMode ? { format: "json" } : {}),
         options: { temperature: 0.55, num_predict: jsonMode ? 320 : 620 },
         messages: [

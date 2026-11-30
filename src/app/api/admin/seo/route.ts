@@ -575,6 +575,7 @@ export async function POST(req: NextRequest) {
         authorName: body.authorName,
         authorRole: body.authorRole,
         llmConfig: body.llmConfig,
+        skipLlmHumanize: Boolean(body.skipLlmHumanize),
       });
 
       if (topicRow) {

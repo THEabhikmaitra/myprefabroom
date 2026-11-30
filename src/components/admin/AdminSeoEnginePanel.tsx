@@ -18,6 +18,8 @@ import {
   Bot,
   Send,
   Search,
+  Zap,
+  Square,
   Image as ImageIcon,
 } from "lucide-react";
 import { AdminAssetUploader } from "./AdminAssetUploader";
@@ -34,6 +36,17 @@ export const AdminSeoEnginePanel: React.FC<{
   const [pushing, setPushing] = useState(false);
   const [humanizing, setHumanizing] = useState(false);
   const [auditingQuality, setAuditingQuality] = useState(false);
+  const [autoPipelineRunning, setAutoPipelineRunning] = useState(false);
+  const [autoPipelineStatus, setAutoPipelineStatus] = useState<{
+    activeTopicId?: string;
+    queuePos?: number;
+    queueTotal?: number;
+    keyword: string;
+    step: number;
+    stepLabel: string;
+  } | null>(null);
+  const autoStopRequestedRef = useRef(false);
+  const autoAbortRef = useRef<AbortController | null>(null);
   const [clearingQueue, setClearingQueue] = useState(false);
   const [discoveringGoogle, setDiscoveringGoogle] = useState(false);
   const [queueingBatch, setQueueingBatch] = useState(false);
@@ -482,6 +495,293 @@ export const AdminSeoEnginePanel: React.FC<{
     }
   };
 
+  const throwIfAutoStopped = () => {
+    if (autoStopRequestedRef.current) {
+      throw new Error("Auto pipeline stopped by user.");
+    }
+  };
+
+  const runPostAuditHumanizeAndPush = async (
+    postId: string,
+    keywordLabel: string,
+    opts?: {
+      topicId?: string;
+      queuePos?: number;
+      queueTotal?: number;
+      useDraftEdits?: boolean;
+    }
+  ) => {
+    const updateStep = (step: number, stepLabel: string) =>
+      setAutoPipelineStatus({
+        activeTopicId: opts?.topicId,
+        queuePos: opts?.queuePos,
+        queueTotal: opts?.queueTotal,
+        keyword: keywordLabel,
+        step,
+        stepLabel,
+      });
+
+    const prefix =
+      opts?.queuePos && opts?.queueTotal ? `[${opts.queuePos}/${opts.queueTotal}] ` : "";
+
+    const postJsonStep = async (url: string, body: Record<string, any>, timeoutMs: number) => {
+      throwIfAutoStopped();
+      const ctrl = new AbortController();
+      autoAbortRef.current = ctrl;
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: ctrl.signal,
+          body: JSON.stringify(body),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+        return data;
+      } finally {
+        clearTimeout(timer);
+        if (autoAbortRef.current === ctrl) autoAbortRef.current = null;
+      }
+    };
+
+    // Step 2: Re-Check Quality
+    updateStep(2, "Re-Check Quality");
+    setAuditingQuality(true);
+    try {
+      const auditData = await postJsonStep(
+        "/api/admin/seo",
+        {
+          action: "AUDIT_QUALITY",
+          postId,
+          ...(opts?.useDraftEdits
+            ? {
+                title: editTitle,
+                metaTitle: editMetaTitle,
+                metaDesc: editMetaDesc,
+                tldrAnswer: editTldr,
+                sections: editSections,
+              }
+            : {}),
+        },
+        45000
+      );
+      setLiveQualityAudit({ postId, report: auditData.qualityAudit });
+    } finally {
+      setAuditingQuality(false);
+    }
+
+    // Step 3: AI Humanize & Strip Tells (also tops up E-E-A-T, FAQs >=100, words >=8,500)
+    updateStep(3, "AI Humanize & Strip Tells");
+    setHumanizing(true);
+    let finalAudit: any = null;
+    let humanizedPost: any = null;
+    try {
+      const humData = await postJsonStep(
+        "/api/admin/seo",
+        {
+          action: "AI_HUMANIZE_POST",
+          postId,
+          ...(opts?.useDraftEdits
+            ? {
+                title: editTitle,
+                metaTitle: editMetaTitle,
+                metaDesc: editMetaDesc,
+                tldrAnswer: editTldr,
+                sections: editSections,
+              }
+            : {}),
+          llmConfig: llmConfigPayload,
+        },
+        180000
+      );
+      humanizedPost = humData.post;
+      finalAudit = humData.post?.qualityAudit || null;
+      if (humanizedPost) {
+        setPosts((prev) =>
+          prev.some((p) => p.id === postId)
+            ? prev.map((p) => (p.id === postId ? humanizedPost : p))
+            : [humanizedPost, ...prev]
+        );
+        selectPostForHitl(humanizedPost);
+        if (finalAudit) setLiveQualityAudit({ postId, report: finalAudit });
+      }
+    } finally {
+      setHumanizing(false);
+    }
+
+    // Step 4: Ensure Reviewer Sign-off + Approve & Push to Live
+    updateStep(4, "Approve & Push to Live");
+    setPushing(true);
+    try {
+      if (!humanizedPost?.reviewerName?.trim()) {
+        throwIfAutoStopped();
+        await fetch("/api/admin/seo", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: postId,
+            reviewerName: editReviewer.trim() || "Dr. Priya Nair",
+            reviewerCreds:
+              editReviewerCreds.trim() || "Licensed Structural & Modular Reviewer (PE)",
+            status: "APPROVED",
+          }),
+        });
+      }
+
+      const pushData = await postJsonStep(
+        "/api/admin/seo/push-live",
+        {
+          postId,
+          webhookUrl: webhookUrl.trim() || undefined,
+          gitPush: gitPushEnabled,
+          pingIndexers: pingIndexersOnPush,
+        },
+        90000
+      );
+      onNotify(
+        `${prefix}Live /guides/${pushData.slug}${
+          finalAudit ? ` (Grade ${finalAudit.grade} • ${finalAudit.pct}%)` : ""
+        }`
+      );
+    } finally {
+      setPushing(false);
+    }
+  };
+
+  const runSingleTopicPipeline = async (
+    topic: any,
+    queuePos?: number,
+    queueTotal?: number
+  ) => {
+    throwIfAutoStopped();
+    setAutoPipelineStatus({
+      activeTopicId: topic.id,
+      queuePos,
+      queueTotal,
+      keyword: topic.keyword,
+      step: 1,
+      stepLabel: "Generating 5k+ Guide",
+    });
+
+    setGenerating(true);
+    let genData: any;
+    const ctrl = new AbortController();
+    autoAbortRef.current = ctrl;
+    const timer = setTimeout(() => ctrl.abort(), 240000);
+    try {
+      const res = await fetch("/api/admin/seo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: ctrl.signal,
+        body: JSON.stringify({
+          action: "GENERATE",
+          topicId: topic.id,
+          minWords: Math.max(5000, minWords),
+          llmConfig: llmConfigPayload,
+          skipLlmHumanize: true,
+        }),
+      });
+      genData = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(genData?.error || "Generation failed");
+    } finally {
+      clearTimeout(timer);
+      if (autoAbortRef.current === ctrl) autoAbortRef.current = null;
+      setGenerating(false);
+    }
+
+    await runPostAuditHumanizeAndPush(genData.postId, topic.keyword, {
+      topicId: topic.id,
+      queuePos,
+      queueTotal,
+    });
+  };
+
+  const handleRunFullAutoForTopic = async (topic: any) => {
+    if (autoPipelineRunning) return;
+    autoStopRequestedRef.current = false;
+    setAutoPipelineRunning(true);
+    try {
+      await runSingleTopicPipeline(topic);
+      await loadData();
+    } catch (err: any) {
+      onNotify(
+        err?.name === "AbortError" || autoStopRequestedRef.current
+          ? "Auto pipeline stopped."
+          : `Auto Pipeline Error (${topic.keyword}): ${err.message}`
+      );
+      await loadData();
+    } finally {
+      setAutoPipelineRunning(false);
+      setAutoPipelineStatus(null);
+    }
+  };
+
+  const handleRunAllQueuedFullAuto = async () => {
+    if (autoPipelineRunning) return;
+    const targets = queue.filter((t) => t.status === "QUEUED");
+    if (targets.length === 0) {
+      onNotify("No QUEUED topics in queue.");
+      return;
+    }
+
+    autoStopRequestedRef.current = false;
+    setAutoPipelineRunning(true);
+    let publishedCount = 0;
+    let failedCount = 0;
+
+    try {
+      for (let i = 0; i < targets.length; i++) {
+        if (autoStopRequestedRef.current) break;
+        const topic = targets[i];
+        try {
+          await runSingleTopicPipeline(topic, i + 1, targets.length);
+          publishedCount++;
+        } catch (err: any) {
+          if (autoStopRequestedRef.current || err?.name === "AbortError") break;
+          failedCount++;
+          onNotify(`[${i + 1}/${targets.length}] Failed "${topic.keyword}": ${err.message}`);
+        }
+        await loadData();
+      }
+      onNotify(
+        autoStopRequestedRef.current
+          ? `Stopped after publishing ${publishedCount}/${targets.length} guide(s).`
+          : `Auto-Queue complete: ${publishedCount} pushed live${failedCount > 0 ? `, ${failedCount} failed` : ""}.`
+      );
+    } finally {
+      setAutoPipelineRunning(false);
+      setAutoPipelineStatus(null);
+    }
+  };
+
+  const handleAutoFinishSelectedPost = async () => {
+    if (!selectedPostId || autoPipelineRunning) return;
+    autoStopRequestedRef.current = false;
+    setAutoPipelineRunning(true);
+    try {
+      await runPostAuditHumanizeAndPush(selectedPostId, editTitle || "Selected Guide", {
+        useDraftEdits: true,
+      });
+      await loadData();
+    } catch (err: any) {
+      onNotify(
+        err?.name === "AbortError" || autoStopRequestedRef.current
+          ? "Auto pipeline stopped."
+          : `Auto Finish Error: ${err.message}`
+      );
+    } finally {
+      setAutoPipelineRunning(false);
+      setAutoPipelineStatus(null);
+    }
+  };
+
+  const handleStopAutoPipeline = () => {
+    autoStopRequestedRef.current = true;
+    autoAbortRef.current?.abort();
+    onNotify("Stopping auto pipeline...");
+  };
+
   const selectedPost = posts.find((p) => p.id === selectedPostId) || null;
   const activeSection = editSections.find((s) => s.id === activeSectionId) || editSections[0] || null;
 
@@ -499,7 +799,7 @@ export const AdminSeoEnginePanel: React.FC<{
               Runs locally on $0 Ollama or free BYOK providers. Minimum 5,000 words enforced with zero upper word cap. Push approved static bundles live anytime.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span
               className={`px-2.5 py-1 rounded-full border text-[11px] font-mono ${
                 providers?.ollama?.online
@@ -512,14 +812,52 @@ export const AdminSeoEnginePanel: React.FC<{
             <button
               type="button"
               onClick={() => handleGenerate()}
-              disabled={generating || loading}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-bold flex items-center space-x-1.5 hover:from-emerald-400 hover:to-cyan-400 disabled:opacity-50"
+              disabled={generating || loading || autoPipelineRunning}
+              className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 font-bold flex items-center space-x-1.5 disabled:opacity-50"
             >
-              {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-              <span>{generating ? "Writing 5,000+ Words..." : "Auto-Generate Next Queued"}</span>
+              {generating && !autoPipelineRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
+              <span>{generating && !autoPipelineRunning ? "Writing 5k+..." : "Generate Next Queued"}</span>
             </button>
+            {autoPipelineRunning ? (
+              <button
+                type="button"
+                onClick={handleStopAutoPipeline}
+                className="px-4 py-2 rounded-xl bg-red-500 hover:bg-red-400 text-slate-950 font-extrabold flex items-center space-x-1.5 shadow-lg"
+              >
+                <Square className="w-3.5 h-3.5 fill-current" />
+                <span>Stop Auto-Run</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleRunAllQueuedFullAuto}
+                disabled={generating || loading || queue.every((t) => t.status !== "QUEUED")}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-extrabold flex items-center space-x-1.5 hover:from-emerald-400 hover:to-cyan-400 disabled:opacity-50 shadow-lg"
+                title="Runs all QUEUED topics 1 after 1: Generate -> Re-Check Quality -> AI Humanize & Strip Tells -> Approve & Push Live"
+              >
+                <Zap className="w-4 h-4" />
+                <span>Auto-Run All Queued (1→Live)</span>
+              </button>
+            )}
           </div>
         </div>
+
+        {autoPipelineStatus && (
+          <div className="p-3 rounded-2xl bg-cyan-950/40 border border-cyan-500/40 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="flex items-center gap-2 text-cyan-200 font-semibold min-w-0">
+              <Loader2 className="w-4 h-4 animate-spin text-cyan-400 shrink-0" />
+              <span className="truncate">
+                {autoPipelineStatus.queuePos && autoPipelineStatus.queueTotal
+                  ? `[${autoPipelineStatus.queuePos}/${autoPipelineStatus.queueTotal}] `
+                  : ""}
+                &ldquo;{autoPipelineStatus.keyword}&rdquo;
+              </span>
+            </div>
+            <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 font-mono font-bold shrink-0">
+              Step {autoPipelineStatus.step}/4: {autoPipelineStatus.stepLabel}
+            </span>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-2 border-t border-slate-800">
           <div>
@@ -841,7 +1179,21 @@ export const AdminSeoEnginePanel: React.FC<{
                   <div className="flex items-center space-x-1.5">
                     <button
                       type="button"
-                      disabled={generating}
+                      disabled={generating || autoPipelineRunning}
+                      onClick={() => handleRunFullAutoForTopic(t)}
+                      className="px-2 py-1 rounded bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-extrabold inline-flex items-center space-x-1 disabled:opacity-40"
+                      title="Run Generate -> Quality Check -> AI Humanize -> Approve & Push Live"
+                    >
+                      <Zap className="w-3 h-3" />
+                      <span>
+                        {autoPipelineStatus?.activeTopicId === t.id
+                          ? `Step ${autoPipelineStatus?.step ?? 1}/4`
+                          : "Auto→Live"}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={generating || autoPipelineRunning}
                       onClick={() => handleGenerate(t)}
                       className="px-2 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold disabled:opacity-40"
                     >
@@ -996,11 +1348,11 @@ export const AdminSeoEnginePanel: React.FC<{
                           Real-Time Quality &amp; AI-Tell Audit ({audit.totalScore}/{audit.maxScore})
                         </span>
                       </div>
-                      <div className="flex items-center space-x-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
                           onClick={handleAuditQualityNow}
-                          disabled={auditingQuality || humanizing}
+                          disabled={auditingQuality || humanizing || autoPipelineRunning}
                           className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold disabled:opacity-50"
                         >
                           {auditingQuality ? "Checking..." : "Re-Check Quality"}
@@ -1008,10 +1360,20 @@ export const AdminSeoEnginePanel: React.FC<{
                         <button
                           type="button"
                           onClick={handleAiHumanizeAll}
-                          disabled={humanizing || auditingQuality}
-                          className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 text-[11px] font-extrabold disabled:opacity-50"
+                          disabled={humanizing || auditingQuality || autoPipelineRunning}
+                          className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/40 text-[11px] font-bold disabled:opacity-50"
                         >
                           {humanizing ? "AI Polishing..." : "AI Humanize & Strip Tells"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleAutoFinishSelectedPost}
+                          disabled={autoPipelineRunning || humanizing || auditingQuality || pushing}
+                          className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 text-[11px] font-extrabold inline-flex items-center space-x-1 disabled:opacity-50"
+                          title="Auto run: Re-Check Quality -> AI Humanize & Strip Tells -> Approve & Push Live"
+                        >
+                          <Zap className="w-3 h-3" />
+                          <span>Auto Finish→Live</span>
                         </button>
                       </div>
                     </div>

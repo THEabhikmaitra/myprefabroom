@@ -1,5 +1,5 @@
 import { countWords } from "./complianceScorer";
-import { generateWithBestLlm, hasCloudLlmConfigured } from "./llmRouter";
+import { generateWithBestLlm, hasCloudLlmConfigured, runWithConcurrency } from "./llmRouter";
 import { LlmRuntimeConfig, SeoFaqItem, SeoKeyStat, SeoSectionBlock } from "./types";
 
 const FILLER_REPLACEMENTS: Array<[RegExp, string]> = [
@@ -383,8 +383,7 @@ export async function humanizeSectionsWithAi(
   // CPU local Ollama runs ~5-6 tok/s; cap LLM section rewrites so polish completes in <60s instead of timing out across 20+ chapters
   const maxRewrites = params.maxLlmSections ?? (isCloud ? 8 : 2);
   const engines = new Set<string>();
-  const out: SeoSectionBlock[] = [];
-  let rewritesAttempted = 0;
+  const concurrency = isCloud ? 4 : 1;
 
   // Prefer non-table narrative sections (first + last) for LLM rewrite so Markdown comparison tables stay untouched
   const rewriteCandidates = new Set<number>();
@@ -400,36 +399,35 @@ export async function humanizeSectionsWithAi(
       rewriteCandidates.add(idx);
     }
   }
+  const candidateList = Array.from(rewriteCandidates);
 
-  for (let i = 0; i < sections.length; i++) {
-    const sec = sections[i];
-    let md = sec.markdown;
-
-    if (useLlm && rewriteCandidates.has(i) && rewritesAttempted < maxRewrites) {
-      rewritesAttempted++;
-      const res = await generateWithBestLlm(
-        HUMANIZER_SYSTEM_PROMPT,
-        `Topic: "${params.keyword}". Section: "${sec.heading}".\n\nPolish this Markdown section:\n\n${sec.markdown.slice(0, 3200)}`,
-        params.llmConfig
-      );
-      engines.add(res.engineUsed);
-      // Only accept LLM rewrite if it preserved substantial content and didn't drop tables
-      const origTables = (sec.markdown.match(/^\|[^\n]+\|/gm) || []).length;
-      const newTables = (res.text.match(/^\|[^\n]+\|/gm) || []).length;
-      if (res.ok && countWords(res.text) >= Math.max(120, Math.round(sec.wordCount * 0.7)) && newTables >= origTables) {
-        md = res.text.trim();
-      }
-    } else {
-      engines.add("deterministic-humanizer");
+  // Rewrite targeted sections concurrently on cloud LLMs (sequentially on local Ollama CPU)
+  const rewrittenByIndex = new Map<number, string>();
+  await runWithConcurrency(candidateList, concurrency, async (idx) => {
+    const sec = sections[idx];
+    const res = await generateWithBestLlm(
+      HUMANIZER_SYSTEM_PROMPT,
+      `Topic: "${params.keyword}". Section: "${sec.heading}".\n\nPolish this Markdown section:\n\n${sec.markdown.slice(0, 3200)}`,
+      params.llmConfig
+    );
+    engines.add(res.engineUsed);
+    const origTables = (sec.markdown.match(/^\|[^\n]+\|/gm) || []).length;
+    const newTables = (res.text.match(/^\|[^\n]+\|/gm) || []).length;
+    if (res.ok && countWords(res.text) >= Math.max(120, Math.round(sec.wordCount * 0.7)) && newTables >= origTables) {
+      rewrittenByIndex.set(idx, res.text.trim());
     }
+  });
 
-    const polished = humanizeMarkdownDeterministic(md);
-    out.push({
+  const out: SeoSectionBlock[] = sections.map((sec, idx) => {
+    const rewritten = rewrittenByIndex.get(idx);
+    if (!rewritten) engines.add("deterministic-humanizer");
+    const polished = humanizeMarkdownDeterministic(rewritten || sec.markdown);
+    return {
       ...sec,
       markdown: polished,
       wordCount: countWords(polished),
-    });
-  }
+    };
+  });
 
   const ensured = ensureQualityChecklistSignals(out);
 

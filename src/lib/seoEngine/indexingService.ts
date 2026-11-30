@@ -87,18 +87,25 @@ export async function submitToIndexNow(urls: string[]): Promise<{
   };
 
   const statuses: Record<string, number | string> = {};
-  for (const endpoint of INDEXNOW_ENDPOINTS) {
-    try {
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json; charset=utf-8" },
-        body: JSON.stringify(payload),
-      });
-      statuses[endpoint] = res.status;
-    } catch (err: any) {
-      statuses[endpoint] = err?.message || "Network error";
-    }
-  }
+  await Promise.all(
+    INDEXNOW_ENDPOINTS.map(async (endpoint) => {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 5000);
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json; charset=utf-8" },
+          body: JSON.stringify(payload),
+          signal: ctrl.signal,
+        });
+        statuses[endpoint] = res.status;
+      } catch (err: any) {
+        statuses[endpoint] = err?.message || "Network error";
+      } finally {
+        clearTimeout(timer);
+      }
+    })
+  );
 
   const ok = Object.values(statuses).some((s) => s === 200 || s === 202);
   for (const url of cleanUrls.slice(0, 10)) {
@@ -167,15 +174,17 @@ export async function broadcastUrlsToIndexers(
   actionType: "URL_UPDATED" | "URL_DELETED" = "URL_UPDATED",
   includeGoogle = true
 ) {
-  const indexNow = await submitToIndexNow(urls);
-  const googleResults: Array<{ url: string; status: string; httpCode?: number; detail: string }> = [];
-
-  if (includeGoogle) {
-    for (const u of urls.slice(0, 5)) {
-      const r = await submitToGoogleIndexing(u, actionType);
-      googleResults.push({ url: u, ...r });
-    }
-  }
+  const [indexNow, googleResults] = await Promise.all([
+    submitToIndexNow(urls),
+    includeGoogle
+      ? Promise.all(
+          urls.slice(0, 5).map(async (u) => {
+            const r = await submitToGoogleIndexing(u, actionType);
+            return { url: u, ...r };
+          })
+        )
+      : Promise.resolve([]),
+  ]);
 
   return { indexNow, google: googleResults };
 }

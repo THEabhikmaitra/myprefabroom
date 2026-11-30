@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { GroundedCatalogSummary, loadGroundedCatalog } from "./catalogGrounder";
-import { generateWithBestLlm, hasCloudLlmConfigured } from "./llmRouter";
+import { generateWithBestLlm, hasCloudLlmConfigured, runWithConcurrency } from "./llmRouter";
 import { humanizeSectionsWithAi, compileHumanizedPostFields } from "./humanizerPass";
 import { buildSchemaJsonLd } from "./guideReader";
 import { countWords, scoreSeoPost, slugifySeo } from "./complianceScorer";
@@ -491,6 +491,7 @@ export async function generateFullSeoArticle(params: {
   authorName?: string;
   authorRole?: string;
   llmConfig?: LlmRuntimeConfig;
+  skipLlmHumanize?: boolean;
 }): Promise<{ postId: string; slug: string; wordCount: number; engineUsed: string; scoreTotal: number }> {
   const keyword = params.keyword.trim();
   const targetGeo: SeoGeoTarget = params.targetGeo || "GLOBAL";
@@ -544,50 +545,53 @@ export async function generateFullSeoArticle(params: {
     }
   }
 
-  // Pass 2: Iterative 20-Chapter Deep Authority Generation (Zero Modulo Loop!)
-  const sections: SeoSectionBlock[] = [];
-  const priorHeadings: string[] = [];
+  // Pass 2: Concurrent 20-Chapter Deep Authority Generation (5x faster on cloud LLMs)
   const isCloudLlm = hasCloudLlmConfigured(params.llmConfig);
   const localPriorityCats = new Set(["INTRO", "PLANNING", "PROBLEMS", "VERDICT"]);
+  const concurrency = isCloudLlm ? 5 : 1;
 
-  for (let i = 0; i < blueprint.length; i++) {
-    const spec = blueprint[i];
-    const deterministicCore = renderSectionBodyDeterministically(spec, keyword, targetGeo, catalog);
+  const sections: SeoSectionBlock[] = await runWithConcurrency(
+    blueprint,
+    concurrency,
+    async (spec, i) => {
+      const deterministicCore = renderSectionBodyDeterministically(spec, keyword, targetGeo, catalog);
+      let secBody = "";
+      const shouldEnrichWithLlm =
+        params.llmConfig?.provider !== "deterministic" &&
+        spec.category !== "QUICK_TABLE" &&
+        spec.category !== "VENDOR_PROFILES" &&
+        (isCloudLlm || localPriorityCats.has(spec.category));
 
-    let secBody = "";
-    const shouldEnrichWithLlm =
-      params.llmConfig?.provider !== "deterministic" &&
-      spec.category !== "QUICK_TABLE" &&
-      spec.category !== "VENDOR_PROFILES" &&
-      (isCloudLlm || localPriorityCats.has(spec.category));
-
-    // For data-exact tables/disclosures (Quick Comparison, Methodology, Vendor Profiles), anchor with deterministic truth + optional LLM narrative enrichment
-    if (shouldEnrichWithLlm) {
-      const secRes = await generateWithBestLlm(
-        `You are a licensed modular construction engineer writing Chapter ${i + 1}/20 of an authoritative E-E-A-T/YMYL buyer guide for MyPrefabRoom (${geoInfo.name}).
+      if (shouldEnrichWithLlm) {
+        const surrounding = blueprint
+          .slice(Math.max(0, i - 3), i)
+          .map((b) => b.heading)
+          .join(" | ");
+        const secRes = await generateWithBestLlm(
+          `You are a licensed modular construction engineer writing Chapter ${i + 1}/20 of an authoritative E-E-A-T/YMYL buyer guide for MyPrefabRoom (${geoInfo.name}).
 Write 450-650 words in clean Markdown (H3s + concrete comparison bullets/tables + internal link to [Interactive 3D Configurator](/)), zero clichés, never fabricate fake vendor ratings or awards.`,
-        `Topic: "${keyword}". Chapter Heading: "${spec.heading}". Focus: ${spec.focus}.\nAlready covered: ${priorHeadings.slice(-5).join(" | ") || "Intro"}\n\n${groundFactBlock}`,
-        params.llmConfig
-      );
-      enginesUsed.add(secRes.engineUsed);
-      if (secRes.ok) {
-        const cleaned = secRes.text.replace(/^##\s+.*\n+/, "").trim();
-        secBody = countWords(cleaned) >= 380 ? `${cleaned}\n\n${deterministicCore}` : deterministicCore;
+          `Topic: "${keyword}". Chapter Heading: "${spec.heading}". Focus: ${spec.focus}.\nPrior chapters: ${surrounding || "Intro"}\n\n${groundFactBlock}`,
+          params.llmConfig
+        );
+        enginesUsed.add(secRes.engineUsed);
+        if (secRes.ok) {
+          const cleaned = secRes.text.replace(/^##\s+.*\n+/, "").trim();
+          secBody = countWords(cleaned) >= 380 ? `${cleaned}\n\n${deterministicCore}` : deterministicCore;
+        }
       }
-    }
 
-    if (!secBody) {
-      secBody = deterministicCore;
-    }
+      if (!secBody) {
+        secBody = deterministicCore;
+      }
 
-    sections.push({
-      id: spec.id,
-      heading: spec.heading,
-      markdown: secBody,
-      wordCount: countWords(secBody),
-    });
-    priorHeadings.push(spec.heading);
-  }
+      return {
+        id: spec.id,
+        heading: spec.heading,
+        markdown: secBody,
+        wordCount: countWords(secBody),
+      };
+    }
+  );
 
   // Build 50+ Clustered AEO/GEO Questions
   const faqs = buildClusteredAeoFaqs(keyword, catalog);
@@ -624,7 +628,7 @@ Write 450-650 words in clean Markdown (H3s + concrete comparison bullets/tables 
 
   let humanPass = await humanizeSectionsWithAi(sections, {
     keyword,
-    llmConfig: params.llmConfig,
+    llmConfig: params.skipLlmHumanize ? { provider: "deterministic" } : params.llmConfig,
   });
   sections.splice(0, sections.length, ...humanPass.sections);
   enginesUsed.add(`editorial:${humanPass.engineUsed}`);
