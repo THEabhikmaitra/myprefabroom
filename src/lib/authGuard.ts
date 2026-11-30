@@ -41,8 +41,12 @@ export function isLocalAdminAllowed(): boolean {
 export async function requireRole(
   allowedRoles?: string[]
 ): Promise<{ actor: AuthenticatedActor; error?: never } | { actor?: never; error: NextResponse }> {
-  // Enforce local workstation restriction whenever ADMIN access is requested
-  if (allowedRoles?.includes("ADMIN") && !isLocalAdminAllowed()) {
+  const isAdminOnlyRoute =
+    Boolean(allowedRoles && allowedRoles.length > 0) &&
+    allowedRoles!.every((r) => r === "ADMIN");
+
+  // Enforce local workstation restriction whenever ADMIN-only access is requested
+  if (isAdminOnlyRoute && !isLocalAdminAllowed()) {
     return {
       error: NextResponse.json(
         { error: "Admin console is restricted to local workstation only." },
@@ -98,6 +102,21 @@ export async function requireRole(
     return {
       error: NextResponse.json(
         { error: `Access denied. Requires role: ${allowedRoles.join(" or ")}` },
+        { status: 403 }
+      ),
+    };
+  }
+
+  // Prevent ADMIN elevation on vendor/admin-shared endpoints from remote hosts
+  if (
+    user.role === "ADMIN" &&
+    allowedRoles &&
+    !allowedRoles.includes("BUYER") &&
+    !isLocalAdminAllowed()
+  ) {
+    return {
+      error: NextResponse.json(
+        { error: "Admin console is restricted to local workstation only." },
         { status: 403 }
       ),
     };
