@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import {
@@ -23,6 +23,7 @@ import {
   BarChart3,
   MessageSquare,
   FileText,
+  RefreshCw,
   Globe as TechSeoGlobeIcon,
 } from "lucide-react";
 import {
@@ -49,6 +50,15 @@ export default function AdminPortalPage() {
   const [challenges, setChallenges] = useState<any[]>([]);
   const [logisticsDefaults, setLogisticsDefaults] = useState<any>(null);
   const [quotes, setQuotes] = useState<any[]>([]);
+  const [syncingLive, setSyncingLive] = useState(false);
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [lastSyncInfo, setLastSyncInfo] = useState<{
+    time: string;
+    ok: boolean;
+    label: string;
+  } | null>(null);
+  const lastPullMsRef = useRef<number>(0);
+  const pullingRef = useRef<boolean>(false);
 
   // Inline Create Vendor / User Modals
   const [newVendor, setNewVendor] = useState({
@@ -76,16 +86,17 @@ export default function AdminPortalPage() {
         return;
       }
 
+      const noStore = { cache: "no-store" as RequestCache };
       const [ov, vRes, uRes, eRes, aRes, pRes, cRes, dRes, qRes] = await Promise.all([
         ovRes.json(),
-        fetch("/api/admin/vendors").then((r) => r.json()),
-        fetch("/api/admin/users").then((r) => r.json()),
-        fetch("/api/admin/elements").then((r) => r.json()),
-        fetch("/api/admin/attributes").then((r) => r.json()),
-        fetch("/api/admin/presets").then((r) => r.json()),
-        fetch("/api/admin/challenges").then((r) => r.json()),
-        fetch("/api/admin/logistics-defaults").then((r) => r.json()),
-        fetch("/api/admin/quotes").then((r) => r.json()),
+        fetch("/api/admin/vendors", noStore).then((r) => r.json()),
+        fetch("/api/admin/users", noStore).then((r) => r.json()),
+        fetch("/api/admin/elements", noStore).then((r) => r.json()),
+        fetch("/api/admin/attributes", noStore).then((r) => r.json()),
+        fetch("/api/admin/presets", noStore).then((r) => r.json()),
+        fetch("/api/admin/challenges", noStore).then((r) => r.json()),
+        fetch("/api/admin/logistics-defaults", noStore).then((r) => r.json()),
+        fetch("/api/admin/quotes", noStore).then((r) => r.json()),
       ]);
 
       setOverview(ov);
@@ -102,9 +113,86 @@ export default function AdminPortalPage() {
     }
   }, []);
 
+  const syncWithLiveOci = useCallback(
+    async (opts?: { manual?: boolean }) => {
+      const now = Date.now();
+      if (pullingRef.current) return;
+      if (!opts?.manual && now - lastPullMsRef.current < 10000) return;
+
+      pullingRef.current = true;
+      lastPullMsRef.current = now;
+      setSyncingLive(true);
+      try {
+        const res = await fetch("/api/admin/pull-live", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ manual: Boolean(opts?.manual) }),
+          cache: "no-store",
+        });
+        const data = await res.json().catch(() => ({}));
+        const timeStr = new Date().toLocaleTimeString();
+
+        if (data?.synced) {
+          const c = data.counts || {};
+          setLastSyncInfo({
+            time: timeStr,
+            ok: true,
+            label: `Live OCI synced (${c.users || 0}u · ${c.vendors || 0}v · ${c.quotes || 0}d)`,
+          });
+          if (opts?.manual) {
+            setStatusMsg(
+              `Synced from Live OCI: ${c.users || 0} users, ${c.vendors || 0} vendors, ${c.quotes || 0} quote deals.`
+            );
+          }
+        } else if (data?.skipped) {
+          setLastSyncInfo({ time: timeStr, ok: true, label: "Local DB" });
+        } else {
+          setLastSyncInfo({
+            time: timeStr,
+            ok: false,
+            label: data?.error || "Live sync offline",
+          });
+          if (opts?.manual) {
+            setStatusMsg(`Live OCI Sync Warning: ${data?.error || "Unreachable"}`);
+          }
+        }
+        await loadAllAdminData();
+      } catch (err: any) {
+        setLastSyncInfo({
+          time: new Date().toLocaleTimeString(),
+          ok: false,
+          label: err?.message || "Sync failed",
+        });
+      } finally {
+        pullingRef.current = false;
+        setSyncingLive(false);
+      }
+    },
+    [loadAllAdminData]
+  );
+
   useEffect(() => {
-    loadAllAdminData();
-  }, [loadAllAdminData]);
+    loadAllAdminData().then(() => {
+      syncWithLiveOci();
+    });
+  }, [loadAllAdminData, syncWithLiveOci]);
+
+  useEffect(() => {
+    if (!autoRefresh || authError) return;
+    const id = window.setInterval(() => {
+      if (!document.hidden) {
+        syncWithLiveOci();
+      }
+    }, 30000);
+    const onFocus = () => {
+      if (!document.hidden) syncWithLiveOci();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [autoRefresh, authError, syncWithLiveOci]);
 
   const patchVendor = async (id: string, data: any) => {
     const res = await fetch("/api/admin/vendors", {
@@ -112,9 +200,18 @@ export default function AdminPortalPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, ...data }),
     });
+    const j = await res.json().catch(() => ({}));
     if (res.ok) {
-      setStatusMsg("Vendor updated live.");
+      setStatusMsg(
+        j.liveSyncError
+          ? `Vendor updated locally (OCI sync warning: ${j.liveSyncError})`
+          : j.liveSynced
+          ? "Vendor updated locally + synced to OCI Live."
+          : "Vendor updated locally."
+      );
       loadAllAdminData();
+    } else {
+      setStatusMsg(`Error: ${j.error || "Vendor update failed"}`);
     }
   };
 
@@ -124,10 +221,16 @@ export default function AdminPortalPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, ...data }),
     });
-    const j = await res.json();
+    const j = await res.json().catch(() => ({}));
     if (!res.ok) setStatusMsg(`Error: ${j.error}`);
     else {
-      setStatusMsg("User updated.");
+      setStatusMsg(
+        j.liveSyncError
+          ? `User updated locally (OCI sync warning: ${j.liveSyncError})`
+          : j.liveSynced
+          ? "User updated locally + synced to OCI Live."
+          : "User updated."
+      );
       loadAllAdminData();
     }
   };
@@ -184,6 +287,36 @@ export default function AdminPortalPage() {
           </div>
 
           <div className="flex items-center space-x-2">
+            {lastSyncInfo && (
+              <span
+                className={`hidden md:inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-slate-800 border text-[11px] font-mono ${
+                  lastSyncInfo.ok
+                    ? "border-cyan-500/40 text-cyan-300"
+                    : "border-amber-500/40 text-amber-300"
+                }`}
+                title={`Last checked at ${lastSyncInfo.time}`}
+              >
+                <span>{lastSyncInfo.label}</span>
+              </span>
+            )}
+            <label className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-800 border border-slate-700 text-[11px] text-slate-300 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={autoRefresh}
+                onChange={(e) => setAutoRefresh(e.target.checked)}
+              />
+              <span>Auto 30s</span>
+            </label>
+            <button
+              type="button"
+              disabled={syncingLive}
+              onClick={() => syncWithLiveOci({ manual: true })}
+              className="px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 text-xs font-bold inline-flex items-center gap-1.5 transition disabled:opacity-50"
+              title="Pull live Users, Vendors & Quote Deals from OCI and refresh"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncingLive ? "animate-spin" : ""}`} />
+              <span>{syncingLive ? "Syncing..." : "Sync Live"}</span>
+            </button>
             <span
               className={`hidden sm:flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-slate-800 border text-[11px] font-mono ${
                 ollama.online ? "border-emerald-500/40 text-emerald-300" : "border-slate-700 text-slate-400"
@@ -304,12 +437,24 @@ export default function AdminPortalPage() {
                             <button
                               key={st}
                               onClick={async () => {
-                                await fetch("/api/admin/quotes", {
+                                const res = await fetch("/api/admin/quotes", {
                                   method: "PATCH",
                                   headers: { "Content-Type": "application/json" },
                                   body: JSON.stringify({ id: q.id, status: st }),
                                 });
-                                loadAllAdminData();
+                                const j = await res.json().catch(() => ({}));
+                                if (res.ok) {
+                                  setStatusMsg(
+                                    j.liveSyncError
+                                      ? `Quote deal updated locally (OCI sync warning: ${j.liveSyncError})`
+                                      : j.liveSynced
+                                      ? `Quote status set to ${st} & synced to OCI Live.`
+                                      : `Quote status set to ${st}.`
+                                  );
+                                  loadAllAdminData();
+                                } else {
+                                  setStatusMsg(`Error: ${j.error || "Quote update failed"}`);
+                                }
                               }}
                               className={`px-2 py-1 rounded text-[10px] font-bold ${
                                 q.status === st ? "bg-emerald-500 text-slate-950" : "bg-slate-800 text-slate-300"
@@ -420,7 +565,15 @@ export default function AdminPortalPage() {
                         <button
                           onClick={async () => {
                             if (!confirm(`Delete ${v.companyName}?`)) return;
-                            await fetch(`/api/admin/vendors?id=${v.id}`, { method: "DELETE" });
+                            const res = await fetch(`/api/admin/vendors?id=${v.id}`, { method: "DELETE" });
+                            const j = await res.json().catch(() => ({}));
+                            setStatusMsg(
+                              j.liveSyncError
+                                ? `Vendor deleted locally (OCI sync warning: ${j.liveSyncError})`
+                                : j.liveSynced
+                                ? `Deleted ${v.companyName} locally + on OCI Live.`
+                                : `Deleted ${v.companyName}.`
+                            );
                             loadAllAdminData();
                           }}
                           className="p-1.5 rounded-lg bg-red-500/15 text-red-300"
@@ -446,7 +599,13 @@ export default function AdminPortalPage() {
                 const j = await res.json();
                 if (!res.ok) setStatusMsg(`Error: ${j.error}`);
                 else {
-                  setStatusMsg(`Onboarded verified vendor ${newVendor.companyName}`);
+                  setStatusMsg(
+                    j.liveSyncError
+                      ? `Onboarded ${newVendor.companyName} locally (OCI sync warning: ${j.liveSyncError})`
+                      : j.liveSynced
+                      ? `Onboarded verified vendor ${newVendor.companyName} + synced to OCI Live.`
+                      : `Onboarded verified vendor ${newVendor.companyName}`
+                  );
                   setNewVendor({ email: "", password: "", companyName: "", city: "", phone: "", gstin: "" });
                   loadAllAdminData();
                 }
@@ -655,7 +814,13 @@ export default function AdminPortalPage() {
                 const j = await res.json();
                 if (!res.ok) setStatusMsg(`Error: ${j.error}`);
                 else {
-                  setStatusMsg(`Created user ${newUser.email}`);
+                  setStatusMsg(
+                    j.liveSyncError
+                      ? `Created user ${newUser.email} locally (OCI sync warning: ${j.liveSyncError})`
+                      : j.liveSynced
+                      ? `Created user ${newUser.email} + synced to OCI Live.`
+                      : `Created user ${newUser.email}`
+                  );
                   setNewUser({ email: "", password: "", name: "", role: "BUYER" });
                   loadAllAdminData();
                 }

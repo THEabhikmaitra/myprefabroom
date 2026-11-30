@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   Bot,
   Send,
+  Search,
   Image as ImageIcon,
 } from "lucide-react";
 import { AdminAssetUploader } from "./AdminAssetUploader";
@@ -33,6 +34,13 @@ export const AdminSeoEnginePanel: React.FC<{
   const [pushing, setPushing] = useState(false);
   const [humanizing, setHumanizing] = useState(false);
   const [auditingQuality, setAuditingQuality] = useState(false);
+  const [clearingQueue, setClearingQueue] = useState(false);
+  const [discoveringGoogle, setDiscoveringGoogle] = useState(false);
+  const [queueingBatch, setQueueingBatch] = useState(false);
+  const [googleSeed, setGoogleSeed] = useState("");
+  const [googleGeo, setGoogleGeo] = useState<SeoGeoTarget>("IN");
+  const [discoveredTopics, setDiscoveredTopics] = useState<any[]>([]);
+  const [selectedGoogleSlugs, setSelectedGoogleSlugs] = useState<Record<string, boolean>>({});
   const [liveQualityAudit, setLiveQualityAudit] = useState<{ postId: string; report: any } | null>(null);
   const [showAllAuditChecks, setShowAllAuditChecks] = useState(false);
 
@@ -147,6 +155,107 @@ export const AdminSeoEnginePanel: React.FC<{
     setNewKeyword("");
     onNotify(`Queued keyword "${data.topic.keyword}" (${data.topic.targetGeo}).`);
     loadData();
+  };
+
+  const handleClearQueue = async (scope: "DONE" | "FAILED" | "QUEUED" | "ALL") => {
+    if (scope === "ALL" && !confirm("Clear ALL topics from the Topic Queue?")) return;
+    setClearingQueue(true);
+    try {
+      const res = await fetch("/api/admin/seo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "CLEAR_QUEUE", scope }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Clear failed");
+      onNotify(`Cleared ${data.deleted || 0} topic(s) (${scope}).`);
+      await loadData();
+    } catch (err: any) {
+      onNotify(`Clear Error: ${err.message}`);
+    } finally {
+      setClearingQueue(false);
+    }
+  };
+
+  const handleSeedDefaults = async () => {
+    setClearingQueue(true);
+    try {
+      const res = await fetch("/api/admin/seo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "SEED_DEFAULTS" }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Restore failed");
+      onNotify(`Restored ${data.seeded || 0} default topic(s) to queue.`);
+      await loadData();
+    } catch (err: any) {
+      onNotify(`Restore Error: ${err.message}`);
+    } finally {
+      setClearingQueue(false);
+    }
+  };
+
+  const handleDiscoverGoogle = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setDiscoveringGoogle(true);
+    try {
+      const res = await fetch("/api/admin/seo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "DISCOVER_GOOGLE_TOPICS",
+          seedQuery: googleSeed.trim() || undefined,
+          targetGeo: googleGeo,
+          maxResults: 15,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Google topic discovery failed");
+      const items = Array.isArray(data.suggestions) ? data.suggestions : [];
+      setDiscoveredTopics(items);
+      const nextSelected: Record<string, boolean> = {};
+      items.slice(0, 5).forEach((it: any) => {
+        nextSelected[it.slug] = true;
+      });
+      setSelectedGoogleSlugs(nextSelected);
+      onNotify(
+        items.length > 0
+          ? `Found ${items.length} fresh Google Search topic(s) for ${googleGeo}.`
+          : `No net-new Google Search topics left for that query.`
+      );
+    } catch (err: any) {
+      onNotify(`Google Discovery Error: ${err.message}`);
+    } finally {
+      setDiscoveringGoogle(false);
+    }
+  };
+
+  const handleEnqueueDiscovered = async (topicsToAdd: any[]) => {
+    if (topicsToAdd.length === 0) return;
+    setQueueingBatch(true);
+    try {
+      const res = await fetch("/api/admin/seo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "ENQUEUE_BATCH", topics: topicsToAdd }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Enqueue failed");
+      const addedSlugs = new Set(topicsToAdd.map((t) => t.slug));
+      setDiscoveredTopics((prev) => prev.filter((t) => !addedSlugs.has(t.slug)));
+      setSelectedGoogleSlugs((prev) => {
+        const copy = { ...prev };
+        addedSlugs.forEach((s) => delete copy[s]);
+        return copy;
+      });
+      onNotify(`Queued ${data.count || topicsToAdd.length} Google Search topic(s).`);
+      await loadData();
+    } catch (err: any) {
+      onNotify(`Queue Error: ${err.message}`);
+    } finally {
+      setQueueingBatch(false);
+    }
   };
 
   const handleGenerate = async (topic?: any) => {
@@ -478,7 +587,169 @@ export const AdminSeoEnginePanel: React.FC<{
       {/* 2. Topic Queue + Enqueue Custom Keyword */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-3">
-          <h3 className="text-sm font-bold text-white">Topic Queue ({queue.length})</h3>
+          {(() => {
+            const doneCount = queue.filter((q) => q.status === "DONE").length;
+            const failedCount = queue.filter((q) => q.status === "FAILED").length;
+            const selectedCount = discoveredTopics.filter((t) => selectedGoogleSlugs[t.slug]).length;
+            return (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-white">Topic Queue ({queue.length})</h3>
+                  <div className="flex flex-wrap items-center gap-1 text-[10px]">
+                    {doneCount > 0 && (
+                      <button
+                        type="button"
+                        disabled={clearingQueue}
+                        onClick={() => handleClearQueue("DONE")}
+                        className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 font-semibold disabled:opacity-40"
+                        title="Remove completed DONE topics from queue"
+                      >
+                        Clear Done ({doneCount})
+                      </button>
+                    )}
+                    {failedCount > 0 && (
+                      <button
+                        type="button"
+                        disabled={clearingQueue}
+                        onClick={() => handleClearQueue("FAILED")}
+                        className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 font-semibold disabled:opacity-40"
+                        title="Remove FAILED topics from queue"
+                      >
+                        Clear Failed ({failedCount})
+                      </button>
+                    )}
+                    {queue.length > 0 ? (
+                      <button
+                        type="button"
+                        disabled={clearingQueue}
+                        onClick={() => handleClearQueue("ALL")}
+                        className="px-2 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-300 font-semibold disabled:opacity-40"
+                        title="Clear all queued and completed topics"
+                      >
+                        Clear All
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={clearingQueue}
+                        onClick={handleSeedDefaults}
+                        className="px-2 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 font-semibold disabled:opacity-40"
+                      >
+                        Restore Defaults
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Google Search Topic Discovery */}
+                <div className="p-3 rounded-2xl bg-slate-950/90 border border-emerald-500/25 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-emerald-300 flex items-center gap-1.5">
+                      <Search className="w-3.5 h-3.5" />
+                      <span>Google Search Topic Finder</span>
+                    </span>
+                    <span className="text-[9px] text-slate-500">Live Autocomplete</span>
+                  </div>
+                  <div className="flex gap-1.5">
+                    <input
+                      type="text"
+                      placeholder="Seed (optional, e.g. rooftop portacabin)"
+                      value={googleSeed}
+                      onChange={(e) => setGoogleSeed(e.target.value)}
+                      className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-white placeholder-slate-500"
+                    />
+                    <select
+                      value={googleGeo}
+                      onChange={(e) => setGoogleGeo(e.target.value as SeoGeoTarget)}
+                      className="px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-white"
+                    >
+                      {["GLOBAL", "IN", "US", "UK", "AU"].map((g) => (
+                        <option key={g}>{g}</option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={discoveringGoogle}
+                      onClick={() => handleDiscoverGoogle()}
+                      className="px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[11px] inline-flex items-center gap-1 shrink-0 disabled:opacity-50"
+                    >
+                      {discoveringGoogle ? <Loader2 className="w-3 h-3 animate-spin" /> : <Search className="w-3 h-3" />}
+                      <span>Find</span>
+                    </button>
+                  </div>
+
+                  {discoveredTopics.length > 0 && (
+                    <div className="space-y-1.5 pt-1 border-t border-slate-800/80">
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="text-slate-400">
+                          {discoveredTopics.length} new Google queries
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={selectedCount === 0 || queueingBatch}
+                            onClick={() =>
+                              handleEnqueueDiscovered(
+                                discoveredTopics.filter((t) => selectedGoogleSlugs[t.slug])
+                              )
+                            }
+                            className="px-2 py-0.5 rounded bg-cyan-500 text-slate-950 font-bold disabled:opacity-40"
+                          >
+                            {queueingBatch ? "Queueing..." : `Queue Selected (${selectedCount})`}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDiscoveredTopics([])}
+                            className="text-slate-500 hover:text-slate-300"
+                          >
+                            Dismiss
+                          </button>
+                        </div>
+                      </div>
+                      <div className="max-h-44 overflow-y-auto space-y-1">
+                        {discoveredTopics.map((item) => (
+                          <div
+                            key={item.slug}
+                            className="flex items-center justify-between gap-2 p-1.5 rounded-lg bg-slate-900/90 border border-slate-800/80 text-[10px]"
+                          >
+                            <label className="flex items-start gap-1.5 min-w-0 flex-1 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(selectedGoogleSlugs[item.slug])}
+                                onChange={(e) =>
+                                  setSelectedGoogleSlugs((prev) => ({
+                                    ...prev,
+                                    [item.slug]: e.target.checked,
+                                  }))
+                                }
+                                className="mt-0.5 shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <div className="text-white font-medium leading-tight truncate">
+                                  {item.keyword}
+                                </div>
+                                <div className="text-[9px] text-slate-400">
+                                  {item.intent} • {item.clusterRole} • T{item.publishTier} • P{item.priority}
+                                </div>
+                              </div>
+                            </label>
+                            <button
+                              type="button"
+                              disabled={queueingBatch}
+                              onClick={() => handleEnqueueDiscovered([item])}
+                              className="px-1.5 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold shrink-0"
+                            >
+                              + Queue
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </>
+            );
+          })()}
           <form onSubmit={handleAddTopic} className="space-y-2 pb-3 border-b border-slate-800">
             <input
               type="text"

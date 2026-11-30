@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { requireRole, logAdminAction } from "@/lib/authGuard";
+import { pushAdminSyncEvent } from "@/lib/adminSync";
 
 export const dynamic = "force-dynamic";
 
@@ -99,7 +100,23 @@ export async function POST(req: NextRequest) {
       approvalStatus,
     });
 
-    return NextResponse.json({ success: true, vendor: created.vendorProfile });
+    const syncRes = created.vendorProfile
+      ? await pushAdminSyncEvent({
+          type: "VENDOR_UPSERT",
+          user: {
+            id: created.id,
+            email: created.email,
+            name: created.name,
+            phone: created.phone,
+            role: created.role,
+            status: created.status,
+            password: hashedPassword,
+          },
+          vendor: created.vendorProfile,
+        })
+      : { liveSynced: false, skipped: true };
+
+    return NextResponse.json({ success: true, vendor: created.vendorProfile, ...syncRes });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -140,7 +157,7 @@ export async function PATCH(req: NextRequest) {
       where: { id: String(id) },
       data: allowed,
       include: {
-        user: { select: { id: true, email: true, name: true, status: true } },
+        user: { select: { id: true, email: true, name: true, phone: true, role: true, status: true } },
         rateCards: true,
         _count: { select: { quotesReceived: true } },
       },
@@ -148,7 +165,13 @@ export async function PATCH(req: NextRequest) {
 
     await logAdminAction(auth.actor.id, "VENDOR_UPDATE", "VendorProfile", updated.id, allowed);
 
-    return NextResponse.json({ success: true, vendor: updated });
+    const syncRes = await pushAdminSyncEvent({
+      type: "VENDOR_UPSERT",
+      user: updated.user,
+      vendor: updated,
+    });
+
+    return NextResponse.json({ success: true, vendor: updated, ...syncRes });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -163,7 +186,10 @@ export async function DELETE(req: NextRequest) {
     const id = searchParams.get("id");
     if (!id) return NextResponse.json({ error: "Missing vendor id" }, { status: 400 });
 
-    const existing = await prisma.vendorProfile.findUnique({ where: { id } });
+    const existing = await prisma.vendorProfile.findUnique({
+      where: { id },
+      include: { user: { select: { email: true } } },
+    });
     if (!existing) return NextResponse.json({ error: "Vendor not found" }, { status: 404 });
 
     await prisma.vendorProfile.delete({ where: { id } });
@@ -171,7 +197,13 @@ export async function DELETE(req: NextRequest) {
       companyName: existing.companyName,
     });
 
-    return NextResponse.json({ success: true });
+    const syncRes = await pushAdminSyncEvent({
+      type: "VENDOR_DELETE",
+      id,
+      userEmail: existing.user?.email,
+    });
+
+    return NextResponse.json({ success: true, ...syncRes });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import {
   ALLOWED_SYNC_ASSET_BUCKETS,
   AdminSyncEvent,
+  LiveAdminSnapshotPayload,
   SyncAssetFile,
   verifyHmacSignature,
 } from "@/lib/adminSync";
@@ -248,6 +249,228 @@ async function upsertChallenges(items: any[]): Promise<void> {
   revalidatePath("/api/catalog");
 }
 
+async function buildLiveSnapshotPayload(): Promise<LiveAdminSnapshotPayload> {
+  const [users, vendorRows, quoteRows, designRows] = await Promise.all([
+    prisma.user.findMany({
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        phone: true,
+        role: true,
+        status: true,
+        banReason: true,
+        xp: true,
+        badgesJson: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.vendorProfile.findMany({
+      include: {
+        user: { select: { email: true } },
+        rateCards: true,
+      },
+      orderBy: { updatedAt: "desc" },
+    }),
+    prisma.quoteRequest.findMany({
+      include: {
+        buyer: { select: { email: true } },
+        vendor: { include: { user: { select: { email: true } } } },
+        design: { select: { slug: true } },
+      },
+      orderBy: { updatedAt: "desc" },
+    }),
+    prisma.design.findMany({
+      include: {
+        user: { select: { email: true } },
+        versions: { orderBy: { versionNumber: "desc" }, take: 1 },
+      },
+      orderBy: { updatedAt: "desc" },
+      take: 150,
+    }),
+  ]);
+
+  return {
+    pulledAt: new Date().toISOString(),
+    users: users.map((u) => ({
+      ...u,
+      createdAt: u.createdAt.toISOString(),
+      updatedAt: u.updatedAt.toISOString(),
+    })),
+    vendors: vendorRows.map((v) => ({
+      id: v.id,
+      userId: v.userId,
+      userEmail: v.user.email,
+      companyName: v.companyName,
+      contactEmail: v.contactEmail,
+      phone: v.phone,
+      city: v.city,
+      gstin: v.gstin,
+      kycDocUrl: v.kycDocUrl,
+      leadDays: v.leadDays,
+      warrantyYears: v.warrantyYears,
+      rating: v.rating,
+      approvalStatus: v.approvalStatus,
+      approvalNotes: v.approvalNotes,
+      isSponsored: v.isSponsored,
+      sponsoredBidAmt: v.sponsoredBidAmt,
+      adStatus: v.adStatus,
+      adHeadline: v.adHeadline,
+      adDailyCap: v.adDailyCap,
+      adSpentMonth: v.adSpentMonth,
+      adImpressions: v.adImpressions,
+      adClicks: v.adClicks,
+      createdAt: v.createdAt.toISOString(),
+      updatedAt: v.updatedAt.toISOString(),
+      rateCards: v.rateCards.map((rc) => ({
+        id: rc.id,
+        elementCode: rc.elementCode,
+        baseUnitPrice: rc.baseUnitPrice,
+        attributeModifiersJson: rc.attributeModifiersJson,
+        leadTimeDays: rc.leadTimeDays,
+        warrantyNotes: rc.warrantyNotes,
+      })),
+    })),
+    designs: designRows.map((d) => ({
+      id: d.id,
+      userId: d.userId,
+      userEmail: d.user.email,
+      title: d.title,
+      slug: d.slug,
+      description: d.description,
+      isPublic: d.isPublic,
+      previewImage: d.previewImage,
+      viewCount: d.viewCount,
+      shareCount: d.shareCount,
+      remixCount: d.remixCount,
+      parentDesignId: d.parentDesignId,
+      createdAt: d.createdAt.toISOString(),
+      updatedAt: d.updatedAt.toISOString(),
+      latestVersion: d.versions[0]
+        ? {
+            versionNumber: d.versions[0].versionNumber,
+            commitNote: d.versions[0].commitNote,
+            sceneJson: d.versions[0].sceneJson,
+            bomJson: d.versions[0].bomJson,
+            snapshotUrl: d.versions[0].snapshotUrl,
+          }
+        : null,
+    })),
+    quotes: quoteRows.map((q) => ({
+      id: q.id,
+      designId: q.designId,
+      designSlug: q.design.slug,
+      buyerId: q.buyerId,
+      buyerEmail: q.buyer.email,
+      vendorId: q.vendorId,
+      vendorUserEmail: q.vendor.user.email,
+      status: q.status,
+      negotiatedTotal: q.negotiatedTotal,
+      messagesJson: q.messagesJson,
+      createdAt: q.createdAt.toISOString(),
+      updatedAt: q.updatedAt.toISOString(),
+    })),
+  };
+}
+
+async function applySyncedUserUpsert(u: Extract<AdminSyncEvent, { type: "USER_UPSERT" }>["user"]) {
+  const email = String(u.email || "").toLowerCase().trim();
+  if (!email) return;
+
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) {
+    await prisma.user.update({
+      where: { id: existing.id },
+      data: {
+        name: u.name !== undefined ? u.name : existing.name,
+        phone: u.phone !== undefined ? u.phone : existing.phone,
+        role: u.role || existing.role,
+        status: u.status || existing.status,
+        banReason: u.banReason !== undefined ? u.banReason : existing.banReason,
+        ...(u.xp !== undefined ? { xp: Number(u.xp) || 0 } : {}),
+        ...(u.badgesJson !== undefined ? { badgesJson: String(u.badgesJson) } : {}),
+      },
+    });
+    return;
+  }
+
+  await prisma.user.create({
+    data: {
+      email,
+      name: u.name || email.split("@")[0],
+      phone: u.phone || null,
+      password: u.password || "$synced-admin-user$",
+      role: u.role || "BUYER",
+      status: u.status || "ACTIVE",
+      banReason: u.banReason || null,
+      xp: Number(u.xp) || 0,
+      badgesJson: u.badgesJson || "[]",
+    },
+  });
+}
+
+async function applySyncedVendorUpsert(event: Extract<AdminSyncEvent, { type: "VENDOR_UPSERT" }>) {
+  const email = String(event.user?.email || event.vendor?.contactEmail || "")
+    .toLowerCase()
+    .trim();
+  if (!email) return;
+
+  let owner = await prisma.user.findUnique({ where: { email } });
+  if (!owner) {
+    owner = await prisma.user.create({
+      data: {
+        email,
+        name: event.user?.name || event.vendor.companyName,
+        phone: event.user?.phone ?? event.vendor.phone ?? null,
+        password: event.user?.password || "$synced-admin-vendor$",
+        role: event.user?.role || "VENDOR",
+        status: event.user?.status || "ACTIVE",
+      },
+    });
+  } else if (event.user?.role && owner.role === "BUYER") {
+    await prisma.user.update({
+      where: { id: owner.id },
+      data: { role: event.user.role },
+    });
+  }
+
+  const v = event.vendor;
+  const vendorData = {
+    companyName: String(v.companyName),
+    contactEmail: String(v.contactEmail || email),
+    phone: v.phone ?? null,
+    city: String(v.city),
+    gstin: v.gstin ?? null,
+    kycDocUrl: v.kycDocUrl ?? null,
+    leadDays: Number(v.leadDays) || 14,
+    warrantyYears: Number(v.warrantyYears) || 5,
+    rating: Math.min(5, Math.max(1, Number(v.rating) || 4.5)),
+    approvalStatus: String(v.approvalStatus || "PENDING"),
+    approvalNotes: v.approvalNotes ?? null,
+    isSponsored: Boolean(v.isSponsored),
+    sponsoredBidAmt: Math.max(0, Number(v.sponsoredBidAmt) || 0),
+    adStatus: String(v.adStatus || "PAUSED"),
+    adHeadline: v.adHeadline ?? null,
+    adDailyCap: Math.max(0, Number(v.adDailyCap) || 500),
+    adSpentMonth: Math.max(0, Number(v.adSpentMonth) || 0),
+  };
+
+  await prisma.vendorProfile.upsert({
+    where: { userId: owner.id },
+    update: vendorData,
+    create: {
+      userId: owner.id,
+      ...vendorData,
+    },
+  });
+
+  revalidatePath("/");
+  revalidatePath("/vendor");
+  revalidatePath("/api/catalog");
+}
+
 export async function POST(req: NextRequest) {
   try {
     const rawBody = await req.text();
@@ -261,6 +484,58 @@ export async function POST(req: NextRequest) {
     let assetsWritten = 0;
 
     switch (event.type) {
+      case "EXPORT_LIVE_STATE": {
+        const ageMs = Math.abs(Date.now() - Number(event.issuedAt || 0));
+        if (!Number.isFinite(ageMs) || ageMs > 5 * 60 * 1000) {
+          return NextResponse.json({ error: "Expired sync export timestamp" }, { status: 403 });
+        }
+        const snapshot = await buildLiveSnapshotPayload();
+        return NextResponse.json(snapshot);
+      }
+      case "USER_UPSERT":
+        await applySyncedUserUpsert(event.user);
+        break;
+      case "USER_DELETE": {
+        const email = event.email ? String(event.email).toLowerCase().trim() : null;
+        if (email) {
+          await prisma.user.deleteMany({ where: { email } });
+        } else if (event.id) {
+          await prisma.user.deleteMany({ where: { id: String(event.id) } });
+        }
+        break;
+      }
+      case "VENDOR_UPSERT":
+        await applySyncedVendorUpsert(event);
+        break;
+      case "VENDOR_DELETE": {
+        const email = event.userEmail ? String(event.userEmail).toLowerCase().trim() : null;
+        if (email) {
+          const owner = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+          if (owner) await prisma.vendorProfile.deleteMany({ where: { userId: owner.id } });
+        } else if (event.id) {
+          await prisma.vendorProfile.deleteMany({ where: { id: String(event.id) } });
+        }
+        revalidatePath("/");
+        revalidatePath("/vendor");
+        revalidatePath("/api/catalog");
+        break;
+      }
+      case "QUOTE_UPDATE": {
+        const existingQuote = await prisma.quoteRequest.findUnique({
+          where: { id: String(event.quoteId) },
+          select: { id: true },
+        });
+        if (existingQuote) {
+          await prisma.quoteRequest.update({
+            where: { id: existingQuote.id },
+            data: {
+              status: String(event.status),
+              messagesJson: String(event.messagesJson),
+            },
+          });
+        }
+        break;
+      }
       case "SITE_SEO_CONFIG":
         await applySiteSeoConfig(event.config);
         break;

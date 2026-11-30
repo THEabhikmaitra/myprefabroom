@@ -16,6 +16,7 @@ import { loadGroundedCatalog } from "@/lib/seoEngine/catalogGrounder";
 import { countWords, scoreSeoPost, slugifySeo } from "@/lib/seoEngine/complianceScorer";
 import { getGuidesStorageDir, mapDbPostToBundle } from "@/lib/seoEngine/guideReader";
 import { compileHumanizedPostFields, humanizeSectionsWithAi } from "@/lib/seoEngine/humanizerPass";
+import { discoverGoogleSearchTopics } from "@/lib/seoEngine/googleTopicDiscovery";
 import { auditSeoPostQuality } from "@/lib/seoEngine/qualityAuditor";
 import { SeoGeoTarget, SeoIntentType, SeoSectionBlock } from "@/lib/seoEngine/types";
 
@@ -47,6 +48,59 @@ function parseArrayOrJson<T>(arrVal: unknown, jsonVal: unknown, existingJson: st
   return JSON.parse(existingJson || "[]") as T;
 }
 
+const VALID_QUEUE_SCOPES = new Set(["DONE", "FAILED", "QUEUED", "ALL"]);
+
+async function clearTopicQueueByScope(actorId: string, rawScope: unknown) {
+  const scope = String(rawScope || "DONE").toUpperCase();
+  if (!VALID_QUEUE_SCOPES.has(scope)) {
+    throw new Error("Invalid queue clear scope. Use DONE, FAILED, QUEUED, or ALL.");
+  }
+  const where = scope === "ALL" ? {} : { status: scope };
+  const deleted = await prisma.seoTopicQueue.deleteMany({ where });
+  await logAdminAction(
+    actorId,
+    scope === "ALL" ? "SEO_QUEUE_CLEARED" : "SEO_QUEUE_PRUNED",
+    "SeoTopicQueue",
+    undefined,
+    { scope, deleted: deleted.count }
+  );
+  return { scope, deleted: deleted.count };
+}
+
+async function upsertTopicQueueEntry(input: Record<string, any>) {
+  const keyword = String(input.keyword || "").trim();
+  if (!keyword) {
+    throw new Error("Keyword is required");
+  }
+  const slug = slugifySeo(input.slug || keyword);
+  return prisma.seoTopicQueue.upsert({
+    where: { slug },
+    update: {
+      keyword,
+      targetGeo: String(input.targetGeo || "GLOBAL").toUpperCase(),
+      intent: String(input.intent || "COST").toUpperCase(),
+      clusterRole: String(input.clusterRole || "PILLAR").toUpperCase(),
+      parentPillarSlug: input.parentPillarSlug ? String(input.parentPillarSlug).trim() : null,
+      publishTier: Number(input.publishTier) || 1,
+      priority: Number(input.priority) || 80,
+      notes: input.linkedPresetCode || input.notes || "terrace-room",
+      status: "QUEUED",
+      errorMsg: null,
+    },
+    create: {
+      keyword,
+      slug,
+      targetGeo: String(input.targetGeo || "GLOBAL").toUpperCase(),
+      intent: String(input.intent || "COST").toUpperCase(),
+      clusterRole: String(input.clusterRole || "PILLAR").toUpperCase(),
+      parentPillarSlug: input.parentPillarSlug ? String(input.parentPillarSlug).trim() : null,
+      publishTier: Number(input.publishTier) || 1,
+      priority: Number(input.priority) || 80,
+      notes: input.linkedPresetCode || input.notes || "terrace-room",
+    },
+  });
+}
+
 export async function GET() {
   try {
     const auth = await requireRole(["ADMIN"]);
@@ -54,22 +108,28 @@ export async function GET() {
 
     const existingQueueCount = await prisma.seoTopicQueue.count();
     if (existingQueueCount === 0) {
-      for (const t of GLOBAL_PREFAB_TOPICS) {
-        await prisma.seoTopicQueue.upsert({
-          where: { slug: t.slug },
-          update: {},
-          create: {
-            keyword: t.keyword,
-            slug: t.slug,
-            targetGeo: t.targetGeo,
-            intent: t.intent,
-            clusterRole: t.clusterRole,
-            parentPillarSlug: t.parentPillarSlug || null,
-            publishTier: t.publishTier,
-            priority: t.priority,
-            notes: t.linkedPresetCode || "terrace-room",
-          },
-        });
+      const clearedMarker = await prisma.adminAuditLog.findFirst({
+        where: { action: "SEO_QUEUE_CLEARED" },
+        select: { id: true },
+      });
+      if (!clearedMarker) {
+        for (const t of GLOBAL_PREFAB_TOPICS) {
+          await prisma.seoTopicQueue.upsert({
+            where: { slug: t.slug },
+            update: {},
+            create: {
+              keyword: t.keyword,
+              slug: t.slug,
+              targetGeo: t.targetGeo,
+              intent: t.intent,
+              clusterRole: t.clusterRole,
+              parentPillarSlug: t.parentPillarSlug || null,
+              publishTier: t.publishTier,
+              priority: t.priority,
+              notes: t.linkedPresetCode || "terrace-room",
+            },
+          });
+        }
       }
     }
 
@@ -111,33 +171,96 @@ export async function POST(req: NextRequest) {
       if (!keyword) {
         return NextResponse.json({ error: "Keyword is required" }, { status: 400 });
       }
-      const slug = slugifySeo(body.slug || keyword);
-      const item = await prisma.seoTopicQueue.upsert({
-        where: { slug },
-        update: {
-          keyword,
-          targetGeo: String(body.targetGeo || "GLOBAL").toUpperCase(),
-          intent: String(body.intent || "COST").toUpperCase(),
-          clusterRole: String(body.clusterRole || "PILLAR").toUpperCase(),
-          parentPillarSlug: body.parentPillarSlug ? String(body.parentPillarSlug).trim() : null,
-          publishTier: Number(body.publishTier) || 1,
-          priority: Number(body.priority) || 80,
-          notes: body.linkedPresetCode || "terrace-room",
-          status: "QUEUED",
-        },
-        create: {
-          keyword,
-          slug,
-          targetGeo: String(body.targetGeo || "GLOBAL").toUpperCase(),
-          intent: String(body.intent || "COST").toUpperCase(),
-          clusterRole: String(body.clusterRole || "PILLAR").toUpperCase(),
-          parentPillarSlug: body.parentPillarSlug ? String(body.parentPillarSlug).trim() : null,
-          publishTier: Number(body.publishTier) || 1,
-          priority: Number(body.priority) || 80,
-          notes: body.linkedPresetCode || "terrace-room",
-        },
-      });
+      const item = await upsertTopicQueueEntry(body);
       return NextResponse.json({ success: true, topic: item });
+    }
+
+    if (action === "ENQUEUE_BATCH") {
+      const items = Array.isArray(body.topics) ? body.topics : [];
+      if (items.length === 0) {
+        return NextResponse.json({ error: "Select at least one topic to queue." }, { status: 400 });
+      }
+      const saved = [];
+      for (const entry of items.slice(0, 30)) {
+        if (String(entry?.keyword || "").trim()) {
+          saved.push(await upsertTopicQueueEntry(entry));
+        }
+      }
+      await logAdminAction(auth.actor.id, "SEO_QUEUE_BATCH", "SeoTopicQueue", undefined, {
+        added: saved.length,
+      });
+      return NextResponse.json({ success: true, count: saved.length, topics: saved });
+    }
+
+    if (action === "CLEAR_QUEUE") {
+      const res = await clearTopicQueueByScope(auth.actor.id, body.scope);
+      return NextResponse.json({ success: true, ...res });
+    }
+
+    if (action === "SEED_DEFAULTS") {
+      await prisma.adminAuditLog.deleteMany({ where: { action: "SEO_QUEUE_CLEARED" } });
+      let seeded = 0;
+      for (const t of GLOBAL_PREFAB_TOPICS) {
+        const existing = await prisma.seoTopicQueue.findUnique({ where: { slug: t.slug } });
+        if (!existing) {
+          await upsertTopicQueueEntry(t);
+          seeded++;
+        }
+      }
+      return NextResponse.json({ success: true, seeded });
+    }
+
+    if (action === "DISCOVER_GOOGLE_TOPICS") {
+      const [existingQueue, existingPosts] = await Promise.all([
+        prisma.seoTopicQueue.findMany({
+          select: { keyword: true, slug: true, clusterRole: true, targetGeo: true },
+        }),
+        prisma.seoPost.findMany({
+          select: { keyword: true, slug: true, clusterRole: true, targetGeo: true },
+        }),
+      ]);
+
+      const existingPillars = [...existingPosts, ...existingQueue].filter(
+        (r) => r.clusterRole === "PILLAR"
+      );
+
+      const discovery = await discoverGoogleSearchTopics({
+        seedQuery: body.seedQuery ? String(body.seedQuery) : undefined,
+        targetGeo: (body.targetGeo || "GLOBAL") as SeoGeoTarget,
+        preferredIntent: (body.intent || "AUTO") as any,
+        maxResults: Number(body.maxResults) || 15,
+        existingKeywords: [
+          ...existingQueue.map((q) => q.keyword),
+          ...existingPosts.map((p) => p.keyword),
+        ],
+        existingSlugs: [
+          ...existingQueue.map((q) => q.slug),
+          ...existingPosts.map((p) => p.slug),
+        ],
+        existingPillars,
+      });
+
+      if (discovery.source === "unavailable") {
+        return NextResponse.json(
+          { error: discovery.error || "Google Search discovery unavailable.", ...discovery },
+          { status: 503 }
+        );
+      }
+
+      if (body.autoEnqueue && discovery.suggestions.length > 0) {
+        const limit = Math.min(10, Number(body.autoEnqueueLimit) || 5);
+        const queued = [];
+        for (const topic of discovery.suggestions.slice(0, limit)) {
+          queued.push(await upsertTopicQueueEntry(topic));
+        }
+        await logAdminAction(auth.actor.id, "SEO_GOOGLE_DISCOVER_QUEUE", "SeoTopicQueue", undefined, {
+          queued: queued.length,
+          targetGeo: discovery.targetGeo,
+        });
+        return NextResponse.json({ success: true, ...discovery, queuedCount: queued.length });
+      }
+
+      return NextResponse.json({ success: true, ...discovery });
     }
 
     if (action === "AUDIT_QUALITY") {
@@ -615,6 +738,13 @@ export async function DELETE(req: NextRequest) {
     const url = new URL(req.url);
     const id = url.searchParams.get("id");
     const type = url.searchParams.get("type") || "post";
+    const scope = url.searchParams.get("scope");
+
+    if (type === "topics") {
+      const res = await clearTopicQueueByScope(auth.actor.id, scope || "DONE");
+      return NextResponse.json({ success: true, ...res });
+    }
+
     if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
 
     if (type === "topic") {

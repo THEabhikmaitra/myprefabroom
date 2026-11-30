@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole, logAdminAction } from "@/lib/authGuard";
+import { pushAdminSyncEvent } from "@/lib/adminSync";
 
 export const dynamic = "force-dynamic";
 
@@ -62,7 +63,14 @@ export async function PATCH(req: NextRequest) {
       status: updated.status,
     });
 
-    return NextResponse.json({ success: true, quote: updated });
+    const syncRes = await pushAdminSyncEvent({
+      type: "QUOTE_UPDATE",
+      quoteId: updated.id,
+      status: updated.status,
+      messagesJson: updated.messagesJson,
+    });
+
+    return NextResponse.json({ success: true, quote: updated, ...syncRes });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

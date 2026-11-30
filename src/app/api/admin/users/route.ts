@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { requireRole, logAdminAction } from "@/lib/authGuard";
+import { pushAdminSyncEvent } from "@/lib/adminSync";
 
 export const dynamic = "force-dynamic";
 
@@ -80,7 +81,12 @@ export async function POST(req: NextRequest) {
 
     await logAdminAction(auth.actor.id, "USER_CREATE", "User", created.id, { role: created.role });
 
-    return NextResponse.json({ success: true, user: created });
+    const syncRes = await pushAdminSyncEvent({
+      type: "USER_UPSERT",
+      user: { ...created, password: hashedPassword },
+    });
+
+    return NextResponse.json({ success: true, user: created, ...syncRes });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -130,7 +136,12 @@ export async function PATCH(req: NextRequest) {
 
     await logAdminAction(auth.actor.id, "USER_UPDATE", "User", updated.id, data);
 
-    return NextResponse.json({ success: true, user: updated });
+    const syncRes = await pushAdminSyncEvent({
+      type: "USER_UPSERT",
+      user: updated,
+    });
+
+    return NextResponse.json({ success: true, user: updated, ...syncRes });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -148,10 +159,21 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Cannot delete your own active Admin account" }, { status: 400 });
     }
 
+    const existingUser = await prisma.user.findUnique({
+      where: { id },
+      select: { email: true },
+    });
+
     await prisma.user.delete({ where: { id } });
     await logAdminAction(auth.actor.id, "USER_DELETE", "User", id);
 
-    return NextResponse.json({ success: true });
+    const syncRes = await pushAdminSyncEvent({
+      type: "USER_DELETE",
+      id,
+      email: existingUser?.email,
+    });
+
+    return NextResponse.json({ success: true, ...syncRes });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
