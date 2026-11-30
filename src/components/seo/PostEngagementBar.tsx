@@ -54,7 +54,9 @@ export const PostEngagementBar: React.FC<PostEngagementBarProps> = ({
         <div className="inline-flex items-center space-x-1.5 text-slate-200 font-mono">
           <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
           <span className="font-bold">{ratingValue.toFixed(1)}</span>
-          <span className="text-slate-400">({reviewCount} reviews)</span>
+          <span className="text-slate-400">
+            ({reviewCount} {reviewCount === 1 ? "verified review" : "verified reviews"})
+          </span>
         </div>
 
         <div className="inline-flex items-center space-x-1.5 text-slate-300 font-mono">

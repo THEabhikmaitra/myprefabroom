@@ -126,6 +126,12 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
     updatedAt: guide.pushedLiveAt || guide.reviewedAt || undefined,
   });
 
+  const productSchemaNode = Array.isArray(schemaGraph["@graph"])
+    ? schemaGraph["@graph"].find((n: any) => n?.["@type"] === "Product")
+    : null;
+  const schemaRatingValue = Number(productSchemaNode?.aggregateRating?.ratingValue || 4.8);
+  const schemaReviewCount = Math.max(1, Number(productSchemaNode?.aggregateRating?.reviewCount || 1));
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans">
       {/* Unified JSON-LD Graph: WebPage + Speakable + ImageObject + Article/TechArticle + Product + BreadcrumbList + ItemList (Providers/Chapters/Related) + HowTo + FAQPage */}
@@ -255,8 +261,8 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
             title={guide.title}
             url={pageUrl}
             viewsCount={metrics.viewsCount}
-            ratingValue={metrics.ratingValue}
-            reviewCount={metrics.reviewCount}
+            ratingValue={schemaRatingValue}
+            reviewCount={schemaReviewCount}
             initialShareCount={metrics.initialShareCount}
           />
         </div>

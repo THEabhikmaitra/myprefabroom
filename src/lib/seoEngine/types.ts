@@ -51,6 +51,7 @@ export interface SeoVendorSnapshot {
   phone?: string | null;
   warrantyYears: number;
   leadDays: number;
+  rating?: number;
   isSponsored: boolean;
   knockDownSupported: boolean;
   sellsRefurbished: boolean;

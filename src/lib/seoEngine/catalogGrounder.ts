@@ -219,6 +219,7 @@ export async function loadGroundedCatalog(targetGeo: SeoGeoTarget): Promise<Grou
       phone: v.phone,
       warrantyYears: v.warrantyYears,
       leadDays: v.leadDays,
+      rating: v.rating,
       isSponsored: v.isSponsored,
       knockDownSupported: Boolean(logParsed.knockDownSupported),
       sellsRefurbished: Boolean(logParsed.sellsRefurbished),

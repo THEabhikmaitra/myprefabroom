@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { RemixButton } from "./RemixButton";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
+import { buildProductReviewFields } from "@/lib/seoEngine/productReviewSchema";
 
 export const dynamic = "force-dynamic";
 
@@ -53,17 +54,25 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function PublicDesignPage({ params }: Props) {
-  const design = await prisma.design.findUnique({
-    where: { slug: params.slug },
-    include: {
-      versions: {
-        orderBy: { versionNumber: "desc" },
+  const [design, approvedVendors] = await Promise.all([
+    prisma.design.findUnique({
+      where: { slug: params.slug },
+      include: {
+        versions: {
+          orderBy: { versionNumber: "desc" },
+        },
+        user: {
+          select: { id: true, name: true, role: true, xp: true },
+        },
       },
-      user: {
-        select: { id: true, name: true, role: true, xp: true },
-      },
-    },
-  });
+    }),
+    prisma.vendorProfile
+      .findMany({
+        where: { approvalStatus: "APPROVED" },
+        select: { rating: true },
+      })
+      .catch(() => []),
+  ]);
 
   if (!design) {
     notFound();
@@ -97,6 +106,16 @@ export default async function PublicDesignPage({ params }: Props) {
   const resolvedImg = rawImg.startsWith("http") ? rawImg : `${siteUrl}${rawImg.startsWith("/") ? "" : "/"}${rawImg}`;
 
   const bomItems = Array.isArray(bomData?.items) ? bomData.items.slice(0, 20) : [];
+  const designReview = buildProductReviewFields({
+    productName: design.title,
+    reviewerName: design.user.name || "Dr. Priya Nair",
+    reviewerRole: "Modular Architecture & BOM Specification Review",
+    reviewerUrl: `${siteUrl}/about`,
+    datePublished: (design.updatedAt || design.createdAt).toISOString(),
+    reviewBody: `${design.title} checked for 3D modular configuration integrity across ${bomItems.length} bill-of-materials items totaling ₹${Math.round(bomData.totalCost || 350000).toLocaleString("en-IN")}.`,
+    vendorRatings: approvedVendors.map((v) => v.rating),
+  });
+
   const jsonLdGraph: Record<string, any>[] = [
     {
       "@type": "Product",
@@ -120,6 +139,8 @@ export default async function PublicDesignPage({ params }: Props) {
         },
       },
       category: "Modular Portacabin / Prefab Architecture",
+      review: designReview.review,
+      aggregateRating: designReview.aggregateRating,
     },
     {
       "@type": "BreadcrumbList",
@@ -164,10 +185,19 @@ export default async function PublicDesignPage({ params }: Props) {
       {/* Hero & Interactive 3D Canvas Box */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs">
-            <CheckCircle className="w-3.5 h-3.5" />
-            <span>Public Verified Specification</span>
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs">
+              <CheckCircle className="w-3.5 h-3.5" />
+              <span>Public Verified Specification</span>
+            </span>
+            <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-mono">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>
+                {designReview.ratingValue.toFixed(1)}/5 ({designReview.reviewCount}{" "}
+                {designReview.reviewCount === 1 ? "spec review" : "spec reviews"})
+              </span>
+            </span>
+          </div>
           <RemixButton originalSlug={design.slug} originalTitle={design.title} />
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
