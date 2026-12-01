@@ -10,7 +10,10 @@ export interface OgCardData {
   theme?: "emerald" | "cyan";
 }
 
-export async function fetchOgMeta(kind: "guide" | "design", slug: string): Promise<Partial<OgCardData>> {
+export async function fetchOgMeta(
+  kind: "guide" | "design" | "location",
+  slug: string
+): Promise<Partial<OgCardData>> {
   try {
     const h = headers();
     const host = h.get("x-forwarded-host") || h.get("host");

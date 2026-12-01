@@ -5,17 +5,11 @@ import { notFound } from "next/navigation";
 import { ArrowRight, Globe2, MapPin, Search } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { GLOBAL_CITY_HUBS } from "@/lib/seoEngine/regionalHubs";
-import {
-  findCityInState,
-  findCountry,
-  findState,
-  getCitiesForState,
-  getStatesForCountry,
-  toGeoSlug,
-} from "@/lib/geo/worldGeo";
+import { getCitiesForState, getStatesForCountry } from "@/lib/geo/worldGeo";
+import { resolveGeoPathSegments } from "@/lib/geo/resolveGeoPath";
 import { getNeighborhoodsForCity } from "@/lib/geo/zoneLookup";
 import { listPublishedGuides } from "@/lib/seoEngine/guideReader";
-import { CityHubView, estimateDefaultRangeByCurrency } from "@/components/geo/CityHubView";
+import { CityHubView, type CityVendorListing } from "@/components/geo/CityHubView";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
 
@@ -35,55 +29,86 @@ export async function generateMetadata({
 }: {
   params: { slug: string[] };
 }): Promise<Metadata> {
-  const segs = (params.slug || []).map((s) => decodeURIComponent(s).toLowerCase());
+  const resolved = resolveGeoPathSegments(params.slug || []);
+  if (!resolved) return { title: "Location Not Found" };
 
-  if (segs.length === 1) {
-    const curated = GLOBAL_CITY_HUBS.find((h) => h.slug === segs[0]);
-    if (curated) {
-      return {
-        title: `Prefab Rooms & Modular Pods in ${curated.city}, ${curated.region} (${curated.countryName})`,
-        description: `Design 20ft & 40ft modular prefab rooms, backyard offices & ADUs in ${curated.city}, ${curated.region} (${curated.countryName}). Compare pricing, neighborhood coverage & local makers.`,
-        alternates: { canonical: `/prefab-rooms/${curated.slug}` },
-      };
-    }
-    const country = findCountry(segs[0]);
-    if (country) {
-      return {
-        title: `Prefab Rooms & Modular Studios in ${country.name} — States & Cities`,
-        description: `Browse modular prefab cabins, backyard ADUs & office pods across all states and cities in ${country.name} (${country.currency}).`,
-        alternates: { canonical: `/prefab-rooms/${country.code.toLowerCase()}` },
-      };
-    }
+  const slugParam = encodeURIComponent((params.slug || []).map((s) => decodeURIComponent(s)).join("/"));
+  const ogImg = `/api/og-image?kind=location&slug=${slugParam}`;
+
+  if (resolved.kind === "country") {
+    return {
+      title: `Prefab Rooms & Modular Studios in ${resolved.country.name} — States & Cities`,
+      description: `Compare prefab cabins, backyard offices & home builders across all states and cities in ${resolved.country.name} (${resolved.country.currency}).`,
+      alternates: { canonical: resolved.canonicalPath },
+      openGraph: {
+        title: `Prefab Rooms in ${resolved.country.name} | MyPrefabRoom`,
+        type: "website",
+        url: resolved.canonicalPath,
+        images: [{ url: ogImg, width: 1200, height: 630, alt: `Prefab Rooms in ${resolved.country.name}` }],
+      },
+      other: {
+        "geo.region": resolved.country.code,
+        "geo.placename": resolved.country.name,
+        ...(resolved.country.lat || resolved.country.lng
+          ? {
+              "geo.position": `${resolved.country.lat};${resolved.country.lng}`,
+              ICBM: `${resolved.country.lat}, ${resolved.country.lng}`,
+            }
+          : {}),
+      },
+    };
   }
 
-  if (segs.length === 2) {
-    const country = findCountry(segs[0]);
-    const state = country ? findState(country.code, segs[1]) : null;
-    if (country && state) {
-      return {
-        title: `Prefab Rooms & Modular Pods in ${state.name}, ${country.name}`,
-        description: `Explore modular room delivery across every city and locality in ${state.name}, ${country.name}.`,
-        alternates: { canonical: `/prefab-rooms/${country.code.toLowerCase()}/${state.slug}` },
-      };
-    }
+  if (resolved.kind === "state") {
+    return {
+      title: `Prefab Rooms & Backyard Studios in ${resolved.state.name}, ${resolved.country.name}`,
+      description: `Explore prefab room pricing, local builders & weather-ready cabin setups across every city in ${resolved.state.name}, ${resolved.country.name}.`,
+      alternates: { canonical: resolved.canonicalPath },
+      openGraph: {
+        title: `Prefab Rooms in ${resolved.state.name}, ${resolved.country.name}`,
+        type: "website",
+        url: resolved.canonicalPath,
+        images: [{ url: ogImg, width: 1200, height: 630, alt: `Prefab Rooms in ${resolved.state.name}` }],
+      },
+      other: {
+        "geo.region": `${resolved.country.code}-${resolved.state.code}`,
+        "geo.placename": `${resolved.state.name}, ${resolved.country.name}`,
+        ...(resolved.state.lat || resolved.state.lng
+          ? {
+              "geo.position": `${resolved.state.lat};${resolved.state.lng}`,
+              ICBM: `${resolved.state.lat}, ${resolved.state.lng}`,
+            }
+          : {}),
+      },
+    };
   }
 
-  if (segs.length >= 3) {
-    const country = findCountry(segs[0]);
-    const state = country ? findState(country.code, segs[1]) : null;
-    const city = country && state ? findCityInState(country.code, state.code, segs[2]) : null;
-    if (country && state && city) {
-      return {
-        title: `Prefab Rooms & Modular Pods in ${city.name}, ${state.name}, ${country.name}`,
-        description: `Turnkey 3D prefab room configurator, pricing (${country.currency}), neighborhood & locality coverage in ${city.name}, ${state.name}, ${country.name}.`,
-        alternates: {
-          canonical: `/prefab-rooms/${country.code.toLowerCase()}/${state.slug}/${city.slug}`,
-        },
-      };
-    }
+  const focusPlace = resolved.cityName;
+  const otherMeta: Record<string, string> = {
+    "geo.region": `${resolved.country.code}-${resolved.state.code}`,
+    "geo.placename": `${focusPlace}, ${resolved.state.name}, ${resolved.country.name}`,
+    "og:locality": focusPlace,
+    "og:region": resolved.state.name,
+    "og:country-name": resolved.country.name,
+  };
+  if (resolved.lat || resolved.lng) {
+    otherMeta["geo.position"] = `${resolved.lat.toFixed(4)};${resolved.lng.toFixed(4)}`;
+    otherMeta["ICBM"] = `${resolved.lat.toFixed(4)}, ${resolved.lng.toFixed(4)}`;
   }
 
-  return { title: "Location Not Found" };
+  return {
+    title: `Prefab Rooms, Backyard Offices & Makers Near ${focusPlace}, ${resolved.state.name}`,
+    description: `Real local pricing, delivery street advice, weather care & verified builders for prefab rooms in ${focusPlace}, ${resolved.state.name} (${resolved.country.name}).`,
+    alternates: { canonical: resolved.canonicalPath },
+    openGraph: {
+      title: `Prefab Rooms & Local Builders in ${focusPlace} | MyPrefabRoom`,
+      description: `Compare costs, crane vs walk-in kits & local makers serving ${focusPlace}, ${resolved.country.name}.`,
+      type: "website",
+      url: resolved.canonicalPath,
+      images: [{ url: ogImg, width: 1200, height: 630, alt: `Prefab Rooms in ${focusPlace}` }],
+    },
+    other: otherMeta,
+  };
 }
 
 export default async function GlobalGeoCatchAllPage({
@@ -93,44 +118,16 @@ export default async function GlobalGeoCatchAllPage({
   params: { slug: string[] };
   searchParams?: { neighborhood?: string; locality?: string; q?: string };
 }) {
-  const segs = (params.slug || []).map((s) => decodeURIComponent(s).toLowerCase());
-  if (segs.length === 0) notFound();
+  const resolved = resolveGeoPathSegments(params.slug || []);
+  if (!resolved) notFound();
 
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://myprefabroom.com").replace(/\/$/, "");
 
-  // 1) Legacy/Curated Metro City Hub: /prefab-rooms/mumbai, /prefab-rooms/austin, ...
-  if (segs.length === 1) {
-    const curated = GLOBAL_CITY_HUBS.find((h) => h.slug === segs[0]);
-    if (curated) {
-      return renderCityPage({
-        countryCode: curated.country,
-        countryName: curated.countryName,
-        stateCode: curated.regionCode,
-        stateName: curated.region,
-        stateSlug: toGeoSlug(curated.region),
-        cityName: curated.city,
-        citySlug: curated.slug,
-        postalCode: curated.postalCode,
-        streetAddress: curated.streetAddress,
-        telephone: curated.telephone,
-        currency: curated.currency,
-        lowPrice: curated.lowPrice,
-        highPrice: curated.highPrice,
-        lat: 0,
-        lng: 0,
-        activeNeighborhoodSlug: searchParams?.neighborhood,
-        activeLocality: searchParams?.locality,
-        canonicalPath: `/prefab-rooms/${curated.slug}`,
-      });
-    }
-
-    // Country Hub: /prefab-rooms/us, /prefab-rooms/in, /prefab-rooms/united-kingdom ...
-    const country = findCountry(segs[0]);
-    if (!country) notFound();
-
+  if (resolved.kind === "country") {
+    const { country } = resolved;
     const states = getStatesForCountry(country.code);
     const featured = GLOBAL_CITY_HUBS.filter((h) => h.country === country.code);
-    const pageUrl = `${siteUrl}/prefab-rooms/${country.code.toLowerCase()}`;
+    const pageUrl = `${siteUrl}${resolved.canonicalPath}`;
 
     const schema = {
       "@context": "https://schema.org",
@@ -139,7 +136,7 @@ export default async function GlobalGeoCatchAllPage({
           "@type": "WebPage",
           "@id": `${pageUrl}#webpage`,
           url: pageUrl,
-          name: `Prefab Rooms & Modular Cabins in ${country.name}`,
+          name: `Prefab Rooms & Modular Studios in ${country.name}`,
           isPartOf: { "@id": `${siteUrl}#website` },
           breadcrumb: { "@id": `${pageUrl}#breadcrumb` },
         },
@@ -172,20 +169,20 @@ export default async function GlobalGeoCatchAllPage({
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
               <Globe2 className="w-3.5 h-3.5" />
               <span>
-                {country.flag} {country.name} ({country.code}) • Currency: {country.currency} • Phone +{country.phonecode}
+                {country.flag} {country.name} ({country.code}) • Currency: {country.currency} • +{country.phonecode}
               </span>
             </div>
             <h1 className="text-3xl font-extrabold text-slate-900">
               Prefab Rooms &amp; Modular Studios in {country.name}
             </h1>
             <p className="text-sm text-slate-700 max-w-2xl">
-              Select any State or Province below to view all covered cities, neighborhoods, and localities across {country.name}.
+              Select any State or Province below to view local pricing, street access tips, weather care checklists, and builders across {country.name}.
             </p>
           </div>
 
           {featured.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-base font-extrabold text-slate-900">Featured Regional Engineering Hubs</h2>
+              <h2 className="text-base font-extrabold text-slate-900">Featured Regional Hubs</h2>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {featured.map((hub) => (
                   <Link
@@ -229,12 +226,8 @@ export default async function GlobalGeoCatchAllPage({
     );
   }
 
-  // 2) State/Region Hub: /prefab-rooms/us/texas (or /prefab-rooms/in/maharashtra)
-  if (segs.length === 2) {
-    const country = findCountry(segs[0]);
-    const state = country ? findState(country.code, segs[1]) : null;
-    if (!country || !state) notFound();
-
+  if (resolved.kind === "state") {
+    const { country, state } = resolved;
     const q = (searchParams?.q || "").trim().toLowerCase();
     const allCities = getCitiesForState(country.code, state.code);
     const filteredCities = (q
@@ -242,7 +235,7 @@ export default async function GlobalGeoCatchAllPage({
       : allCities
     ).slice(0, 300);
 
-    const pageUrl = `${siteUrl}/prefab-rooms/${country.code.toLowerCase()}/${state.slug}`;
+    const pageUrl = `${siteUrl}${resolved.canonicalPath}`;
     const schema = {
       "@context": "https://schema.org",
       "@graph": [
@@ -250,7 +243,7 @@ export default async function GlobalGeoCatchAllPage({
           "@type": "WebPage",
           "@id": `${pageUrl}#webpage`,
           url: pageUrl,
-          name: `Prefab Rooms & Modular Cabins in ${state.name}, ${country.name}`,
+          name: `Prefab Rooms & Cabins in ${state.name}, ${country.name}`,
           isPartOf: { "@id": `${siteUrl}#website` },
           breadcrumb: { "@id": `${pageUrl}#breadcrumb` },
         },
@@ -295,12 +288,12 @@ export default async function GlobalGeoCatchAllPage({
               Prefab Rooms Across {state.name}, {country.name}
             </h1>
             <p className="text-sm text-slate-700">
-              Select any city or town in {state.name} to view neighborhood dispatch zones, localities, and 3D room cost estimates.
+              Pick any city or town in {state.name} for neighborhood delivery advice, local weather care tips, and regional prefab builders.
             </p>
           </div>
 
           <form
-            action={`/prefab-rooms/${country.code.toLowerCase()}/${state.slug}`}
+            action={resolved.canonicalPath}
             method="get"
             className="flex flex-wrap gap-2 bg-white border border-slate-200 rounded-2xl p-3"
           >
@@ -314,10 +307,7 @@ export default async function GlobalGeoCatchAllPage({
                 className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 placeholder-slate-500"
               />
             </div>
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
-            >
+            <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
               Filter Cities
             </button>
           </form>
@@ -326,7 +316,7 @@ export default async function GlobalGeoCatchAllPage({
             {filteredCities.map((ct) => (
               <Link
                 key={`${ct.slug}-${ct.lat}`}
-                href={`/prefab-rooms/${country.code.toLowerCase()}/${state.slug}/${ct.slug}`}
+                href={`${resolved.canonicalPath}/${ct.slug}`}
                 className="p-3 rounded-xl bg-white border border-slate-200 hover:border-emerald-600 hover:bg-emerald-50 flex items-center justify-between gap-2 transition"
               >
                 <span className="font-bold text-slate-900 truncate">{ct.name}</span>
@@ -336,7 +326,7 @@ export default async function GlobalGeoCatchAllPage({
           </div>
           {allCities.length > 300 && !q && (
             <p className="text-xs text-slate-600">
-              Showing first 300 cities out of {allCities.length}. Use the filter box above to jump directly to any city in {state.name}.
+              Showing first 300 of {allCities.length} cities. Use the search box above to jump to any city in {state.name}.
             </p>
           )}
         </main>
@@ -345,82 +335,28 @@ export default async function GlobalGeoCatchAllPage({
     );
   }
 
-  // 3) Full City / Neighborhood / Locality Hub: /prefab-rooms/[country]/[state]/[city](/[neighborhood](/[locality]))
-  const country = findCountry(segs[0]);
-  const state = country ? findState(country.code, segs[1]) : null;
-  if (!country || !state) notFound();
-
-  const city = findCityInState(country.code, state.code, segs[2]);
-  const curatedMatch = GLOBAL_CITY_HUBS.find(
-    (h) => h.country === country.code && (h.slug === segs[2] || toGeoSlug(h.city) === segs[2])
-  );
-  if (!city && !curatedMatch) notFound();
-
-  const resolvedName = curatedMatch?.city || city?.name || segs[2];
-  const resolvedSlug = curatedMatch?.slug || city?.slug || segs[2];
-  const pricing = curatedMatch
-    ? { lowPrice: curatedMatch.lowPrice, highPrice: curatedMatch.highPrice }
-    : estimateDefaultRangeByCurrency(country.currency);
-
-  return renderCityPage({
-    countryCode: country.code,
-    countryName: country.name,
-    stateCode: curatedMatch?.regionCode || state.code,
-    stateName: curatedMatch?.region || state.name,
-    stateSlug: state.slug,
-    cityName: resolvedName,
-    citySlug: resolvedSlug,
-    postalCode: curatedMatch?.postalCode || `${country.code}-${state.code}`,
-    streetAddress:
-      curatedMatch?.streetAddress || `${resolvedName} Regional Modular Dispatch Zone, ${state.name}`,
-    telephone: curatedMatch?.telephone || `+${country.phonecode || "1"}-800-PREFAB`,
-    currency: curatedMatch?.currency || country.currency || "USD",
-    lowPrice: pricing.lowPrice,
-    highPrice: pricing.highPrice,
-    lat: city?.lat || state.lat || country.lat,
-    lng: city?.lng || state.lng || country.lng,
-    activeNeighborhoodSlug: segs[3] || searchParams?.neighborhood,
-    activeLocality: segs[4] || searchParams?.locality,
-    canonicalPath: `/prefab-rooms/${country.code.toLowerCase()}/${state.slug}/${resolvedSlug}`,
-  });
-}
-
-async function renderCityPage(input: {
-  countryCode: string;
-  countryName: string;
-  stateCode: string;
-  stateName: string;
-  stateSlug: string;
-  cityName: string;
-  citySlug: string;
-  postalCode: string;
-  streetAddress: string;
-  telephone: string;
-  currency: string;
-  lowPrice: number;
-  highPrice: number;
-  lat: number;
-  lng: number;
-  activeNeighborhoodSlug?: string;
-  activeLocality?: string;
-  canonicalPath: string;
-}) {
-  const targetGuideGeo = input.countryCode === "GB" ? "UK" : input.countryCode;
+  // City / Neighborhood / Locality Hub
+  const targetGuideGeo = resolved.country.code === "GB" ? "UK" : resolved.country.code;
+  const activeNeighborhoodSlug =
+    (resolved.kind === "city" ? resolved.neighborhoodSeg : undefined) || searchParams?.neighborhood;
+  const activeLocality =
+    (resolved.kind === "city" ? resolved.localitySeg : undefined) || searchParams?.locality;
 
   const [zoneRes, approvedVendors, geoGuides, globalGuides] = await Promise.all([
     getNeighborhoodsForCity({
-      countryCode: input.countryCode,
-      stateCode: input.stateCode,
-      citySlug: input.citySlug,
-      cityName: input.cityName,
-      lat: input.lat,
-      lng: input.lng,
+      countryCode: resolved.country.code,
+      stateCode: resolved.state.code,
+      citySlug: resolved.citySlug,
+      cityName: resolved.cityName,
+      lat: resolved.lat,
+      lng: resolved.lng,
     }),
     prisma.vendorProfile
       .findMany({
         where: { approvalStatus: "APPROVED" },
-        orderBy: [{ rating: "desc" }, { warrantyYears: "desc" }],
-        take: 16,
+        include: { serviceAreas: true },
+        orderBy: [{ isSponsored: "desc" }, { rating: "desc" }, { warrantyYears: "desc" }],
+        take: 40,
       })
       .catch(() => []),
     listPublishedGuides(targetGuideGeo).catch(() => []),
@@ -432,44 +368,79 @@ async function renderCityPage(input: {
     ...globalGuides.filter((g) => !geoGuides.some((x) => x.slug === g.slug)),
   ];
 
-  const cityNeedle = input.cityName.toLowerCase().replace(" ncr", "");
-  const regionNeedle = input.stateName.toLowerCase();
-  const countryNeedle = input.countryName.toLowerCase();
-  const localVendors = approvedVendors.filter((v) => {
-    const c = v.city.toLowerCase();
-    return c.includes(cityNeedle) || c.includes(regionNeedle) || c.includes(countryNeedle);
+  const cityNeedle = resolved.cityName.toLowerCase().replace(" ncr", "");
+  const stateNeedle = resolved.state.name.toLowerCase();
+  const countryNeedle = resolved.country.name.toLowerCase();
+
+  // Match vendors explicitly serving this city via VendorServiceArea OR matching HQ city/state/country
+  const directVendors = approvedVendors.filter((v) => {
+    const areaMatch = (v.serviceAreas || []).some(
+      (sa) =>
+        sa.countryCode.toUpperCase() === resolved.country.code &&
+        (sa.citySlug === resolved.citySlug || sa.cityName.toLowerCase().includes(cityNeedle))
+    );
+    if (areaMatch) return true;
+    const hqCity = v.city.toLowerCase();
+    return (
+      hqCity.includes(cityNeedle) ||
+      v.countryCode?.toUpperCase() === resolved.country.code ||
+      hqCity.includes(stateNeedle) ||
+      hqCity.includes(countryNeedle)
+    );
   });
-  const vendors = (localVendors.length > 0 ? localVendors : approvedVendors.slice(0, 4)).map((v) => ({
+
+  const displayVendors: CityVendorListing[] = (directVendors.length > 0 ? directVendors : []).map((v) => ({
     id: v.id,
     companyName: v.companyName,
     city: v.city,
+    countryCode: v.countryCode,
+    stateCode: v.stateCode,
+    streetAddress: v.streetAddress,
+    postalCode: v.postalCode,
+    phone: v.phone,
+    websiteUrl: v.websiteUrl,
+    tagline: v.tagline,
+    gstin: v.gstin,
     rating: v.rating,
     leadDays: v.leadDays,
     warrantyYears: v.warrantyYears,
+    serviceAreas: v.serviceAreas?.map((sa) => ({
+      cityName: sa.cityName,
+      neighborhood: sa.neighborhood,
+      locality: sa.locality,
+    })),
   }));
+
+  const nearbyCities = getCitiesForState(resolved.country.code, resolved.state.code)
+    .filter((c) => c.slug !== resolved.citySlug)
+    .slice(0, 12)
+    .map((c) => ({ name: c.name, slug: c.slug }));
 
   return (
     <CityHubView
       model={{
-        countryCode: input.countryCode,
-        countryName: input.countryName,
-        stateCode: input.stateCode,
-        stateName: input.stateName,
-        stateSlug: input.stateSlug,
-        cityName: input.cityName,
-        citySlug: input.citySlug,
-        postalCode: input.postalCode,
-        streetAddress: input.streetAddress,
-        telephone: input.telephone,
-        currency: input.currency,
-        lowPrice: input.lowPrice,
-        highPrice: input.highPrice,
+        countryCode: resolved.country.code,
+        countryName: resolved.country.name,
+        stateCode: resolved.state.code,
+        stateName: resolved.state.name,
+        stateSlug: resolved.state.slug,
+        cityName: resolved.cityName,
+        citySlug: resolved.citySlug,
+        postalCode: resolved.postalCode,
+        streetAddress: resolved.streetAddress,
+        telephone: resolved.telephone,
+        currency: resolved.currency,
+        lowPrice: resolved.lowPrice,
+        highPrice: resolved.highPrice,
+        lat: resolved.lat,
+        lng: resolved.lng,
         zones: zoneRes.zones,
         zoneSource: zoneRes.source,
-        activeNeighborhoodSlug: input.activeNeighborhoodSlug,
-        activeLocality: input.activeLocality,
-        canonicalPath: input.canonicalPath,
-        vendors,
+        activeNeighborhoodSlug,
+        activeLocality,
+        canonicalPath: resolved.canonicalPath,
+        vendors: displayVendors,
+        nearbyCities,
         guides: guides.map((g) => ({ slug: g.slug, title: g.title })),
       }}
     />

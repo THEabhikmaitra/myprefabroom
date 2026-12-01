@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/authGuard";
+import { normalizeServiceAreaInput, sanitizeVendorLocationFields } from "@/lib/geo/vendorLocations";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +19,9 @@ export async function GET() {
         email: true,
         phone: true,
         role: true,
-        vendorProfile: true,
+        vendorProfile: {
+          include: { serviceAreas: true },
+        },
       },
     });
 
@@ -59,6 +63,15 @@ export async function POST(req: NextRequest) {
     const leadDays = Math.min(90, Math.max(1, Number(rawLeadDays) || 14));
     const warrantyYears = Math.min(25, Math.max(1, Number(body.warrantyYears) || 5));
     const adHeadline = body.adHeadline ? String(body.adHeadline).trim().slice(0, 140) : null;
+    const locFields = sanitizeVendorLocationFields(body);
+    const primaryArea = normalizeServiceAreaInput({
+      countryCode: locFields.countryCode,
+      stateCode: locFields.stateCode,
+      cityName: body.cityName || city.split(",")[0],
+      citySlug: body.citySlug,
+      neighborhood: body.neighborhood,
+      locality: body.locality,
+    });
 
     if (companyName.length < 2 || city.length < 2) {
       return NextResponse.json(
@@ -80,41 +93,77 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      if (existingProfile) {
-        const updatedProfile = await tx.vendorProfile.update({
-          where: { id: existingProfile.id },
-          data: {
-            companyName,
-            city,
-            contactEmail,
-            ...(phone !== null ? { phone } : {}),
-            ...(gstin !== null ? { gstin } : {}),
-            leadDays,
-            warrantyYears,
-            ...(adHeadline !== null ? { adHeadline } : {}),
+      const locPatch = {
+        ...(locFields.countryCode ? { countryCode: locFields.countryCode } : {}),
+        ...(locFields.stateCode ? { stateCode: locFields.stateCode } : {}),
+        ...(locFields.streetAddress ? { streetAddress: locFields.streetAddress } : {}),
+        ...(locFields.postalCode ? { postalCode: locFields.postalCode } : {}),
+        ...(locFields.latitude !== null ? { latitude: locFields.latitude } : {}),
+        ...(locFields.longitude !== null ? { longitude: locFields.longitude } : {}),
+        ...(locFields.serviceRadiusKm ? { serviceRadiusKm: locFields.serviceRadiusKm } : {}),
+        ...(locFields.tagline ? { tagline: locFields.tagline } : {}),
+        ...(locFields.websiteUrl ? { websiteUrl: locFields.websiteUrl } : {}),
+      };
+
+      const savedProfile = existingProfile
+        ? await tx.vendorProfile.update({
+            where: { id: existingProfile.id },
+            data: {
+              companyName,
+              city,
+              contactEmail,
+              ...(phone !== null ? { phone } : {}),
+              ...(gstin !== null ? { gstin } : {}),
+              leadDays,
+              warrantyYears,
+              ...(adHeadline !== null ? { adHeadline } : {}),
+              ...locPatch,
+            },
+          })
+        : await tx.vendorProfile.create({
+            data: {
+              userId: auth.actor.id,
+              companyName,
+              city,
+              contactEmail,
+              phone,
+              gstin,
+              leadDays,
+              warrantyYears,
+              adHeadline,
+              ...locPatch,
+              approvalStatus: "PENDING",
+              isSponsored: false,
+              adStatus: "PAUSED",
+            },
+          });
+
+      if (primaryArea) {
+        await tx.vendorServiceArea.upsert({
+          where: {
+            vendorId_countryCode_stateCode_citySlug: {
+              vendorId: savedProfile.id,
+              countryCode: primaryArea.countryCode,
+              stateCode: primaryArea.stateCode,
+              citySlug: primaryArea.citySlug,
+            },
+          },
+          update: {
+            cityName: primaryArea.cityName,
+            neighborhood: primaryArea.neighborhood,
+            locality: primaryArea.locality,
+          },
+          create: {
+            vendorId: savedProfile.id,
+            ...primaryArea,
           },
         });
-        return updatedProfile;
       }
 
-      return tx.vendorProfile.create({
-        data: {
-          userId: auth.actor.id,
-          companyName,
-          city,
-          contactEmail,
-          phone,
-          gstin,
-          leadDays,
-          warrantyYears,
-          adHeadline,
-          approvalStatus: "PENDING",
-          isSponsored: false,
-          adStatus: "PAUSED",
-        },
-      });
+      return savedProfile;
     });
 
+    revalidateTag("vendors");
     return NextResponse.json({
       success: true,
       role: "VENDOR",

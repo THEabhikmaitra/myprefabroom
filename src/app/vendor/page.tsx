@@ -28,7 +28,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { DEFAULT_VENDOR_LOGISTICS } from "@/lib/logisticsEngine";
-import { GlobalLocationSelect } from "@/components/geo/GlobalLocationSelect";
+import { GlobalLocationSelect, type SelectedGlobalLocation } from "@/components/geo/GlobalLocationSelect";
 import { VendorLogisticsSettings } from "@/types";
 
 type VendorTab = "leads" | "rates" | "factory";
@@ -49,6 +49,10 @@ export default function VendorPortalPage() {
   // Self-Serve Vendor Onboarding Form (for signed-in BUYER accounts)
   const [regCompanyName, setRegCompanyName] = useState("");
   const [regCity, setRegCity] = useState("");
+  const [regLocMeta, setRegLocMeta] = useState<Partial<SelectedGlobalLocation>>({});
+  const [regStreetAddress, setRegStreetAddress] = useState("");
+  const [regPostalCode, setRegPostalCode] = useState("");
+  const [regTagline, setRegTagline] = useState("");
   const [regPhone, setRegPhone] = useState("");
   const [regContactEmail, setRegContactEmail] = useState("");
   const [regLeadDays, setRegLeadDays] = useState(10);
@@ -59,6 +63,13 @@ export default function VendorPortalPage() {
   // Factory Profile Fields
   const [companyName, setCompanyName] = useState("");
   const [city, setCity] = useState("");
+  const [countryCode, setCountryCode] = useState("");
+  const [stateCode, setStateCode] = useState("");
+  const [streetAddress, setStreetAddress] = useState("");
+  const [postalCode, setPostalCode] = useState("");
+  const [tagline, setTagline] = useState("");
+  const [websiteUrl, setWebsiteUrl] = useState("");
+  const [serviceAreas, setServiceAreas] = useState<any[]>([]);
   const [phone, setPhone] = useState("");
   const [contactEmail, setContactEmail] = useState("");
   const [leadDays, setLeadDays] = useState(10);
@@ -81,6 +92,23 @@ export default function VendorPortalPage() {
       setRegContactEmail(session.user.email);
     }
   }, [session?.user?.email, regContactEmail]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const cName = sp.get("cityName") || sp.get("city") || "";
+    const cCode = sp.get("country") || "";
+    const sCode = sp.get("state") || "";
+    if (cName && !regCity) {
+      const label = [cName, sCode, cCode].filter(Boolean).join(", ");
+      setRegCity(label);
+      setRegLocMeta({
+        countryCode: cCode.toUpperCase(),
+        stateCode: sCode.toUpperCase(),
+        cityName: cName,
+      });
+    }
+  }, [regCity]);
 
   const fetchVendorData = useCallback(async (vendorIdOverride?: string) => {
     try {
@@ -109,6 +137,13 @@ export default function VendorPortalPage() {
         setSelectedVendorId(data.profile.id);
         setCompanyName(data.profile.companyName || "");
         setCity(data.profile.city || "");
+        setCountryCode(data.profile.countryCode || "");
+        setStateCode(data.profile.stateCode || "");
+        setStreetAddress(data.profile.streetAddress || "");
+        setPostalCode(data.profile.postalCode || "");
+        setTagline(data.profile.tagline || "");
+        setWebsiteUrl(data.profile.websiteUrl || "");
+        setServiceAreas(data.profile.serviceAreas || []);
         setPhone(data.profile.phone || "");
         setContactEmail(data.profile.contactEmail || "");
         setLeadDays(data.profile.leadDays || 12);
@@ -172,6 +207,16 @@ export default function VendorPortalPage() {
         body: JSON.stringify({
           companyName: regCompanyName,
           city: regCity,
+          countryCode: regLocMeta.countryCode,
+          stateCode: regLocMeta.stateCode,
+          cityName: regLocMeta.cityName,
+          neighborhood: regLocMeta.neighborhood,
+          locality: regLocMeta.locality,
+          latitude: regLocMeta.lat,
+          longitude: regLocMeta.lng,
+          streetAddress: regStreetAddress,
+          postalCode: regPostalCode,
+          tagline: regTagline,
           phone: regPhone,
           contactEmail: regContactEmail,
           leadDays: regLeadDays,
@@ -227,6 +272,12 @@ export default function VendorPortalPage() {
           profileUpdates: {
             companyName,
             city,
+            countryCode: countryCode || undefined,
+            stateCode: stateCode || undefined,
+            streetAddress,
+            postalCode,
+            tagline,
+            websiteUrl,
             phone,
             contactEmail,
             leadDays,
@@ -250,6 +301,43 @@ export default function VendorPortalPage() {
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const handleAddServiceArea = async (loc: SelectedGlobalLocation) => {
+    try {
+      const res = await fetch("/api/vendor/service-areas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          vendorId: profile?.id,
+          countryCode: loc.countryCode,
+          stateCode: loc.stateCode || loc.stateName,
+          cityName: loc.cityName,
+          neighborhood: loc.neighborhood,
+          locality: loc.locality,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.serviceArea) {
+        setServiceAreas((prev) => {
+          const rest = prev.filter((x) => x.id !== data.serviceArea.id);
+          return [data.serviceArea, ...rest];
+        });
+        setStatusMessage(`Added service listing in ${loc.cityName}!`);
+      } else {
+        setStatusMessage(data.error || "Could not add service location.");
+      }
+    } catch {}
+  };
+
+  const handleRemoveServiceArea = async (id: string) => {
+    try {
+      const qs = new URLSearchParams({ id, ...(profile?.id ? { vendorId: profile.id } : {}) });
+      const res = await fetch(`/api/vendor/service-areas?${qs.toString()}`, { method: "DELETE" });
+      if (res.ok) {
+        setServiceAreas((prev) => prev.filter((x) => x.id !== id));
+      }
+    } catch {}
   };
 
   const handleQuoteAction = async (status?: string, quickText?: string) => {
@@ -409,7 +497,10 @@ export default function VendorPortalPage() {
                   <GlobalLocationSelect
                     compact
                     label="Pick Factory Country / State / City / Locality"
-                    onSelect={(loc) => setRegCity(loc.formattedCity)}
+                    onSelect={(loc) => {
+                      setRegCity(loc.formattedCity);
+                      setRegLocMeta(loc);
+                    }}
                   />
                   <input
                     type="text"
@@ -419,6 +510,38 @@ export default function VendorPortalPage() {
                     value={regCity}
                     onChange={(e) => setRegCity(e.target.value)}
                     className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-500 focus:outline-none focus:border-amber-500"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[11px] text-slate-600 mb-1">Workshop Street Address</label>
+                    <input
+                      type="text"
+                      placeholder="Plot / Industrial Road / Area"
+                      value={regStreetAddress}
+                      onChange={(e) => setRegStreetAddress(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-500 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-slate-600 mb-1">Postal / ZIP / PIN Code</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 411019 or 78702"
+                      value={regPostalCode}
+                      onChange={(e) => setRegPostalCode(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-500 text-xs"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[11px] text-slate-600 mb-1">Short Business Description (Optional)</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Backyard offices, insulated farm cabins & rooftop rooms with crane delivery"
+                    value={regTagline}
+                    onChange={(e) => setRegTagline(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-500 text-xs"
                   />
                 </div>
                 <div>
@@ -1126,12 +1249,56 @@ export default function VendorPortalPage() {
                   <GlobalLocationSelect
                     compact
                     label="Pick Global Dispatch Location"
-                    onSelect={(loc) => setCity(loc.formattedCity)}
+                    onSelect={(loc) => {
+                      setCity(loc.formattedCity);
+                      setCountryCode(loc.countryCode);
+                      setStateCode(loc.stateCode || loc.stateName);
+                    }}
                   />
                   <input
                     type="text"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-emerald-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-600 mb-1">Workshop Street Address</label>
+                  <input
+                    type="text"
+                    value={streetAddress}
+                    onChange={(e) => setStreetAddress(e.target.value)}
+                    placeholder="Plot / Industrial Zone / Street"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-emerald-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-600 mb-1">Postal / ZIP / PIN Code</label>
+                  <input
+                    type="text"
+                    value={postalCode}
+                    onChange={(e) => setPostalCode(e.target.value)}
+                    placeholder="e.g. 411019 or E15 2GW"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 font-mono focus:outline-none focus:border-emerald-400"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-600 mb-1">Company Website (Optional)</label>
+                  <input
+                    type="url"
+                    value={websiteUrl}
+                    onChange={(e) => setWebsiteUrl(e.target.value)}
+                    placeholder="https://yourcompany.com"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-emerald-400"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs text-slate-600 mb-1">Short Business Bio Shown on Local Pages</label>
+                  <input
+                    type="text"
+                    value={tagline}
+                    onChange={(e) => setTagline(e.target.value)}
+                    placeholder="e.g. 15-day factory cabins, backyard offices & weatherproof panels delivered across Pune & Mumbai"
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-emerald-400"
                   />
                 </div>
@@ -1177,6 +1344,47 @@ export default function VendorPortalPage() {
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-emerald-800 font-mono font-bold focus:outline-none focus:border-emerald-400"
                   />
                 </div>
+              </div>
+
+              {/* Multi-Location Business Directory Listings */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                <div>
+                  <h3 className="text-xs font-extrabold text-slate-900">
+                    Cities, Neighborhoods &amp; Localities Where Your Business Appears ({serviceAreas.length}/40)
+                  </h3>
+                  <p className="text-[11px] text-slate-600">
+                    Add every city and area you deliver to so homeowners browsing those location pages can find and quote you directly.
+                  </p>
+                </div>
+                <GlobalLocationSelect
+                  compact
+                  label="+ Add City / Neighborhood / Locality You Serve"
+                  onSelect={handleAddServiceArea}
+                />
+                {serviceAreas.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {serviceAreas.map((sa) => (
+                      <div
+                        key={sa.id}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-slate-300 text-[11px] font-semibold text-slate-800"
+                      >
+                        <span>
+                          {sa.locality ? `${sa.locality}, ` : ""}
+                          {sa.neighborhood ? `${sa.neighborhood}, ` : ""}
+                          {sa.cityName} ({sa.stateCode}, {sa.countryCode})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveServiceArea(sa.id)}
+                          aria-label={`Remove ${sa.cityName}`}
+                          className="text-rose-700 hover:text-rose-900"
+                        >
+                          <XCircle className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Sponsored Ad Controls */}

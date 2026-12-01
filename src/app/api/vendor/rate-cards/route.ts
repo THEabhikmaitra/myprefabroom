@@ -3,6 +3,7 @@ import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/authGuard";
 import { defaultsToVendorLogistics } from "@/lib/logisticsEngine";
+import { sanitizeVendorLocationFields } from "@/lib/geo/vendorLocations";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +44,7 @@ export async function GET(req: NextRequest) {
     const [profile, allVendors, masterElements, masterAttributes, platformDefaults] = await Promise.all([
       prisma.vendorProfile.findUnique({
         where: { id: vendorId },
-        include: { rateCards: true },
+        include: { rateCards: true, serviceAreas: { orderBy: { createdAt: "desc" } } },
       }),
       auth.actor.role === "ADMIN"
         ? prisma.vendorProfile.findMany({
@@ -132,6 +133,7 @@ export async function POST(req: NextRequest) {
       const bidRaw =
         profileUpdates.sponsoredBidAmt !== undefined ? Number(profileUpdates.sponsoredBidAmt) : undefined;
       const clampedBid = bidRaw !== undefined ? Math.min(maxBid, Math.max(0, bidRaw)) : undefined;
+      const locFields = sanitizeVendorLocationFields(profileUpdates);
 
       await prisma.vendorProfile.update({
         where: { id: vendorId },
@@ -153,6 +155,15 @@ export async function POST(req: NextRequest) {
           city: profileUpdates.city || undefined,
           phone: profileUpdates.phone !== undefined ? profileUpdates.phone : undefined,
           contactEmail: profileUpdates.contactEmail || undefined,
+          ...(profileUpdates.countryCode !== undefined ? { countryCode: locFields.countryCode } : {}),
+          ...(profileUpdates.stateCode !== undefined ? { stateCode: locFields.stateCode } : {}),
+          ...(profileUpdates.streetAddress !== undefined ? { streetAddress: locFields.streetAddress } : {}),
+          ...(profileUpdates.postalCode !== undefined ? { postalCode: locFields.postalCode } : {}),
+          ...(profileUpdates.latitude !== undefined ? { latitude: locFields.latitude } : {}),
+          ...(profileUpdates.longitude !== undefined ? { longitude: locFields.longitude } : {}),
+          ...(locFields.serviceRadiusKm !== undefined ? { serviceRadiusKm: locFields.serviceRadiusKm } : {}),
+          ...(profileUpdates.tagline !== undefined ? { tagline: locFields.tagline } : {}),
+          ...(profileUpdates.websiteUrl !== undefined ? { websiteUrl: locFields.websiteUrl } : {}),
         },
       });
     }
@@ -215,7 +226,7 @@ export async function POST(req: NextRequest) {
 
     const updatedProfile = await prisma.vendorProfile.findUnique({
       where: { id: vendorId },
-      include: { rateCards: true },
+      include: { rateCards: true, serviceAreas: { orderBy: { createdAt: "desc" } } },
     });
 
     revalidateTag("vendors");

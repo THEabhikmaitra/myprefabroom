@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { requireRole, logAdminAction } from "@/lib/authGuard";
 import { pushAdminSyncEvent } from "@/lib/adminSync";
+import { sanitizeVendorLocationFields } from "@/lib/geo/vendorLocations";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,7 @@ export async function GET() {
       include: {
         user: { select: { id: true, email: true, name: true, status: true, createdAt: true } },
         rateCards: true,
+        serviceAreas: true,
         _count: { select: { quotesReceived: true } },
       },
       orderBy: [{ approvalStatus: "asc" }, { isSponsored: "desc" }, { sponsoredBidAmt: "desc" }],
@@ -154,6 +156,17 @@ export async function PATCH(req: NextRequest) {
     if (updates.adHeadline !== undefined) allowed.adHeadline = updates.adHeadline;
     if (updates.adDailyCap !== undefined) allowed.adDailyCap = Math.max(0, Number(updates.adDailyCap));
     if (updates.adSpentMonth !== undefined) allowed.adSpentMonth = Math.max(0, Number(updates.adSpentMonth));
+
+    const locFields = sanitizeVendorLocationFields(updates);
+    if (updates.countryCode !== undefined) allowed.countryCode = locFields.countryCode;
+    if (updates.stateCode !== undefined) allowed.stateCode = locFields.stateCode;
+    if (updates.streetAddress !== undefined) allowed.streetAddress = locFields.streetAddress;
+    if (updates.postalCode !== undefined) allowed.postalCode = locFields.postalCode;
+    if (updates.latitude !== undefined) allowed.latitude = locFields.latitude;
+    if (updates.longitude !== undefined) allowed.longitude = locFields.longitude;
+    if (locFields.serviceRadiusKm !== undefined) allowed.serviceRadiusKm = locFields.serviceRadiusKm;
+    if (updates.tagline !== undefined) allowed.tagline = locFields.tagline;
+    if (updates.websiteUrl !== undefined) allowed.websiteUrl = locFields.websiteUrl;
 
     const updated = await prisma.vendorProfile.update({
       where: { id: String(id) },
