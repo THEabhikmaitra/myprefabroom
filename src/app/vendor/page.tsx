@@ -29,12 +29,23 @@ import {
 } from "lucide-react";
 import { DEFAULT_VENDOR_LOGISTICS } from "@/lib/logisticsEngine";
 import { GlobalLocationSelect, type SelectedGlobalLocation } from "@/components/geo/GlobalLocationSelect";
+import { useCurrency } from "@/components/providers/CurrencyProvider";
+import {
+  POPULAR_CURRENCIES,
+  convertCurrency,
+  formatMoney,
+  getRatePerInr,
+  normalizeCurrencyCode,
+  resolveCurrencyForCountry,
+} from "@/lib/currency/fxEngine";
+import { currencySymbolFor } from "@/lib/geo/worldGeo";
 import { VendorLogisticsSettings } from "@/types";
 
 type VendorTab = "leads" | "rates" | "factory";
 
 export default function VendorPortalPage() {
   const { data: session, status: sessionStatus, update: updateSession } = useSession();
+  const { ratesPerInr } = useCurrency();
   const [activeTab, setActiveTab] = useState<VendorTab>("leads");
   const [authError, setAuthError] = useState<string | null>(null);
   const [authStatusCode, setAuthStatusCode] = useState<number | null>(null);
@@ -57,6 +68,7 @@ export default function VendorPortalPage() {
   const [regContactEmail, setRegContactEmail] = useState("");
   const [regLeadDays, setRegLeadDays] = useState(10);
   const [regWarrantyYears, setRegWarrantyYears] = useState(5);
+  const [regCurrency, setRegCurrency] = useState("USD");
   const [isRegistering, setIsRegistering] = useState(false);
   const [regError, setRegError] = useState<string | null>(null);
 
@@ -64,6 +76,7 @@ export default function VendorPortalPage() {
   const [companyName, setCompanyName] = useState("");
   const [city, setCity] = useState("");
   const [countryCode, setCountryCode] = useState("");
+  const [currency, setCurrency] = useState("INR");
   const [stateCode, setStateCode] = useState("");
   const [streetAddress, setStreetAddress] = useState("");
   const [postalCode, setPostalCode] = useState("");
@@ -107,6 +120,7 @@ export default function VendorPortalPage() {
         stateCode: sCode.toUpperCase(),
         cityName: cName,
       });
+      if (cCode) setRegCurrency(resolveCurrencyForCountry(cCode, "USD"));
     }
   }, [regCity]);
 
@@ -138,6 +152,12 @@ export default function VendorPortalPage() {
         setCompanyName(data.profile.companyName || "");
         setCity(data.profile.city || "");
         setCountryCode(data.profile.countryCode || "");
+        setCurrency(
+          normalizeCurrencyCode(
+            data.profile.currency,
+            resolveCurrencyForCountry(data.profile.countryCode, "INR")
+          )
+        );
         setStateCode(data.profile.stateCode || "");
         setStreetAddress(data.profile.streetAddress || "");
         setPostalCode(data.profile.postalCode || "");
@@ -207,6 +227,7 @@ export default function VendorPortalPage() {
         body: JSON.stringify({
           companyName: regCompanyName,
           city: regCity,
+          currency: regCurrency,
           countryCode: regLocMeta.countryCode,
           stateCode: regLocMeta.stateCode,
           cityName: regLocMeta.cityName,
@@ -238,16 +259,63 @@ export default function VendorPortalPage() {
     }
   };
 
+  const vendorCurrency = normalizeCurrencyCode(currency, profile?.currency || "INR");
+  const vendorSym = currencySymbolFor(vendorCurrency).trim() || vendorCurrency;
+  const toVendorBaseline = (inrAmount: number) =>
+    vendorCurrency === "INR"
+      ? inrAmount
+      : Math.round(convertCurrency(inrAmount, "INR", vendorCurrency, ratesPerInr));
+
+  const handleSwitchVendorCurrency = (nextRaw: string) => {
+    const prevCur = vendorCurrency;
+    const nextCur = normalizeCurrencyCode(nextRaw, prevCur);
+    if (nextCur === prevCur) return;
+    const factor = getRatePerInr(nextCur, ratesPerInr) / (getRatePerInr(prevCur, ratesPerInr) || 1);
+    const scaleVal = (v: number) => {
+      const scaled = v * factor;
+      return scaled >= 100 ? Math.round(scaled) : Number(scaled.toFixed(2));
+    };
+    const nextCards: Record<string, number> = {};
+    masterElements.forEach((el) => {
+      const curVal = rateCards[el.code] !== undefined ? rateCards[el.code] : toVendorBaseline(el.baseCost);
+      nextCards[el.code] = scaleVal(curVal);
+    });
+    const nextMods: Record<string, number> = {};
+    masterAttributes.forEach((a) => {
+      const curVal =
+        attributeMods[a.code] !== undefined ? attributeMods[a.code] : toVendorBaseline(a.costModifier);
+      nextMods[a.code] = scaleVal(curVal);
+    });
+    setRateCards(nextCards);
+    setAttributeMods(nextMods);
+    setLogisticsSettings((prev) => ({
+      ...prev,
+      transportPerKm20ft: Math.max(1, scaleVal(prev.transportPerKm20ft)),
+      transportPerKm40ft: Math.max(1, scaleVal(prev.transportPerKm40ft)),
+      craneGroundFee: scaleVal(prev.craneGroundFee),
+      craneTerraceFee: scaleVal(prev.craneTerraceFee),
+      knockDownPerKm: Math.max(1, scaleVal(prev.knockDownPerKm)),
+      knockDownAssemblyFee: scaleVal(prev.knockDownAssemblyFee),
+      flyRoofCanopyPrice: scaleVal(prev.flyRoofCanopyPrice),
+    }));
+    setSponsoredBidAmt((b) => Math.max(1, scaleVal(b)));
+    setCurrency(nextCur);
+    setStatusMessage(`Draft pricing converted ${prevCur} → ${nextCur}. Click Publish Rates to save.`);
+  };
+
   // Bulk Margin / Market Steel Adjuster (Real Fabricator Tool)
   const applyBulkMargin = (pctDelta: number) => {
     const multiplier = 1 + pctDelta / 100;
+    const step = vendorCurrency === "INR" ? 100 : 10;
     const updated: Record<string, number> = {};
     masterElements.forEach((el) => {
-      const curr = rateCards[el.code] !== undefined ? rateCards[el.code] : el.baseCost;
-      updated[el.code] = Math.round((curr * multiplier) / 100) * 100;
+      const curr = rateCards[el.code] !== undefined ? rateCards[el.code] : toVendorBaseline(el.baseCost);
+      updated[el.code] = Math.round((curr * multiplier) / step) * step;
     });
     setRateCards(updated);
-    setStatusMessage(`Adjusted all unit rates by ${pctDelta > 0 ? "+" : ""}${pctDelta}%. Click Save to publish.`);
+    setStatusMessage(
+      `Adjusted all ${vendorCurrency} unit rates by ${pctDelta > 0 ? "+" : ""}${pctDelta}%. Click Save to publish.`
+    );
   };
 
   const handleSaveSettings = async (e?: React.FormEvent) => {
@@ -258,7 +326,8 @@ export default function VendorPortalPage() {
     try {
       const rateCardUpdates = masterElements.map((el) => ({
         elementCode: el.code,
-        baseUnitPrice: rateCards[el.code] !== undefined ? rateCards[el.code] : el.baseCost,
+        baseUnitPrice:
+          rateCards[el.code] !== undefined ? rateCards[el.code] : toVendorBaseline(el.baseCost),
         attributeModifiersJson: JSON.stringify(attributeMods),
         leadTimeDays: leadDays,
         warrantyNotes: `${warrantyYears}-Yr Structural & Leak Warranty`,
@@ -272,6 +341,7 @@ export default function VendorPortalPage() {
           profileUpdates: {
             companyName,
             city,
+            currency: vendorCurrency,
             countryCode: countryCode || undefined,
             stateCode: stateCode || undefined,
             streetAddress,
@@ -347,6 +417,8 @@ export default function VendorPortalPage() {
 
     if (!msg && !offerNum && !status) return;
 
+    const qCur = normalizeCurrencyCode(activeQuote.currency || profile?.currency, vendorCurrency);
+
     try {
       const res = await fetch("/api/quotes", {
         method: "PATCH",
@@ -357,10 +429,10 @@ export default function VendorPortalPage() {
           messageText:
             msg ||
             (status === "ACCEPTED"
-              ? `Offer accepted at ₹${activeQuote.negotiatedTotal.toLocaleString("en-IN")}! Ready for dispatch.`
+              ? `Offer accepted at ${formatMoney(activeQuote.negotiatedTotal || 0, qCur)}! Ready for dispatch.`
               : status === "REJECTED"
               ? "Unable to fulfill at this target budget. Please revise."
-              : `Revised quote: ₹${offerNum?.toLocaleString("en-IN")}`),
+              : `Revised quote: ${formatMoney(offerNum || 0, qCur)}`),
           offerAmount: offerNum,
           status,
         }),
@@ -376,13 +448,13 @@ export default function VendorPortalPage() {
     }
   };
 
-  // Sample 20ft Terrace Room Live Preview Price (20ft cabin + sliding door + panoramic window + Split AC + 18% GST)
+  // Sample 20ft Terrace Room Live Preview Price (20ft cabin + sliding door + panoramic window + Split AC + tax)
   const samplePrice = Math.round(
-    ((rateCards["CABIN_20FT"] ?? 185000) +
-      (rateCards["DOOR_SLIDING_GLASS"] ?? 28000) +
-      (rateCards["WINDOW_PANORAMIC"] ?? 21000) +
-      (rateCards["AC_SPLIT_INVERTER"] ?? 38500) +
-      (attributeMods["FINISH_DESERT_BEIGE"] ?? 2500)) *
+    ((rateCards["CABIN_20FT"] ?? toVendorBaseline(185000)) +
+      (rateCards["DOOR_SLIDING_GLASS"] ?? toVendorBaseline(28000)) +
+      (rateCards["WINDOW_PANORAMIC"] ?? toVendorBaseline(21000)) +
+      (rateCards["AC_SPLIT_INVERTER"] ?? toVendorBaseline(38500)) +
+      (attributeMods["FINISH_DESERT_BEIGE"] ?? toVendorBaseline(2500))) *
       1.18
   );
 
@@ -399,7 +471,10 @@ export default function VendorPortalPage() {
   const myRank = rankedVendors.findIndex((v) => v.id === profile?.id) + 1;
 
   const pendingLeadCount = quotes.filter((q) => q.status === "PENDING" || q.status === "NEGOTIATING").length;
-  const pipelineTotal = quotes.reduce((sum, q) => sum + (q.negotiatedTotal || 0), 0);
+  const pipelineTotal = quotes.reduce((sum, q) => {
+    const qCur = normalizeCurrencyCode(q.currency || profile?.currency, vendorCurrency);
+    return sum + convertCurrency(q.negotiatedTotal || 0, qCur, vendorCurrency, ratesPerInr);
+  }, 0);
 
   let activeMessages: any[] = [];
   if (activeQuote?.messagesJson) {
@@ -500,6 +575,9 @@ export default function VendorPortalPage() {
                     onSelect={(loc) => {
                       setRegCity(loc.formattedCity);
                       setRegLocMeta(loc);
+                      if (loc.countryCode) {
+                        setRegCurrency(resolveCurrencyForCountry(loc.countryCode, "USD"));
+                      }
                     }}
                   />
                   <input
@@ -587,6 +665,20 @@ export default function VendorPortalPage() {
                       className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:border-amber-500"
                     />
                   </div>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] text-slate-600 mb-1">Quoting &amp; Billing Currency *</label>
+                  <select
+                    value={regCurrency}
+                    onChange={(e) => setRegCurrency(e.target.value)}
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-amber-500"
+                  >
+                    {POPULAR_CURRENCIES.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.flag} {c.code} — {c.label} ({c.symbol.trim()})
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
@@ -679,6 +771,11 @@ export default function VendorPortalPage() {
           </div>
 
           <div className="flex items-center space-x-2">
+            {profile && (
+              <span className="px-2.5 py-1 rounded-xl bg-emerald-50 border border-emerald-200 font-mono text-[11px] font-bold text-emerald-800">
+                {vendorCurrency} ({vendorSym})
+              </span>
+            )}
             {allVendors.length > 1 && profile && (
               <select
                 aria-label="Select vendor account"
@@ -741,18 +838,18 @@ export default function VendorPortalPage() {
             <div className="flex items-baseline justify-between mt-1">
               <span className="text-2xl font-black font-mono text-emerald-800">{pendingLeadCount}</span>
               <span className="text-[11px] text-slate-600 font-mono">
-                ₹{(pipelineTotal / 100000).toFixed(1)}L pipeline
+                {formatMoney(pipelineTotal, vendorCurrency, { compact: true })} pipeline
               </span>
             </div>
           </div>
 
           <div className="p-4 rounded-2xl bg-white border border-slate-200">
-            <div className="text-[11px] text-slate-600 font-medium">Sample 160 sq.ft Room Quote</div>
+            <div className="text-[11px] text-slate-600 font-medium">Sample 160 sq.ft Quote ({vendorCurrency})</div>
             <div className="flex items-baseline justify-between mt-1">
               <span className="text-2xl font-black font-mono text-slate-900">
-                ₹{samplePrice.toLocaleString("en-IN")}
+                {formatMoney(samplePrice, vendorCurrency)}
               </span>
-              <span className="text-[10px] text-slate-600">incl. GST</span>
+              <span className="text-[10px] text-slate-600">incl. tax</span>
             </div>
           </div>
 
@@ -857,7 +954,10 @@ export default function VendorPortalPage() {
                     <div className="text-xs text-slate-700 truncate">{q.design?.title || "Custom Room"}</div>
                     <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-200 text-xs">
                       <span className="font-mono font-bold text-emerald-800">
-                        ₹{(q.negotiatedTotal || 0).toLocaleString("en-IN")}
+                        {formatMoney(
+                          q.negotiatedTotal || 0,
+                          normalizeCurrencyCode(q.currency || profile?.currency, vendorCurrency)
+                        )}
                       </span>
                       <span className="text-[10px] text-slate-600">
                         {new Date(q.updatedAt).toLocaleDateString()}
@@ -891,7 +991,10 @@ export default function VendorPortalPage() {
                       <div className="text-xs text-slate-600 mt-0.5">
                         Buyer: <strong className="text-slate-800">{activeQuote.buyer?.name}</strong> • Target:{" "}
                         <strong className="text-emerald-800 font-mono">
-                          ₹{(activeQuote.negotiatedTotal || 0).toLocaleString("en-IN")}
+                          {formatMoney(
+                            activeQuote.negotiatedTotal || 0,
+                            normalizeCurrencyCode(activeQuote.currency || profile?.currency, vendorCurrency)
+                          )}
                         </strong>
                       </div>
                     </div>
@@ -962,7 +1065,7 @@ export default function VendorPortalPage() {
                         </div>
                         {activeSiteSheet.logistics?.deliveryMode === "SELF_PICKUP" ? (
                           <div className="text-slate-700 text-[11px]">
-                            Customer will bring own trailer to factory yard (₹0 freight/crane)
+                            Customer will bring own trailer to factory yard ({formatMoney(0, vendorCurrency)} freight/crane)
                           </div>
                         ) : (
                           <>
@@ -1024,7 +1127,11 @@ export default function VendorPortalPage() {
                             {m.text}
                             {m.offerAmount && (
                               <div className="mt-1 pt-1 border-t border-black/20 font-mono font-bold">
-                                Offer: ₹{Number(m.offerAmount).toLocaleString("en-IN")}
+                                Offer:{" "}
+                                {formatMoney(
+                                  Number(m.offerAmount),
+                                  normalizeCurrencyCode(activeQuote.currency || profile?.currency, vendorCurrency)
+                                )}
                               </div>
                             )}
                           </div>
@@ -1058,7 +1165,7 @@ export default function VendorPortalPage() {
                     <div className="flex flex-col sm:flex-row gap-2">
                       <input
                         type="text"
-                        placeholder="Counter-offer ₹ (e.g. 345000)"
+                        placeholder={`Counter-offer (${normalizeCurrencyCode(activeQuote.currency || profile?.currency, vendorCurrency)})`}
                         value={counterOffer}
                         onChange={(e) => setCounterOffer(e.target.value)}
                         className="sm:w-48 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 font-mono placeholder-slate-500 focus:outline-none focus:border-amber-400"
@@ -1138,7 +1245,8 @@ export default function VendorPortalPage() {
                   </h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                     {groupEls.map((el) => {
-                      const currentPrice = rateCards[el.code] !== undefined ? rateCards[el.code] : el.baseCost;
+                      const baselineVendor = toVendorBaseline(el.baseCost);
+                      const currentPrice = rateCards[el.code] !== undefined ? rateCards[el.code] : baselineVendor;
                       return (
                         <div
                           key={el.id}
@@ -1147,11 +1255,11 @@ export default function VendorPortalPage() {
                           <div className="overflow-hidden">
                             <div className="text-xs font-bold text-slate-900 truncate">{el.name}</div>
                             <div className="text-[10px] text-slate-600 font-mono">
-                              Market Base: ₹{el.baseCost.toLocaleString("en-IN")}
+                              Market Base ({vendorCurrency}): {formatMoney(baselineVendor, vendorCurrency)}
                             </div>
                           </div>
                           <div className="flex items-center space-x-1.5 w-32 shrink-0">
-                            <span className="text-xs text-slate-600">₹</span>
+                            <span className="text-xs text-slate-600">{vendorSym}</span>
                             <input
                               type="number"
                               value={currentPrice}
@@ -1180,8 +1288,9 @@ export default function VendorPortalPage() {
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 {masterAttributes.map((attr) => {
+                  const baselineMod = toVendorBaseline(attr.costModifier);
                   const currentMod =
-                    attributeMods[attr.code] !== undefined ? attributeMods[attr.code] : attr.costModifier;
+                    attributeMods[attr.code] !== undefined ? attributeMods[attr.code] : baselineMod;
                   return (
                     <div
                       key={attr.id}
@@ -1194,7 +1303,7 @@ export default function VendorPortalPage() {
                         </div>
                       </div>
                       <div className="flex items-center space-x-1 w-28 shrink-0">
-                        <span className="text-xs text-slate-600">+₹</span>
+                        <span className="text-xs text-slate-600">+{vendorSym}</span>
                         <input
                           type="number"
                           value={currentMod}
@@ -1253,6 +1362,9 @@ export default function VendorPortalPage() {
                       setCity(loc.formattedCity);
                       setCountryCode(loc.countryCode);
                       setStateCode(loc.stateCode || loc.stateName);
+                      if (loc.countryCode) {
+                        handleSwitchVendorCurrency(resolveCurrencyForCountry(loc.countryCode, vendorCurrency));
+                      }
                     }}
                   />
                   <input
@@ -1261,6 +1373,20 @@ export default function VendorPortalPage() {
                     onChange={(e) => setCity(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-emerald-400"
                   />
+                </div>
+                <div>
+                  <label className="block text-xs text-slate-600 mb-1">Factory Quoting Currency</label>
+                  <select
+                    value={vendorCurrency}
+                    onChange={(e) => handleSwitchVendorCurrency(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-emerald-400"
+                  >
+                    {POPULAR_CURRENCIES.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.flag} {c.code} — {c.label} ({c.symbol.trim()})
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="block text-xs text-slate-600 mb-1">Workshop Street Address</label>
@@ -1416,7 +1542,7 @@ export default function VendorPortalPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs text-amber-800 mb-1">Bid Amount (₹ / Lead)</label>
+                  <label className="block text-xs text-amber-800 mb-1">Bid Amount ({vendorCurrency} / Lead)</label>
                   <input
                     type="number"
                     value={sponsoredBidAmt}
@@ -1448,7 +1574,7 @@ export default function VendorPortalPage() {
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                   <div>
-                    <label className="block text-[11px] text-slate-600 mb-1">20ft Trailer (₹/km)</label>
+                    <label className="block text-[11px] text-slate-600 mb-1">20ft Trailer ({vendorSym}/km)</label>
                     <input
                       type="number"
                       value={logisticsSettings.transportPerKm20ft}
@@ -1462,7 +1588,7 @@ export default function VendorPortalPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-600 mb-1">40ft Trailer (₹/km)</label>
+                    <label className="block text-[11px] text-slate-600 mb-1">40ft Trailer ({vendorSym}/km)</label>
                     <input
                       type="number"
                       value={logisticsSettings.transportPerKm40ft}
@@ -1476,7 +1602,7 @@ export default function VendorPortalPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-600 mb-1">Ground Hydra Crane (₹)</label>
+                    <label className="block text-[11px] text-slate-600 mb-1">Ground Hydra Crane ({vendorSym})</label>
                     <input
                       type="number"
                       value={logisticsSettings.craneGroundFee}
@@ -1490,7 +1616,7 @@ export default function VendorPortalPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-600 mb-1">Terrace 20T Crane (₹)</label>
+                    <label className="block text-[11px] text-slate-600 mb-1">Terrace 20T Crane ({vendorSym})</label>
                     <input
                       type="number"
                       value={logisticsSettings.craneTerraceFee}
@@ -1504,7 +1630,7 @@ export default function VendorPortalPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-600 mb-1">Flat-Pack Pickup (₹/km)</label>
+                    <label className="block text-[11px] text-slate-600 mb-1">Flat-Pack Pickup ({vendorSym}/km)</label>
                     <input
                       type="number"
                       value={logisticsSettings.knockDownPerKm}
@@ -1518,7 +1644,7 @@ export default function VendorPortalPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-600 mb-1">On-Site Bolt Assembly (₹)</label>
+                    <label className="block text-[11px] text-slate-600 mb-1">On-Site Bolt Assembly ({vendorSym})</label>
                     <input
                       type="number"
                       value={logisticsSettings.knockDownAssemblyFee}
@@ -1658,7 +1784,9 @@ export default function VendorPortalPage() {
                           {sp ? "Featured Ad Active" : "Organic Listing"}
                         </div>
                       </div>
-                      <div className="font-mono font-bold text-amber-800">₹{bid}</div>
+                      <div className="font-mono font-bold text-amber-800">
+                        {formatMoney(bid || 0, normalizeCurrencyCode(v.currency, vendorCurrency))}
+                      </div>
                     </div>
                   );
                 })}

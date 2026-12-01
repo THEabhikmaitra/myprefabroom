@@ -1,4 +1,17 @@
 import { BomSummary } from "@/types";
+import { convertCurrency, formatMoney, normalizeCurrencyCode } from "@/lib/currency/fxEngine";
+
+function toPdfMoney(amountInr: number, currencyCode?: string, ratesPerInr?: Record<string, number>): string {
+  const cur = normalizeCurrencyCode(currencyCode, "INR");
+  const val = cur === "INR" ? amountInr : convertCurrency(amountInr, "INR", cur, ratesPerInr);
+  const formatted = formatMoney(val, cur);
+  if (cur === "INR") return formatted.replace("₹", "Rs. ");
+  if (cur === "GBP") return `GBP ${Math.round(val).toLocaleString("en-GB")}`;
+  if (cur === "EUR") return `EUR ${Math.round(val).toLocaleString("en-IE")}`;
+  if (cur === "AED") return `AED ${Math.round(val).toLocaleString("en-US")}`;
+  if (cur === "SAR") return `SAR ${Math.round(val).toLocaleString("en-US")}`;
+  return formatted;
+}
 
 function escapePdfText(text: string): string {
   return String(text || "")
@@ -45,7 +58,13 @@ function base64ToUint8Array(dataUrl: string): Uint8Array | null {
  * Generates a real binary PDF (v1.4) embedding the live 3D canvas JPEG snapshot
  * and a clean, easy-to-read item + price summary for buyers.
  */
-export function downloadDesignSummaryPdf(bom: BomSummary, canvasDataUrl?: string | null): void {
+export function downloadDesignSummaryPdf(
+  bom: BomSummary,
+  canvasDataUrl?: string | null,
+  currencyOpts?: { currency?: string; ratesPerInr?: Record<string, number>; taxLabel?: string }
+): void {
+  const cur = normalizeCurrencyCode(currencyOpts?.currency, "INR");
+  const taxLbl = currencyOpts?.taxLabel || "GST";
   const pageW = 595; // A4 pt
   const pageH = 842;
   const margin = 40;
@@ -62,7 +81,7 @@ export function downloadDesignSummaryPdf(bom: BomSummary, canvasDataUrl?: string
   ops.push("BT /F2 17 Tf 1 1 1 rg");
   ops.push(`1 0 0 1 ${margin} ${pageH - 32} Tm (MyPrefabRoom - Room Design & Cost Summary) Tj ET`);
   ops.push("BT /F1 9 Tf 0.85 0.97 0.93 rg");
-  ops.push(`1 0 0 1 ${margin} ${pageH - 47} Tm (Generated ${escapePdfText(new Date().toLocaleDateString("en-IN"))} | myprefabroom.com) Tj ET`);
+  ops.push(`1 0 0 1 ${margin} ${pageH - 47} Tm (Generated ${escapePdfText(new Date().toLocaleDateString("en-US"))} | ${cur} Estimate | myprefabroom.com) Tj ET`);
 
   let y = pageH - 76;
 
@@ -109,7 +128,7 @@ export function downloadDesignSummaryPdf(bom: BomSummary, canvasDataUrl?: string
     ops.push(`1 0 0 1 ${margin + 8} ${y} Tm (${escapePdfText(shortLabel)}) Tj ET`);
     ops.push(`1 0 0 1 ${pageW - margin - 125} ${y} Tm (${item.count}) Tj ET`);
     ops.push("BT /F2 9.5 Tf 0.04 0.47 0.35 rg");
-    ops.push(`1 0 0 1 ${pageW - margin - 82} ${y} Tm (Rs. ${item.total.toLocaleString("en-IN")}) Tj ET`);
+    ops.push(`1 0 0 1 ${pageW - margin - 82} ${y} Tm (${escapePdfText(toPdfMoney(item.total, cur, currencyOpts?.ratesPerInr))}) Tj ET`);
 
     ops.push("0.90 0.92 0.95 RG 0.5 w");
     ops.push(`${margin} ${y - 6} m ${pageW - margin} ${y - 6} l S`);
@@ -135,25 +154,26 @@ export function downloadDesignSummaryPdf(bom: BomSummary, canvasDataUrl?: string
   const summaryRows: Array<[string, number, boolean]> = [
     ["Rooms & Items", bom.subtotal - bom.foundationOrCanopyCost, false],
     ["Base & Roof Setup", bom.foundationOrCanopyCost, false],
-    ["GST (18%)", bom.tax, false],
+    [`${taxLbl} (Est. 18%)`, bom.tax, false],
     ["Delivery & Assembly", bom.transportCost + bom.craneOrAssemblyCost, false],
-    ["Total Landed Price", bom.totalCost, true],
+    [`Total Landed Price (${cur})`, bom.totalCost, true],
   ];
 
   let sy = boxY + boxH - 20;
   for (const [label, amount, isTotal] of summaryRows) {
+    const moneyText = escapePdfText(toPdfMoney(amount, cur, currencyOpts?.ratesPerInr));
     if (isTotal) {
       ops.push("0.82 0.87 0.91 RG 0.8 w");
       ops.push(`${margin + 10} ${sy + 12} m ${pageW - margin - 10} ${sy + 12} l S`);
       ops.push("BT /F2 11 Tf 0.06 0.09 0.16 rg");
       ops.push(`1 0 0 1 ${margin + 12} ${sy - 2} Tm (${escapePdfText(label)}) Tj ET`);
       ops.push("BT /F2 11 Tf 0.04 0.47 0.35 rg");
-      ops.push(`1 0 0 1 ${pageW - margin - 110} ${sy - 2} Tm (Rs. ${amount.toLocaleString("en-IN")}) Tj ET`);
+      ops.push(`1 0 0 1 ${pageW - margin - 110} ${sy - 2} Tm (${moneyText}) Tj ET`);
     } else {
       ops.push("BT /F1 9.5 Tf 0.32 0.37 0.45 rg");
       ops.push(`1 0 0 1 ${margin + 12} ${sy} Tm (${escapePdfText(label)}) Tj ET`);
       ops.push("BT /F1 9.5 Tf 0.12 0.16 0.24 rg");
-      ops.push(`1 0 0 1 ${pageW - margin - 105} ${sy} Tm (Rs. ${amount.toLocaleString("en-IN")}) Tj ET`);
+      ops.push(`1 0 0 1 ${pageW - margin - 105} ${sy} Tm (${moneyText}) Tj ET`);
       sy -= 17;
     }
   }

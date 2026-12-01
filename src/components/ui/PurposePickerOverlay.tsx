@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useStudioStore } from "@/store/useStudioStore";
+import { useCurrency } from "@/components/providers/CurrencyProvider";
 import {
   Home,
   Trees,
@@ -37,11 +38,11 @@ interface PublicDesignRow {
   versions?: Array<{ sceneJson: string; bomJson: string }>;
 }
 
-function parseApproxTotal(bomJson?: string): string | null {
+function parseApproxTotal(bomJson: string | undefined, formatFromInr: (amt: number) => string): string | null {
   try {
     const bom = bomJson ? JSON.parse(bomJson) : null;
     if (!bom?.totalCost) return null;
-    return `₹${Number(bom.totalCost).toLocaleString("en-IN")}`;
+    return formatFromInr(Number(bom.totalCost));
   } catch {
     return null;
   }
@@ -55,6 +56,7 @@ export const PurposePickerOverlay: React.FC = () => {
   const catalogPresets = useStudioStore((state) => state.catalogPresets);
   const catalogLoaded = useStudioStore((state) => state.catalogLoaded);
   const loadCatalog = useStudioStore((state) => state.loadCatalog);
+  const { formatFromInr } = useCurrency();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [publicDesigns, setPublicDesigns] = useState<PublicDesignRow[]>([]);
@@ -196,7 +198,9 @@ export const PurposePickerOverlay: React.FC = () => {
                         {preset.title}
                       </span>
                       <span className="text-[11px] font-bold font-mono text-emerald-700 shrink-0">
-                        {preset.approxPriceLabel}
+                        {preset.targetBudget > 0
+                          ? `~${formatFromInr(preset.targetBudget, { compact: true })}`
+                          : preset.approxPriceLabel}
                       </span>
                     </div>
                   </button>
@@ -222,7 +226,7 @@ export const PurposePickerOverlay: React.FC = () => {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {filteredPublic.map((design) => {
-                const price = parseApproxTotal(design.versions?.[0]?.bomJson);
+                const price = parseApproxTotal(design.versions?.[0]?.bomJson, formatFromInr);
                 return (
                   <button
                     key={design.id}

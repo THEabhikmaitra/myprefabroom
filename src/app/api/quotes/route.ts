@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/authGuard";
+import { normalizeCurrencyCode } from "@/lib/currency/fxEngine";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,7 @@ export async function GET(req: NextRequest) {
           select: { id: true, name: true, email: true },
         },
         vendor: {
-          select: { id: true, companyName: true, rating: true, city: true, leadDays: true },
+          select: { id: true, companyName: true, rating: true, city: true, leadDays: true, currency: true },
         },
       },
       orderBy: { updatedAt: "desc" },
@@ -138,11 +139,17 @@ export async function POST(req: NextRequest) {
           ]
         : [];
 
+    const quoteCurrency = normalizeCurrencyCode(
+      body.currency,
+      (vendor as any).currency || "INR"
+    );
+
     const quote = await prisma.quoteRequest.create({
       data: {
         designId,
         buyerId: userId,
         vendorId,
+        currency: quoteCurrency,
         negotiatedTotal: Number(negotiatedTotal) || 350000,
         messagesJson: JSON.stringify(initialMessages),
         status: offerAmount ? "NEGOTIATING" : "PENDING",

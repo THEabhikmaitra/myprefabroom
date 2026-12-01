@@ -3,6 +3,7 @@ import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/authGuard";
 import { normalizeServiceAreaInput, sanitizeVendorLocationFields } from "@/lib/geo/vendorLocations";
+import { normalizeCurrencyCode, resolveCurrencyForCountry } from "@/lib/currency/fxEngine";
 
 export const dynamic = "force-dynamic";
 
@@ -93,8 +94,13 @@ export async function POST(req: NextRequest) {
         },
       });
 
+      const resolvedCurrency = normalizeCurrencyCode(
+        body.currency,
+        resolveCurrencyForCountry(locFields.countryCode, "USD")
+      );
       const locPatch = {
         ...(locFields.countryCode ? { countryCode: locFields.countryCode } : {}),
+        currency: resolvedCurrency,
         ...(locFields.stateCode ? { stateCode: locFields.stateCode } : {}),
         ...(locFields.streetAddress ? { streetAddress: locFields.streetAddress } : {}),
         ...(locFields.postalCode ? { postalCode: locFields.postalCode } : {}),

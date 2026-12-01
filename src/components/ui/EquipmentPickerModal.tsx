@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { useStudioStore } from "@/store/useStudioStore";
+import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { X, Sun, Wind, Droplets, MoveUp, Bath, Briefcase, Lightbulb, Video, Box } from "lucide-react";
 
 interface EquipmentPickerModalProps {
@@ -26,6 +27,7 @@ export const EquipmentPickerModal: React.FC<EquipmentPickerModalProps> = ({
 }) => {
   const autoPlaceEquipment = useStudioStore((state) => state.autoPlaceEquipment);
   const catalogElements = useStudioStore((state) => state.catalogElements);
+  const { formatFromInr } = useCurrency();
 
   if (!isOpen) return null;
 
@@ -107,7 +109,7 @@ export const EquipmentPickerModal: React.FC<EquipmentPickerModalProps> = ({
 
                   <div className="text-right shrink-0 pl-2">
                     <div className="text-xs font-mono font-bold text-emerald-800">
-                      ₹{(el.baseCost / 1000).toFixed(0)}k
+                      {formatFromInr(el.baseCost, { compact: true })}
                     </div>
                     <span className="text-[11px] font-semibold text-amber-800">
                       + Add

@@ -4,6 +4,7 @@ import { ExactLocationPicker } from "./ExactLocationPicker";
 
 import React from "react";
 import { useStudioStore } from "@/store/useStudioStore";
+import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { calculateSiteLogistics, defaultsToVendorLogistics } from "@/lib/logisticsEngine";
 import { ConditionMode, DeliveryMode, InsulationTier, PlacementLevelType } from "@/types";
 import {
@@ -26,6 +27,7 @@ export const SiteLogisticsDrawer: React.FC = () => {
   const logistics = useStudioStore((state) => state.logistics);
   const updateLogistics = useStudioStore((state) => state.updateLogistics);
   const catalogLogisticsDefaults = useStudioStore((state) => state.catalogLogisticsDefaults);
+  const { formatFromInr, formatDistance } = useCurrency();
 
   if (activeDrawer !== "logistics") return null;
 
@@ -45,7 +47,7 @@ export const SiteLogisticsDrawer: React.FC = () => {
   const deliveryOptions: { id: DeliveryMode; title: string; tag: string; desc: string }[] = [
     { id: "READY_BUILT", title: "Deliver Ready-Built (Truck + Crane)", tag: "1-Day Drop", desc: "Pre-built on flatbed trailer, lifted via crane" },
     { id: "KNOCK_DOWN", title: "Deliver Flat-Pack (Narrow Lane / Terrace)", tag: "No Crane Needed", desc: "Ships on small Tata Ace pickup, bolted on-site" },
-    { id: "SELF_PICKUP", title: "Self-Pickup from Maker Yard", tag: "₹0 Transport & Crane", desc: "Bring your own truck/trailer to maker's factory gate" },
+    { id: "SELF_PICKUP", title: "Self-Pickup from Maker Yard", tag: `${formatFromInr(0)} Transport & Crane`, desc: "Bring your own truck/trailer to maker's factory gate" },
   ];
 
   const floorLevels: { id: PlacementLevelType; label: string }[] = [
@@ -54,10 +56,13 @@ export const SiteLogisticsDrawer: React.FC = () => {
     { id: "TERRACE", label: "Top Terrace" },
   ];
 
+  const puf50Base = catalogLogisticsDefaults?.puf50mmCost ?? 14000;
+  const canopyBase = catalogLogisticsDefaults?.flyRoofCanopyPrice ?? 38000;
+
   const insulationOptions: { id: InsulationTier; title: string; costLabel: string }[] = [
     { id: "STANDARD", title: "Basic EPS Wall", costLabel: "Included" },
-    { id: "PUF_50MM", title: "50mm PUF Heat-Shield", costLabel: "+₹14k" },
-    { id: "PUF_75MM_CANOPY", title: "75mm PUF + Sloped Canopy", costLabel: "+₹38k (3D Roof)" },
+    { id: "PUF_50MM", title: "50mm PUF Heat-Shield", costLabel: `+${formatFromInr(puf50Base, { compact: true })}` },
+    { id: "PUF_75MM_CANOPY", title: "75mm PUF + Sloped Canopy", costLabel: `+${formatFromInr(canopyBase, { compact: true })} (3D Roof)` },
   ];
 
   return (
@@ -255,7 +260,7 @@ export const SiteLogisticsDrawer: React.FC = () => {
               <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
                 <div className="flex justify-between text-xs">
                   <span className="text-slate-700">Distance from Factory Yard</span>
-                  <span className="font-mono font-bold text-amber-800">{logistics.distanceKm} km</span>
+                  <span className="font-mono font-bold text-amber-800">{formatDistance(logistics.distanceKm)}</span>
                 </div>
                 <ExactLocationPicker compact />
                 <input
@@ -306,9 +311,9 @@ export const SiteLogisticsDrawer: React.FC = () => {
             <span>
               {logistics.deliveryMode === "SELF_PICKUP"
                 ? "Self-Pickup at Maker Gate"
-                : `Transport (${logistics.distanceKm} km)`}
+                : `Transport (${formatDistance(logistics.distanceKm)})`}
             </span>
-            <span className="font-mono text-slate-900">₹{calc.transportCost.toLocaleString("en-IN")}</span>
+            <span className="font-mono text-slate-900">{formatFromInr(calc.transportCost)}</span>
           </div>
           <div className="flex justify-between text-slate-600">
             <span>
@@ -323,13 +328,13 @@ export const SiteLogisticsDrawer: React.FC = () => {
                 : "Ground Hydra Crane"}
             </span>
             <span className="font-mono text-slate-900">
-              ₹{calc.craneOrAssemblyCost.toLocaleString("en-IN")}
+              {formatFromInr(calc.craneOrAssemblyCost)}
             </span>
           </div>
           <div className="flex justify-between text-slate-600">
             <span>Site Plinth / Grid + Heat Insulation</span>
             <span className="font-mono text-slate-900">
-              ₹{calc.foundationOrCanopyCost.toLocaleString("en-IN")}
+              {formatFromInr(calc.foundationOrCanopyCost)}
             </span>
           </div>
         </div>

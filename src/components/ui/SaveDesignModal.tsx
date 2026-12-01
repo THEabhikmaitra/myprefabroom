@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useStudioStore } from "@/store/useStudioStore";
+import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { GoogleAuthPrompt } from "./GoogleAuthPrompt";
 import {
   captureCompressedCanvasSnapshot,
@@ -29,6 +30,7 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
   const dayNight = useStudioStore((state) => state.dayNight);
   const targetBudget = useStudioStore((state) => state.targetBudget);
   const getBom = useStudioStore((state) => state.getBom);
+  const { formatFromInr } = useCurrency();
 
   const [title, setTitle] = useState("My Custom Room");
   const [description, setDescription] = useState("");
@@ -84,7 +86,7 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
 
       const bodyPayload = {
         title,
-        description: description || `Custom 3D room design (Estimated ₹${bom.totalCost.toLocaleString("en-IN")})`,
+        description: description || `Custom 3D room design (Estimated ${formatFromInr(bom.totalCost)})`,
         isPublic,
         commitNote: "Saved from 3D Room Builder",
         sceneJson: JSON.stringify(sceneData),
@@ -164,7 +166,7 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
     try {
       await navigator.share({
         title: `${title} - 3D Room Design`,
-        text: `Look at this room I designed in 3D (${title}, approx ₹${bom.totalCost.toLocaleString("en-IN")})`,
+        text: `Look at this room I designed in 3D (${title}, approx ${formatFromInr(bom.totalCost)})`,
         url: shareableUrl,
       });
       if (savedSlug) trackShareClick(savedSlug);
@@ -175,7 +177,7 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
 
   const whatsappHref = shareableUrl
     ? `https://wa.me/?text=${encodeURIComponent(
-        `Look at this room I designed in 3D (${title}, approx ₹${bom.totalCost.toLocaleString("en-IN")}): ${shareableUrl}`
+        `Look at this room I designed in 3D (${title}, approx ${formatFromInr(bom.totalCost)}): ${shareableUrl}`
       )}`
     : "#";
 

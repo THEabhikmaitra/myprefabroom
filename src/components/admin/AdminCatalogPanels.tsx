@@ -396,7 +396,9 @@ export const AdminElementsPanel: React.FC<{
                   <div className="font-bold text-slate-900 truncate">{item.friendlyName || item.name}</div>
                   <div className="text-[10px] font-mono text-cyan-800">{item.code} • {item.mountZone}</div>
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-emerald-800 font-bold">₹{Number(item.baseCost || 0).toLocaleString("en-IN")}</span>
+                    <span className="font-mono text-emerald-800 font-bold">
+                      INR Base: ₹{Number(item.baseCost || 0).toLocaleString("en-IN")}
+                    </span>
                     <button
                       type="button"
                       onClick={() => setAiStaging((prev) => prev.filter((_, i) => i !== idx))}
@@ -465,7 +467,7 @@ export const AdminElementsPanel: React.FC<{
                       {!el.isActive && <span className="ml-2 text-[10px] text-red-400">(Hidden)</span>}
                     </div>
                     <div className="text-[10px] font-mono text-slate-600 truncate">
-                      {el.code} • {el.mountZone} • ₹{Number(el.baseCost).toLocaleString("en-IN")}
+                      {el.code} • {el.mountZone} • INR Base ₹{Number(el.baseCost).toLocaleString("en-IN")}
                     </div>
                   </div>
                 </div>
@@ -534,7 +536,7 @@ export const AdminElementsPanel: React.FC<{
               />
             </div>
             <div>
-              <label className="block text-[10px] text-slate-600 mb-1">Base Cost (₹) *</label>
+              <label className="block text-[10px] text-slate-600 mb-1">Base Cost (INR Base ₹) *</label>
               <input
                 type="number"
                 required
@@ -874,7 +876,7 @@ export const AdminAttributesPanel: React.FC<{
                   <div className="overflow-hidden">
                     <div className="font-bold text-slate-900 truncate">{a.friendlyName || a.name}</div>
                     <div className="text-[10px] font-mono text-slate-600 truncate">
-                      {a.category} • {a.code} • +₹{a.costModifier}
+                      {a.category} • {a.code} • +₹{a.costModifier} (INR Base)
                     </div>
                   </div>
                 </div>
@@ -1191,18 +1193,18 @@ export const AdminPresetsAndRatesPanel: React.FC<{
 
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
           {[
-            ["gstRatePct", "GST %"],
-            ["transportPerKm20ft", "20ft ₹/km"],
-            ["transportPerKm40ft", "40ft ₹/km"],
-            ["craneGroundFee", "Ground Crane ₹"],
-            ["craneTerraceFee", "Terrace Crane ₹"],
-            ["knockDownPerKm", "Flat-Pack ₹/km"],
-            ["knockDownAssemblyFee", "Bolt Assembly ₹"],
-            ["puf50mmCost", "50mm PUF ₹"],
-            ["flyRoofCanopyPrice", "Cool Canopy ₹"],
+            ["gstRatePct", "Tax / GST %"],
+            ["transportPerKm20ft", "20ft INR/km"],
+            ["transportPerKm40ft", "40ft INR/km"],
+            ["craneGroundFee", "Ground Crane (INR)"],
+            ["craneTerraceFee", "Terrace Crane (INR)"],
+            ["knockDownPerKm", "Flat-Pack INR/km"],
+            ["knockDownAssemblyFee", "Bolt Assembly (INR)"],
+            ["puf50mmCost", "50mm PUF (INR)"],
+            ["flyRoofCanopyPrice", "Cool Canopy (INR)"],
             ["defaultRefurbDiscount", "Refurb % Off"],
             ["defaultUsedWwtDiscount", "Used WWT % Off"],
-            ["minBidAmount", "Min Ad Bid ₹"],
+            ["minBidAmount", "Min Ad Bid (INR)"],
           ].map(([key, label]) => (
             <div key={key}>
               <label className="block text-[10px] text-slate-600 mb-1">{label}</label>
@@ -1214,6 +1216,20 @@ export const AdminPresetsAndRatesPanel: React.FC<{
               />
             </div>
           ))}
+        </div>
+
+        <div className="pt-2 border-t border-slate-200">
+          <label className="block text-[10px] text-slate-600 mb-1">
+            Optional FX Rate Overrides JSON (per 1 INR — blank uses live 24h ECB/open.er-api rates, e.g.{" "}
+            <code className="font-mono text-slate-800">{`{"USD":0.0118,"GBP":0.0093}`}</code>)
+          </label>
+          <input
+            type="text"
+            value={defaults.fxOverridesJson || ""}
+            onChange={(e) => setDefaults({ ...defaults, fxOverridesJson: e.target.value })}
+            placeholder='{"USD": 0.0118, "GBP": 0.0093, "EUR": 0.0112}'
+            className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl font-mono text-[11px] text-slate-900"
+          />
         </div>
       </div>
 

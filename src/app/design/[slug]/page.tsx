@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { RemixButton } from "./RemixButton";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
+import { ConvertedPrice } from "@/components/ui/ConvertedPrice";
 import { buildProductReviewFields } from "@/lib/seoEngine/productReviewSchema";
 
 export const dynamic = "force-dynamic";
@@ -207,9 +208,10 @@ export default async function PublicDesignPage({ params }: Props) {
             <div className="p-6 rounded-3xl bg-white border border-slate-200 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{design.title}</h1>
-                <div className="text-2xl font-mono font-bold text-emerald-800">
-                  ₹{bomData.totalCost?.toLocaleString("en-IN")}
-                </div>
+                <ConvertedPrice
+                  amount={Number(bomData.totalCost || 0)}
+                  className="text-2xl font-mono font-bold text-emerald-800"
+                />
               </div>
 
               <p className="text-sm text-slate-700 leading-relaxed">{design.description}</p>
@@ -307,8 +309,8 @@ export default async function PublicDesignPage({ params }: Props) {
                   <th className="py-3 px-2">Classification</th>
                   <th className="py-3 px-2">Brand / Origin</th>
                   <th className="py-3 px-2 text-center">Qty</th>
-                  <th className="py-3 px-2 text-right">Unit Rate (INR)</th>
-                  <th className="py-3 px-2 text-right">Extended Total (INR)</th>
+                  <th className="py-3 px-2 text-right">Unit Rate</th>
+                  <th className="py-3 px-2 text-right">Extended Total</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 text-slate-800">
@@ -319,9 +321,11 @@ export default async function PublicDesignPage({ params }: Props) {
                     <td className="py-3 px-2 text-slate-600">{item.category}</td>
                     <td className="py-3 px-2 text-slate-700">{item.brand || "Standard Modular"}</td>
                     <td className="py-3 px-2 text-center font-mono">{item.count}</td>
-                    <td className="py-3 px-2 text-right font-mono">₹{item.unitPrice?.toLocaleString("en-IN")}</td>
+                    <td className="py-3 px-2 text-right font-mono">
+                      <ConvertedPrice amount={Number(item.unitPrice || 0)} />
+                    </td>
                     <td className="py-3 px-2 text-right font-mono font-bold text-emerald-800">
-                      ₹{item.total?.toLocaleString("en-IN")}
+                      <ConvertedPrice amount={Number(item.total || 0)} />
                     </td>
                   </tr>
                 ))}
@@ -333,15 +337,15 @@ export default async function PublicDesignPage({ params }: Props) {
           <div className="max-w-sm ml-auto p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
             <div className="flex justify-between text-slate-600">
               <span>Fabrication Subtotal</span>
-              <span className="font-mono text-slate-800">₹{bomData.subtotal?.toLocaleString("en-IN")}</span>
+              <ConvertedPrice amount={Number(bomData.subtotal || 0)} className="font-mono text-slate-800" />
             </div>
             <div className="flex justify-between text-slate-600">
-              <span>GST Prefab Levy (18%)</span>
-              <span className="font-mono text-slate-800">₹{bomData.tax?.toLocaleString("en-IN")}</span>
+              <span>Estimated Tax (18%)</span>
+              <ConvertedPrice amount={Number(bomData.tax || 0)} className="font-mono text-slate-800" />
             </div>
             <div className="pt-2 border-t border-slate-200 flex justify-between text-sm font-bold">
               <span className="text-slate-900">Total Negotiated Base</span>
-              <span className="font-mono text-emerald-800">₹{bomData.totalCost?.toLocaleString("en-IN")}</span>
+              <ConvertedPrice amount={Number(bomData.totalCost || 0)} className="font-mono text-emerald-800" />
             </div>
           </div>
         </div>

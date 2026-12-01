@@ -20,6 +20,8 @@ import {
   User as UserIcon,
 } from "lucide-react";
 import { copyTextToClipboard } from "@/lib/browserShare";
+import { useCurrency } from "@/components/providers/CurrencyProvider";
+import { formatMoney, normalizeCurrencyCode } from "@/lib/currency/fxEngine";
 
 interface DesignItem {
   id: string;
@@ -59,7 +61,12 @@ function parseBom(bomJson?: string) {
   }
 }
 
-function downloadDesignPdf(design: DesignItem, ownerName: string) {
+function downloadDesignPdf(
+  design: DesignItem,
+  ownerName: string,
+  fmtInr: (amount: number) => string,
+  taxLabel: string
+) {
   const bom = parseBom(design.versions?.[0]?.bomJson);
   const items: any[] = bom?.items || [];
   const rowsHtml = items
@@ -69,8 +76,8 @@ function downloadDesignPdf(design: DesignItem, ownerName: string) {
         <td style="padding:8px;border-bottom:1px solid #e2e8f0;font-family:monospace;">${it.code || ""}</td>
         <td style="padding:8px;border-bottom:1px solid #e2e8f0;">${it.name || ""}</td>
         <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">${it.count || 1}</td>
-        <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right;">₹${Number(it.unitPrice || 0).toLocaleString("en-IN")}</td>
-        <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">₹${Number(it.total || 0).toLocaleString("en-IN")}</td>
+        <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right;">${fmtInr(Number(it.unitPrice || 0))}</td>
+        <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;">${fmtInr(Number(it.total || 0))}</td>
       </tr>`
     )
     .join("");
@@ -110,9 +117,9 @@ function downloadDesignPdf(design: DesignItem, ownerName: string) {
   ${
     bom
       ? `<div class="totals">
-          <div><span>Subtotal</span><span>₹${Number(bom.subtotal || 0).toLocaleString("en-IN")}</span></div>
-          <div><span>GST (18%)</span><span>₹${Number(bom.tax || 0).toLocaleString("en-IN")}</span></div>
-          <div class="grand"><span>Estimated Total</span><span>₹${Number(bom.totalCost || 0).toLocaleString("en-IN")}</span></div>
+          <div><span>Subtotal</span><span>${fmtInr(Number(bom.subtotal || 0))}</span></div>
+          <div><span>${taxLabel} (Est. 18%)</span><span>${fmtInr(Number(bom.tax || 0))}</span></div>
+          <div class="grand"><span>Estimated Total</span><span>${fmtInr(Number(bom.totalCost || 0))}</span></div>
         </div>`
       : ""
   }
@@ -148,6 +155,8 @@ export const ProfileClient: React.FC<{
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+  const [quotesSent, setQuotesSent] = useState<any[]>([]);
+  const { currency, taxLabel, formatFromInr, formatFromCurrency } = useCurrency();
 
   const loadProfile = async () => {
     if (!profile) setLoading(true);
@@ -172,6 +181,12 @@ export const ProfileClient: React.FC<{
     if (!initialProfile) {
       loadProfile();
     }
+    fetch("/api/quotes", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : { quotes: [] }))
+      .then((d) => {
+        if (Array.isArray(d?.quotes)) setQuotesSent(d.quotes);
+      })
+      .catch(() => {});
   }, []);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
@@ -428,7 +443,7 @@ export const ProfileClient: React.FC<{
                         <h3 className="font-bold text-slate-900 text-sm line-clamp-1">{design.title}</h3>
                         {bom?.totalCost && (
                           <span className="text-xs font-mono font-bold text-emerald-800 shrink-0">
-                            ₹{Number(bom.totalCost).toLocaleString("en-IN")}
+                            {formatFromInr(Number(bom.totalCost))}
                           </span>
                         )}
                       </div>
@@ -471,7 +486,7 @@ export const ProfileClient: React.FC<{
                       </Link>
                       <button
                         type="button"
-                        onClick={() => downloadDesignPdf(design, profile.name || profile.email)}
+                        onClick={() => downloadDesignPdf(design, profile.name || profile.email, formatFromInr, taxLabel)}
                         className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold inline-flex items-center space-x-1"
                         title="Download PDF Spec"
                       >
@@ -503,6 +518,46 @@ export const ProfileClient: React.FC<{
           </div>
         )}
       </section>
+
+      {/* Sent Maker Quote Requests */}
+      {quotesSent.length > 0 && (
+        <section className="space-y-4">
+          <h2 className="text-lg font-extrabold text-slate-900">
+            Your Maker Quote Requests ({quotesSent.length})
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {quotesSent.map((q) => {
+              const qCur = normalizeCurrencyCode(q.currency || q.vendor?.currency, "INR");
+              return (
+                <div
+                  key={q.id}
+                  className="p-4 rounded-2xl bg-white border border-slate-200 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="font-bold text-sm text-slate-900 truncate">
+                      {q.design?.title || "Room Quote"} → {q.vendor?.companyName || "Maker"}
+                    </div>
+                    <div className="text-xs text-slate-600">
+                      Status: <strong className="text-slate-900">{q.status}</strong> • Updated{" "}
+                      {new Date(q.updatedAt).toLocaleDateString()}
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="font-mono font-bold text-sm text-emerald-800">
+                      {formatMoney(Number(q.negotiatedTotal || 0), qCur)}
+                    </div>
+                    {qCur !== currency && (
+                      <div className="font-mono text-[10px] text-slate-600">
+                        ≈ {formatFromCurrency(Number(q.negotiatedTotal || 0), qCur)}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
     </div>
   );
 };

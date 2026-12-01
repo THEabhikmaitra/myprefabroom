@@ -2,10 +2,12 @@
 
 import { ExactLocationPicker } from "./ExactLocationPicker";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { useStudioStore } from "@/store/useStudioStore";
+import { useCurrency } from "@/components/providers/CurrencyProvider";
+import { formatMoney } from "@/lib/currency/fxEngine";
 import { GoogleAuthPrompt } from "./GoogleAuthPrompt";
 import {
   X,
@@ -29,6 +31,7 @@ interface VendorQuote {
   vendorId: string;
   companyName: string;
   city: string;
+  currency?: string;
   phone?: string;
   rating: number;
   leadDays: number;
@@ -60,10 +63,11 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
   const customerContact = useStudioStore((state) => state.customerContact);
   const updateCustomerContact = useStudioStore((state) => state.updateCustomerContact);
   const getBom = useStudioStore((state) => state.getBom);
+  const { currency, convertAmount, formatFromCurrency, formatDistance } = useCurrency();
 
   const bom = getBom();
 
-  const [vendorQuotes, setVendorQuotes] = useState<VendorQuote[]>([]);
+  const [rawVendorQuotes, setRawVendorQuotes] = useState<Omit<VendorQuote, "savingsVsBase">[]>([]);
   const [isLoadingQuotes, setIsLoadingQuotes] = useState(false);
   const [sortBy, setSortBy] = useState<"price" | "timeline" | "warranty">("price");
   const [viewMode, setViewMode] = useState<"cards" | "matrix">("cards");
@@ -94,14 +98,7 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
       .then((res) => res.json())
       .then((data) => {
         if (cancelled) return;
-        const rawQuotes: any[] = data.quotes || [];
-        const baseline = bom.totalCost || 1;
-        setVendorQuotes(
-          rawQuotes.map((q) => ({
-            ...q,
-            savingsVsBase: baseline - q.totalCost,
-          }))
-        );
+        setRawVendorQuotes(data.quotes || []);
       })
       .catch((err) => console.error("Compare quotes error:", err))
       .finally(() => {
@@ -111,7 +108,15 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [activeDrawer, cabins, equipment, logistics, bom.totalCost]);
+  }, [activeDrawer, cabins, equipment, logistics]);
+
+  const vendorQuotes: VendorQuote[] = useMemo(() => {
+    const baseline = bom.totalCost || 1;
+    return rawVendorQuotes.map((q) => ({
+      ...q,
+      savingsVsBase: baseline - convertAmount(q.totalCost, q.currency || "INR", "INR"),
+    }));
+  }, [rawVendorQuotes, bom.totalCost, convertAmount]);
 
   const activeVendor = vendorQuotes.find((v) => v.vendorId === activeVendorId) || null;
 
@@ -123,7 +128,12 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
         return (b.sponsoredBidAmt || 0) - (a.sponsoredBidAmt || 0);
       }
     }
-    if (sortBy === "price") return a.totalCost - b.totalCost;
+    if (sortBy === "price") {
+      return (
+        convertAmount(a.totalCost, a.currency || "INR", "INR") -
+        convertAmount(b.totalCost, b.currency || "INR", "INR")
+      );
+    }
     if (sortBy === "timeline") return a.leadDays - b.leadDays;
     if (sortBy === "warranty") return b.warrantyYears - a.warrantyYears;
     return 0;
@@ -190,6 +200,7 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
     try {
       const payload = {
         vendorId: activeVendor.vendorId,
+        currency: activeVendor.currency || "INR",
         negotiatedTotal: offerVal || activeVendor.totalCost,
         offerAmount: offerVal,
         messageText: summaryText,
@@ -300,7 +311,12 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
                   : `Landed Estimate (${logistics.placementLevel === "TERRACE" ? "Top Terrace" : logistics.placementLevel === "MID_FLOOR" ? "1st/2nd Flr" : "Ground"})`}
               </div>
               <div className="text-lg font-black font-mono text-slate-900">
-                ₹{activeVendor.totalCost.toLocaleString("en-IN")}
+                {formatFromCurrency(activeVendor.totalCost, activeVendor.currency || "INR")}
+                {(activeVendor.currency || "INR") !== currency && (
+                  <span className="ml-2 text-xs font-semibold text-slate-600">
+                    ({formatMoney(activeVendor.totalCost, activeVendor.currency || "INR")} maker rate)
+                  </span>
+                )}
               </div>
             </div>
             <button
@@ -384,7 +400,7 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
                         : "border-slate-200 bg-white text-slate-600"
                     }`}
                   >
-                    Self-Pickup (₹0 Logistics)
+                    Self-Pickup ({formatFromCurrency(0, activeVendor.currency || "INR")} Logistics)
                   </button>
                 </div>
 
@@ -499,7 +515,7 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="text"
-                  placeholder="Target Budget ₹ (optional)"
+                  placeholder={`Target Offer (${activeVendor.currency || "INR"}, opt.)`}
                   value={offerInput}
                   onChange={(e) => setOfferInput(e.target.value)}
                   className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-mono placeholder-slate-500 focus:outline-none focus:border-emerald-400"
@@ -530,7 +546,7 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
                 <span>
                   {isSending
                     ? "Sending to Maker..."
-                    : `Get Actual Final Quote (Est. ₹${activeVendor.totalCost.toLocaleString("en-IN")})`}
+                    : `Get Actual Final Quote (Est. ${formatFromCurrency(activeVendor.totalCost, activeVendor.currency || "INR")})`}
                 </span>
               </button>
             </form>
@@ -550,7 +566,7 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
                       {m.text}
                       {m.offer && (
                         <div className="mt-1.5 pt-1.5 border-t border-black/20 text-xs font-bold font-mono">
-                          My Target Budget: ₹{m.offer.toLocaleString("en-IN")}
+                          My Target Budget: {formatMoney(m.offer, activeVendor.currency || "INR")}
                         </div>
                       )}
                     </div>
@@ -591,8 +607,8 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
                   : "Used Shell"}{" "}
                 •{" "}
                 {logistics.deliveryMode === "SELF_PICKUP"
-                  ? "Self-Pickup (₹0 Logistics)"
-                  : `${logistics.distanceKm} km • ${
+                  ? `Self-Pickup (${formatFromCurrency(0, currency)} Logistics)`
+                  : `${formatDistance(logistics.distanceKm)} • ${
                       logistics.deliveryMode === "KNOCK_DOWN" ? "Flat-Pack" : "Truck+Crane"
                     }`}
               </span>
@@ -722,10 +738,10 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
                               <div className="text-[10px] text-slate-600">{q.city} · {q.warrantyYears}yr ★{q.rating}</div>
                             </td>
                             <td className="p-2.5 text-right font-mono font-bold text-emerald-800 whitespace-nowrap">
-                              ₹{Math.round(q.totalCost / 1000).toLocaleString("en-IN")}k
+                              {formatFromCurrency(q.totalCost, q.currency || "INR", { compact: true })}
                             </td>
                             <td className="p-2.5 text-right font-mono text-cyan-800 whitespace-nowrap">
-                              ₹{emi.toLocaleString("en-IN")}
+                              {formatFromCurrency(emi, q.currency || "INR")}
                             </td>
                             <td className="p-2.5 text-center font-mono">{q.leadDays}d</td>
                             <td className="p-2.5 text-right">
@@ -782,12 +798,17 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
                     </div>
                     <div className="text-right">
                       <div className="text-lg font-bold font-mono text-emerald-800">
-                        ₹{q.totalCost.toLocaleString("en-IN")}
+                        {formatFromCurrency(q.totalCost, q.currency || "INR")}
                       </div>
+                      {(q.currency || "INR") !== currency && (
+                        <div className="text-[10px] text-slate-600 font-mono">
+                          Maker quote: {formatMoney(q.totalCost, q.currency || "INR")} ({q.currency})
+                        </div>
+                      )}
                       <div className="text-[10px] text-slate-600 font-mono">
                         {logistics.deliveryMode === "SELF_PICKUP"
                           ? "Ex-Factory Self-Pickup"
-                          : `incl. ₹${(((q.transportCost || 0) + (q.craneOrAssemblyCost || 0)) / 1000).toFixed(1)}k logistics`}
+                          : `incl. ${formatFromCurrency((q.transportCost || 0) + (q.craneOrAssemblyCost || 0), q.currency || "INR", { compact: true })} logistics`}
                       </div>
                     </div>
                   </div>

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/authGuard";
 import { defaultsToVendorLogistics } from "@/lib/logisticsEngine";
 import { sanitizeVendorLocationFields } from "@/lib/geo/vendorLocations";
+import { convertCurrency, getLiveFxRates, normalizeCurrencyCode, resolveCurrencyForCountry } from "@/lib/currency/fxEngine";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,7 @@ export async function GET(req: NextRequest) {
               id: true,
               companyName: true,
               city: true,
+              currency: true,
               approvalStatus: true,
               isSponsored: true,
               sponsoredBidAmt: true,
@@ -68,6 +70,7 @@ export async function GET(req: NextRequest) {
               id: true,
               companyName: true,
               city: true,
+              currency: true,
               approvalStatus: true,
               isSponsored: true,
               sponsoredBidAmt: true,
@@ -90,11 +93,25 @@ export async function GET(req: NextRequest) {
     ]);
 
     let logisticsSettings = defaultsToVendorLogistics(platformDefaults);
+    const profileCur = normalizeCurrencyCode((profile as any)?.currency, "INR");
     const logCard = profile?.rateCards.find((rc) => rc.elementCode === "__VENDOR_LOGISTICS__");
     if (logCard?.attributeModifiersJson) {
       try {
         logisticsSettings = { ...logisticsSettings, ...JSON.parse(logCard.attributeModifiersJson) };
       } catch {}
+    } else if (profileCur !== "INR") {
+      const fx = await getLiveFxRates((platformDefaults as any)?.fxOverridesJson);
+      const c = (n: number) => Math.round(convertCurrency(n, "INR", profileCur, fx.ratesPerInr));
+      logisticsSettings = {
+        ...logisticsSettings,
+        transportPerKm20ft: Math.max(1, c(logisticsSettings.transportPerKm20ft)),
+        transportPerKm40ft: Math.max(1, c(logisticsSettings.transportPerKm40ft)),
+        craneGroundFee: c(logisticsSettings.craneGroundFee),
+        craneTerraceFee: c(logisticsSettings.craneTerraceFee),
+        knockDownPerKm: Math.max(1, c(logisticsSettings.knockDownPerKm)),
+        knockDownAssemblyFee: c(logisticsSettings.knockDownAssemblyFee),
+        flyRoofCanopyPrice: c(logisticsSettings.flyRoofCanopyPrice),
+      };
     }
 
     return NextResponse.json({
@@ -156,6 +173,14 @@ export async function POST(req: NextRequest) {
           phone: profileUpdates.phone !== undefined ? profileUpdates.phone : undefined,
           contactEmail: profileUpdates.contactEmail || undefined,
           ...(profileUpdates.countryCode !== undefined ? { countryCode: locFields.countryCode } : {}),
+          ...(profileUpdates.currency !== undefined
+            ? {
+                currency: normalizeCurrencyCode(
+                  profileUpdates.currency,
+                  resolveCurrencyForCountry(profileUpdates.countryCode, "USD")
+                ),
+              }
+            : {}),
           ...(profileUpdates.stateCode !== undefined ? { stateCode: locFields.stateCode } : {}),
           ...(profileUpdates.streetAddress !== undefined ? { streetAddress: locFields.streetAddress } : {}),
           ...(profileUpdates.postalCode !== undefined ? { postalCode: locFields.postalCode } : {}),

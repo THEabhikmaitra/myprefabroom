@@ -15,6 +15,7 @@ import {
   unprojectSvgToIndia,
 } from "@/lib/indiaLocations";
 import { GlobalLocationSelect } from "@/components/geo/GlobalLocationSelect";
+import { useCurrency } from "@/components/providers/CurrencyProvider";
 
 interface ExactLocationPickerProps {
   vendorCity?: string | null;
@@ -46,6 +47,7 @@ export function ExactLocationPicker({
   const updateCustomerContact = useStudioStore((s) => s.updateCustomerContact);
   const logistics = useStudioStore((s) => s.logistics);
   const updateLogistics = useStudioStore((s) => s.updateLogistics);
+  const { syncLocationCountry, formatDistance } = useCurrency();
 
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
@@ -196,6 +198,7 @@ export function ExactLocationPicker({
       <GlobalLocationSelect
         compact={compact}
         onSelect={(loc) => {
+          if (loc.countryCode) syncLocationCountry(loc.countryCode);
           if (loc.lat || loc.lng) {
             applyCoordinates(loc.lat, loc.lng, undefined, loc.formattedCity);
           } else {
@@ -262,7 +265,7 @@ export function ExactLocationPicker({
           </div>
           <div className="flex items-center space-x-2 shrink-0">
             <span className="text-[10px] text-slate-700">
-              ~<strong className="text-amber-800">{logistics.distanceKm} km</strong> from{" "}
+              ~<strong className="text-amber-800">{formatDistance(logistics.distanceKm)}</strong> from{" "}
               {vendorName ? `${vendorName} (${vendorHub.name})` : `${vendorHub.name} Hub`}
             </span>
             <button
@@ -430,9 +433,10 @@ export function ExactLocationPicker({
                 <button
                   key={hub.id}
                   type="button"
-                  onClick={() =>
-                    applyCoordinates(hub.lat, hub.lng, undefined, hub.name, hub.pinPrefix)
-                  }
+                  onClick={() => {
+                    syncLocationCountry("IN");
+                    applyCoordinates(hub.lat, hub.lng, undefined, hub.name, hub.pinPrefix);
+                  }}
                   className={`px-2 py-0.5 rounded-full text-[10px] font-medium border transition-all ${
                     selected
                       ? "bg-amber-400 text-slate-950 border-amber-400 font-bold"

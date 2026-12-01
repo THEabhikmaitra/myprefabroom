@@ -4,6 +4,8 @@ import React, { useState, useEffect } from "react";
 import { signOut, useSession } from "next-auth/react";
 import { useStudioStore } from "@/store/useStudioStore";
 import { EnvironmentType, CameraMode } from "@/types";
+import { useCurrency } from "@/components/providers/CurrencyProvider";
+import { CurrencySwitcher } from "@/components/ui/CurrencySwitcher";
 import {
   Sun,
   Moon,
@@ -85,6 +87,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
   const targetBudget = useStudioStore((state) => state.targetBudget);
   const setTargetBudget = useStudioStore((state) => state.setTargetBudget);
   const logistics = useStudioStore((state) => state.logistics);
+  const { currency, convertAmount, formatFromInr } = useCurrency();
 
   const bom = getBom();
   const scores = getScores();
@@ -93,9 +96,12 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
 
   const handleBudgetSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const val = parseInt(budgetInput.replace(/\D/g, ""), 10);
-    if (!isNaN(val) && val > 50000) {
-      setTargetBudget(val);
+    const val = parseFloat(budgetInput.replace(/[^\d.]/g, ""));
+    if (!isNaN(val) && val > 0) {
+      const inrVal = Math.round(convertAmount(val, currency, "INR"));
+      if (inrVal > 50000) {
+        setTargetBudget(inrVal);
+      }
     }
     setIsEditingBudget(false);
   };
@@ -138,6 +144,11 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
           aria-hidden="true"
         />
       )}
+
+      {/* Top-Left Currency & Region Pill */}
+      <div className="fixed top-3 left-[68px] z-30 pointer-events-auto">
+        <CurrencySwitcher compact align="left" />
+      </div>
 
       {/* Left-Side-Only 6-Icon Hover Rail */}
       <aside
@@ -473,7 +484,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
             title={
               cabins.length === 0
                 ? "Pick a room to see price"
-                : `₹${bom.totalCost.toLocaleString("en-IN")} • Item List (${bom.items.length})`
+                : `${formatFromInr(bom.totalCost)} • Item List (${bom.items.length})`
             }
             className={`w-10 h-10 flex items-center justify-center rounded-xl transition relative ${
               activeDrawer === "bom" || openMenu === "budget"
@@ -513,7 +524,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
                     </div>
                     <div className="flex items-baseline justify-between gap-2 mt-0.5">
                       <span className="text-lg font-black font-mono tracking-tight text-emerald-600">
-                        ₹{bom.totalCost.toLocaleString("en-IN")}
+                        {formatFromInr(bom.totalCost)}
                       </span>
                       <button
                         type="button"
@@ -556,8 +567,8 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
                       <span>•</span>
                       <span>
                         {logistics.deliveryMode === "SELF_PICKUP"
-                          ? "₹0 Delivery"
-                          : `₹${((bom.transportCost + bom.craneOrAssemblyCost) / 1000).toFixed(1)}k Delivery`}
+                          ? `${formatFromInr(0)} Delivery`
+                          : `${formatFromInr(bom.transportCost + bom.craneOrAssemblyCost, { compact: true })} Delivery`}
                       </span>
                     </button>
                   </div>
@@ -567,7 +578,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
                     <div className="flex items-center justify-between text-[11px] mb-1">
                       <span className="flex items-center space-x-1 text-slate-600 font-medium">
                         <Target className="w-3 h-3 text-amber-600" />
-                        <span>My Budget</span>
+                        <span>My Budget ({currency})</span>
                       </span>
                       {isEditingBudget ? (
                         <form onSubmit={handleBudgetSubmit} className="flex items-center space-x-1">
@@ -586,13 +597,13 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
                         <button
                           type="button"
                           onClick={() => {
-                            setBudgetInput(String(targetBudget));
+                            setBudgetInput(String(Math.round(convertAmount(targetBudget, "INR"))));
                             setIsEditingBudget(true);
                           }}
                           className="font-mono text-slate-700 hover:text-emerald-700 transition underline decoration-dotted"
                           title="Tap to change your budget"
                         >
-                          ₹{(targetBudget / 100000).toFixed(1)}L
+                          {formatFromInr(targetBudget, { compact: true })}
                         </button>
                       )}
                     </div>

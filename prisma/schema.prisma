@@ -36,6 +36,7 @@ model VendorProfile {
   phone           String?
   city            String
   countryCode     String?
+  currency        String   @default("INR")
   stateCode       String?
   streetAddress   String?
   postalCode      String?
@@ -196,6 +197,7 @@ model LogisticsDefaults {
   defaultUsedWwtDiscount Float    @default(55)
   minBidAmount           Float    @default(10)
   maxBidAmount           Float    @default(500)
+  fxOverridesJson        String?
   updatedAt              DateTime @updatedAt
 }
 
@@ -252,6 +254,7 @@ model QuoteRequest {
   buyerId         String
   vendorId        String
   status          String        @default("PENDING") // PENDING, NEGOTIATING, ACCEPTED, REJECTED
+  currency        String        @default("INR")
   negotiatedTotal Float
   messagesJson    String        @default("[]")
   createdAt       DateTime      @default(now())

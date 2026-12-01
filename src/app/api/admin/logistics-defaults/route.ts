@@ -46,10 +46,19 @@ export async function PATCH(req: NextRequest) {
       "maxBidAmount",
     ];
 
-    const data: Record<string, number> = {};
+    const data: Record<string, any> = {};
     for (const f of numericFields) {
       if (body[f] !== undefined && Number.isFinite(Number(body[f]))) {
         data[f] = Math.max(0, Number(body[f]));
+      }
+    }
+    if (body.fxOverridesJson !== undefined) {
+      const rawFx = String(body.fxOverridesJson || "").trim();
+      if (!rawFx) {
+        data.fxOverridesJson = null;
+      } else {
+        JSON.parse(rawFx);
+        data.fxOverridesJson = rawFx;
       }
     }
 

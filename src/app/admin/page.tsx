@@ -33,10 +33,14 @@ import {
 } from "@/components/admin/AdminCatalogPanels";
 import { AdminSeoEnginePanel } from "@/components/admin/AdminSeoEnginePanel";
 import { AdminTechSeoPanel } from "@/components/admin/AdminTechSeoPanel";
+import { CurrencySwitcher } from "@/components/ui/CurrencySwitcher";
+import { useCurrency } from "@/components/providers/CurrencyProvider";
+import { formatMoney, normalizeCurrencyCode } from "@/lib/currency/fxEngine";
 
 type AdminTab = "overview" | "vendors" | "ads" | "users" | "elements" | "attributes" | "presets" | "seo" | "tech_seo";
 
 export default function AdminPortalPage() {
+  const { currency, formatFromInr, formatFromCurrency } = useCurrency();
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
   const [authError, setAuthError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -287,6 +291,7 @@ export default function AdminPortalPage() {
           </div>
 
           <div className="flex items-center space-x-2">
+            <CurrencySwitcher compact />
             {lastSyncInfo && (
               <span
                 className={`hidden md:inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-slate-800 border text-[11px] font-mono ${
@@ -401,9 +406,9 @@ export default function AdminPortalPage() {
                 </div>
               </div>
               <div className="p-4 rounded-2xl bg-white border border-slate-200">
-                <div className="text-slate-600">Quote Pipeline GMV</div>
+                <div className="text-slate-600">Quote Pipeline GMV ({currency})</div>
                 <div className="text-2xl font-black font-mono text-emerald-800 mt-1">
-                  ₹{((stats.quotesGmv || 0) / 100000).toFixed(2)}L ({quotes.length} deals)
+                  {formatFromInr(stats.quotesGmv || 0, { compact: true })} ({quotes.length} deals)
                 </div>
               </div>
             </div>
@@ -419,16 +424,26 @@ export default function AdminPortalPage() {
                   <p className="text-slate-600 py-8 text-center">No buyer quotes submitted yet.</p>
                 ) : (
                   <div className="space-y-2 max-h-96 overflow-y-auto">
-                    {quotes.map((q) => (
-                      <div key={q.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <div className="font-bold text-slate-900">
-                            {q.design?.title || "Room Inquiry"} → {q.vendor?.companyName}
+                    {quotes.map((q) => {
+                      const qCur = normalizeCurrencyCode(q.currency || q.vendor?.currency, "INR");
+                      const amt = Number(q.negotiatedTotal || 0);
+                      return (
+                        <div key={q.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="font-bold text-slate-900">
+                              {q.design?.title || "Room Inquiry"} → {q.vendor?.companyName}
+                            </div>
+                            <div className="text-right shrink-0">
+                              <span className="font-mono font-bold text-emerald-800">
+                                {formatMoney(amt, qCur)} ({qCur})
+                              </span>
+                              {qCur !== currency && (
+                                <div className="text-[10px] font-mono text-slate-600">
+                                  ≈ {formatFromCurrency(amt, qCur)}
+                                </div>
+                              )}
+                            </div>
                           </div>
-                          <span className="font-mono font-bold text-emerald-800">
-                            ₹{Number(q.negotiatedTotal || 0).toLocaleString("en-IN")}
-                          </span>
-                        </div>
                         <div className="text-[11px] text-slate-600">
                           Buyer: {q.buyer?.name} ({q.buyer?.email}) • Status: <strong className="text-slate-900">{q.status}</strong>
                         </div>
@@ -465,7 +480,8 @@ export default function AdminPortalPage() {
                           ))}
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -682,12 +698,13 @@ export default function AdminPortalPage() {
             <div className="space-y-3">
               {vendors.map((v) => {
                 const ctr = v.adImpressions > 0 ? ((v.adClicks / v.adImpressions) * 100).toFixed(1) : "0.0";
+                const vCur = normalizeCurrencyCode(v.currency, "INR");
                 return (
                   <div key={v.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
                     <div className="lg:col-span-4">
                       <div className="font-bold text-slate-900">{v.companyName} ({v.approvalStatus})</div>
                       <div className="text-[11px] font-mono text-slate-600">
-                        Impr: {v.adImpressions} • Clicks: {v.adClicks} ({ctr}% CTR) • Spend: ₹{v.adSpentMonth}
+                        Impr: {v.adImpressions} • Clicks: {v.adClicks} ({ctr}% CTR) • Spend: {formatMoney(v.adSpentMonth || 0, vCur)}
                       </div>
                     </div>
                     <div className="lg:col-span-3">
@@ -701,7 +718,7 @@ export default function AdminPortalPage() {
                       />
                     </div>
                     <div className="lg:col-span-2">
-                      <label className="block text-[10px] text-slate-600 mb-0.5">Bid ₹ / Click</label>
+                      <label className="block text-[10px] text-slate-600 mb-0.5">Bid ({vCur}) / Click</label>
                       <input
                         type="number"
                         defaultValue={v.sponsoredBidAmt}
@@ -710,7 +727,7 @@ export default function AdminPortalPage() {
                       />
                     </div>
                     <div className="lg:col-span-1">
-                      <label className="block text-[10px] text-slate-600 mb-0.5">Cap ₹/d</label>
+                      <label className="block text-[10px] text-slate-600 mb-0.5">Cap {vCur}/d</label>
                       <input
                         type="number"
                         defaultValue={v.adDailyCap}

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/authGuard";
+import { convertCurrency, getLiveFxRates, normalizeCurrencyCode } from "@/lib/currency/fxEngine";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +44,7 @@ export async function GET() {
       prisma.quoteRequest.findMany({
         include: {
           buyer: { select: { id: true, name: true, email: true } },
-          vendor: { select: { id: true, companyName: true, city: true } },
+          vendor: { select: { id: true, companyName: true, city: true, currency: true } },
           design: { select: { id: true, title: true, slug: true } },
         },
         orderBy: { updatedAt: "desc" },
@@ -62,6 +63,9 @@ export async function GET() {
         take: 25,
       }),
     ]);
+
+    const defaultsRow = await prisma.logisticsDefaults.findUnique({ where: { id: "singleton" } }).catch(() => null);
+    const fx = await getLiveFxRates((defaultsRow as any)?.fxOverridesJson);
 
     const OLLAMA_URL = process.env.OLLAMA_BASE_URL || "http://localhost:11434";
     const OLLAMA_MODEL = process.env.OLLAMA_MODEL || "qwen2.5";
@@ -82,7 +86,10 @@ export async function GET() {
       } catch {}
     }
 
-    const quotesGmv = quotes.reduce((sum, q) => sum + (q.negotiatedTotal || 0), 0);
+    const quotesGmv = quotes.reduce((sum, q) => {
+      const qCur = normalizeCurrencyCode((q as any).currency || q.vendor?.currency, "INR");
+      return sum + convertCurrency(q.negotiatedTotal || 0, qCur, "INR", fx.ratesPerInr);
+    }, 0);
     const totalImpressions = vendorAdStats._sum.adImpressions || 0;
     const totalClicks = vendorAdStats._sum.adClicks || 0;
 

@@ -169,6 +169,7 @@ export interface LogisticsDefaultsConfig {
   defaultUsedWwtDiscount: number;
   minBidAmount: number;
   maxBidAmount: number;
+  fxOverridesJson?: string | null;
 }
 
 export interface CustomerContactInfo {

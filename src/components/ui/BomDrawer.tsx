@@ -5,6 +5,7 @@ import { useStudioStore } from "@/store/useStudioStore";
 import { X, FileSpreadsheet, FileText, Download, Ruler } from "lucide-react";
 import { downloadDesignSummaryPdf } from "@/lib/pdf/designPdfExport";
 import { buildBlueprintSvg } from "@/lib/blueprint2d";
+import { useCurrency } from "@/components/providers/CurrencyProvider";
 
 export const BomDrawer: React.FC = () => {
   const activeDrawer = useStudioStore((state) => state.activeDrawer);
@@ -12,6 +13,7 @@ export const BomDrawer: React.FC = () => {
   const cabins = useStudioStore((state) => state.cabins);
   const equipment = useStudioStore((state) => state.equipment);
   const getBom = useStudioStore((state) => state.getBom);
+  const { currency, ratesPerInr, taxLabel, convertAmount, formatFromInr } = useCurrency();
 
   if (activeDrawer !== "bom") return null;
 
@@ -31,13 +33,14 @@ export const BomDrawer: React.FC = () => {
   };
 
   const handleExportCsv = () => {
-    let csv = "Item,Category,Brand,Qty,Price (INR),Total (INR)\n";
+    const conv = (n: number) => Math.round(convertAmount(n, "INR", currency));
+    let csv = `Item,Category,Brand,Qty,Unit (${currency}),Total (${currency})\n`;
     bom.items.forEach((item) => {
-      csv += `"${item.name}","${item.category}","${item.brand || "Standard"}",${item.count},${item.unitPrice},${item.total}\n`;
+      csv += `"${item.name}","${item.category}","${item.brand || "Standard"}",${item.count},${conv(item.unitPrice)},${conv(item.total)}\n`;
     });
-    csv += `\n,Subtotal,,,${bom.subtotal}\n`;
-    csv += `,18% GST Tax,,,${bom.tax}\n`;
-    csv += `,Total Landed Price,,,${bom.totalCost}\n`;
+    csv += `\n,Subtotal,,,${conv(bom.subtotal)}\n`;
+    csv += `,${taxLabel} (18%),,,${conv(bom.tax)}\n`;
+    csv += `,Total Landed Price,,,${conv(bom.totalCost)}\n`;
 
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
@@ -57,7 +60,7 @@ export const BomDrawer: React.FC = () => {
     } catch {
       snapshot = null;
     }
-    downloadDesignSummaryPdf(bom, snapshot);
+    downloadDesignSummaryPdf(bom, snapshot, { currency, ratesPerInr, taxLabel });
   };
 
   return (
@@ -104,7 +107,7 @@ export const BomDrawer: React.FC = () => {
                 </td>
                 <td className="py-2 text-center font-mono text-slate-600">{item.count}</td>
                 <td className="py-2 text-right font-mono font-semibold text-emerald-700 whitespace-nowrap">
-                  ₹{item.total.toLocaleString("en-IN")}
+                  {formatFromInr(item.total)}
                 </td>
               </tr>
             ))}
@@ -116,31 +119,31 @@ export const BomDrawer: React.FC = () => {
           <div className="flex justify-between text-slate-600">
             <span>Rooms &amp; Items</span>
             <span className="font-mono font-medium text-slate-900">
-              ₹{(bom.subtotal - bom.foundationOrCanopyCost).toLocaleString("en-IN")}
+              {formatFromInr(bom.subtotal - bom.foundationOrCanopyCost)}
             </span>
           </div>
           <div className="flex justify-between text-slate-600">
             <span>Base &amp; Roof Setup</span>
             <span className="font-mono font-medium text-slate-900">
-              ₹{bom.foundationOrCanopyCost.toLocaleString("en-IN")}
+              {formatFromInr(bom.foundationOrCanopyCost)}
             </span>
           </div>
           <div className="flex justify-between text-slate-600">
-            <span>GST (18%)</span>
+            <span>{taxLabel} (Est. 18%)</span>
             <span className="font-mono font-medium text-slate-900">
-              ₹{bom.tax.toLocaleString("en-IN")}
+              {formatFromInr(bom.tax)}
             </span>
           </div>
           <div className="flex justify-between text-slate-600">
             <span>Delivery &amp; Assembly</span>
             <span className="font-mono font-medium text-amber-700">
-              ₹{(bom.transportCost + bom.craneOrAssemblyCost).toLocaleString("en-IN")}
+              {formatFromInr(bom.transportCost + bom.craneOrAssemblyCost)}
             </span>
           </div>
           <div className="pt-2 border-t border-slate-200 flex justify-between text-sm font-bold">
-            <span className="text-slate-900">Total Landed Price</span>
+            <span className="text-slate-900">Total Landed Price ({currency})</span>
             <span className="font-mono text-emerald-700">
-              ₹{bom.totalCost.toLocaleString("en-IN")}
+              {formatFromInr(bom.totalCost)}
             </span>
           </div>
         </div>

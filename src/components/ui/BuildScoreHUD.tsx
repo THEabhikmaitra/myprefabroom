@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useStudioStore } from "@/store/useStudioStore";
 import { Thermometer, Sun, Zap, Target, ChevronUp, ChevronDown } from "lucide-react";
+import { useCurrency } from "@/components/providers/CurrencyProvider";
 
 export const BuildScoreHUD: React.FC = () => {
   const cabins = useStudioStore((state) => state.cabins);
@@ -13,6 +14,7 @@ export const BuildScoreHUD: React.FC = () => {
   const setActiveDrawer = useStudioStore((state) => state.setActiveDrawer);
   const setShowPurposePicker = useStudioStore((state) => state.setShowPurposePicker);
   const logistics = useStudioStore((state) => state.logistics);
+  const { currency, convertAmount, formatFromInr } = useCurrency();
 
   const [isExpanded, setIsExpanded] = useState(true);
   const [isEditingBudget, setIsEditingBudget] = useState(false);
@@ -40,9 +42,12 @@ export const BuildScoreHUD: React.FC = () => {
 
   const handleBudgetSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const val = parseInt(budgetInput.replace(/\D/g, ""), 10);
-    if (!isNaN(val) && val > 50000) {
-      setTargetBudget(val);
+    const val = parseFloat(budgetInput.replace(/[^\d.]/g, ""));
+    if (!isNaN(val) && val > 0) {
+      const inrVal = Math.round(convertAmount(val, currency, "INR"));
+      if (inrVal > 50000) {
+        setTargetBudget(inrVal);
+      }
     }
     setIsEditingBudget(false);
   };
@@ -58,7 +63,7 @@ export const BuildScoreHUD: React.FC = () => {
             </div>
             <div className="flex items-baseline space-x-2">
               <span className="text-xl font-black font-mono tracking-tight text-emerald-800">
-                ₹{bom.totalCost.toLocaleString("en-IN")}
+                {formatFromInr(bom.totalCost)}
               </span>
               <button
                 onClick={() => setActiveDrawer("bom")}
@@ -93,8 +98,8 @@ export const BuildScoreHUD: React.FC = () => {
               <span>•</span>
               <span>
                 {logistics.deliveryMode === "SELF_PICKUP"
-                  ? "₹0 Delivery →"
-                  : `₹${((bom.transportCost + bom.craneOrAssemblyCost) / 1000).toFixed(1)}k Delivery →`}
+                  ? `${formatFromInr(0)} Delivery →`
+                  : `${formatFromInr(bom.transportCost + bom.craneOrAssemblyCost, { compact: true })} Delivery →`}
               </span>
             </button>
           </div>
@@ -114,7 +119,7 @@ export const BuildScoreHUD: React.FC = () => {
               <div className="flex items-center justify-between text-[11px] mb-1">
                 <span className="flex items-center space-x-1 text-slate-700">
                   <Target className="w-3 h-3 text-amber-800" />
-                  <span>My Budget</span>
+                  <span>My Budget ({currency})</span>
                 </span>
                 {isEditingBudget ? (
                   <form onSubmit={handleBudgetSubmit} className="flex items-center space-x-1">
@@ -132,13 +137,13 @@ export const BuildScoreHUD: React.FC = () => {
                 ) : (
                   <button
                     onClick={() => {
-                      setBudgetInput(String(targetBudget));
+                      setBudgetInput(String(Math.round(convertAmount(targetBudget, "INR"))));
                       setIsEditingBudget(true);
                     }}
                     className="font-mono text-slate-800 hover:text-emerald-800 transition underline decoration-dotted"
                     title="Tap to change your budget"
                   >
-                    ₹{(targetBudget / 100000).toFixed(1)}L
+                    {formatFromInr(targetBudget, { compact: true })}
                   </button>
                 )}
               </div>

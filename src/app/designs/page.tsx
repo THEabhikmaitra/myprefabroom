@@ -5,6 +5,7 @@ import { Box, Eye, GitFork, Share2, Sparkles, ArrowRight } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
+import { ConvertedPrice } from "@/components/ui/ConvertedPrice";
 
 export const dynamic = "force-dynamic";
 
@@ -187,9 +188,10 @@ export default async function PublicDesignsGalleryPage({
                         <div className="flex items-start justify-between gap-2">
                           <h3 className="font-bold text-slate-900 text-sm line-clamp-1">{d.title}</h3>
                           {totalCost > 0 && (
-                            <span className="font-mono text-xs font-bold text-emerald-800 shrink-0">
-                              ₹{Math.round(totalCost).toLocaleString("en-IN")}
-                            </span>
+                            <ConvertedPrice
+                              amount={totalCost}
+                              className="font-mono text-xs font-bold text-emerald-800 shrink-0"
+                            />
                           )}
                         </div>
                         <p className="text-xs text-slate-600 line-clamp-2">

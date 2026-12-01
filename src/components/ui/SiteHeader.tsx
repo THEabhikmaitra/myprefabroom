@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { Box } from "lucide-react";
 import { HeaderProfileButton } from "@/components/ui/HeaderProfileButton";
+import { CurrencySwitcher } from "@/components/ui/CurrencySwitcher";
 
 export const SiteHeader: React.FC = () => {
   return (
@@ -36,6 +37,7 @@ export const SiteHeader: React.FC = () => {
         </div>
 
         <div className="flex items-center space-x-2.5 text-xs">
+          <CurrencySwitcher compact />
           <HeaderProfileButton />
           <Link
             href="/"

@@ -3,6 +3,7 @@
 import React from "react";
 import { SessionProvider } from "next-auth/react";
 import type { Session } from "next-auth";
+import { CurrencyProvider } from "./CurrencyProvider";
 
 export const AuthSessionProvider: React.FC<{
   session?: Session | null;
@@ -10,7 +11,7 @@ export const AuthSessionProvider: React.FC<{
 }> = ({ session, children }) => {
   return (
     <SessionProvider session={session} refetchOnWindowFocus={false}>
-      {children}
+      <CurrencyProvider>{children}</CurrencyProvider>
     </SessionProvider>
   );
 };

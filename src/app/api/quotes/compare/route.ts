@@ -6,6 +6,7 @@ import {
   defaultsToVendorLogistics,
   DEFAULT_LOGISTICS_CONFIG,
 } from "@/lib/logisticsEngine";
+import { convertCurrency, getLiveFxRates, normalizeCurrencyCode } from "@/lib/currency/fxEngine";
 import { LogisticsConfig, VendorLogisticsSettings, ElementOptionsConfig } from "@/types";
 
 export async function POST(req: NextRequest) {
@@ -47,7 +48,7 @@ export async function POST(req: NextRequest) {
     ]);
 
     const defaultsCfg = platformDefaults || DEFAULT_LOGISTICS_CONFIG;
-    const baseVendorLogistics = defaultsToVendorLogistics(defaultsCfg);
+    const fx = await getLiveFxRates((defaultsCfg as any).fxOverridesJson);
     const gstRate = (defaultsCfg.gstRatePct ?? 18) / 100;
 
     const elementMap = new Map(masterElements.map((e) => [e.code, e]));
@@ -57,8 +58,25 @@ export async function POST(req: NextRequest) {
 
     const quotes = vendors.map((vendor) => {
       const cardMap = new Map(vendor.rateCards.map((rc) => [rc.elementCode, rc]));
+      const vendorCur = normalizeCurrencyCode((vendor as any).currency, "INR");
+      const fromInr = (val: number) =>
+        vendorCur === "INR" ? val : Math.round(convertCurrency(val, "INR", vendorCur, fx.ratesPerInr));
 
-      let vendorCfg: VendorLogisticsSettings = { ...baseVendorLogistics };
+      const localizedDefaultsCfg = {
+        ...defaultsCfg,
+        transportPerKm20ft: fromInr(defaultsCfg.transportPerKm20ft),
+        transportPerKm40ft: fromInr(defaultsCfg.transportPerKm40ft),
+        craneGroundFee: fromInr(defaultsCfg.craneGroundFee),
+        craneTerraceFee: fromInr(defaultsCfg.craneTerraceFee),
+        knockDownPerKm: fromInr(defaultsCfg.knockDownPerKm),
+        knockDownAssemblyFee: fromInr(defaultsCfg.knockDownAssemblyFee),
+        foundationGroundFee: fromInr(defaultsCfg.foundationGroundFee),
+        foundationUpperFee: fromInr(defaultsCfg.foundationUpperFee),
+        puf50mmCost: fromInr(defaultsCfg.puf50mmCost),
+        flyRoofCanopyPrice: fromInr(defaultsCfg.flyRoofCanopyPrice),
+      };
+
+      let vendorCfg: VendorLogisticsSettings = defaultsToVendorLogistics(localizedDefaultsCfg);
       const logCard = cardMap.get("__VENDOR_LOGISTICS__");
       if (logCard?.attributeModifiersJson) {
         try {
@@ -66,7 +84,7 @@ export async function POST(req: NextRequest) {
         } catch {}
       }
 
-      const siteCalc = calculateSiteLogistics(cabins, logistics, vendorCfg, defaultsCfg);
+      const siteCalc = calculateSiteLogistics(cabins, logistics, vendorCfg, localizedDefaultsCfg);
       const cabinMultiplier = 1 - siteCalc.conditionDiscountPct / 100;
 
       let subtotal = 0;
@@ -74,7 +92,7 @@ export async function POST(req: NextRequest) {
       const getElementPrice = (code: string, attrCodes: string[] = [], multiplier = 1) => {
         const card = cardMap.get(code);
         const masterEl = elementMap.get(code);
-        const basePrice = card ? card.baseUnitPrice : masterEl?.baseCost || 0;
+        const basePrice = card ? card.baseUnitPrice : fromInr(masterEl?.baseCost || 0);
         let unit = Math.round(basePrice * multiplier);
 
         let vendorMods: Record<string, number> = {};
@@ -90,7 +108,7 @@ export async function POST(req: NextRequest) {
           } else {
             const masterAttr = attrMap.get(ac);
             if (masterAttr) {
-              unit += Number(masterAttr.costModifier) || 0;
+              unit += fromInr(Number(masterAttr.costModifier) || 0);
             }
           }
         }
@@ -119,7 +137,7 @@ export async function POST(req: NextRequest) {
       for (const eq of equipment) {
         const masterEl = elementMap.get(eq.type);
         const card = cardMap.get(eq.type);
-        let price = card ? card.baseUnitPrice : masterEl?.baseCost || 0;
+        let price = card ? card.baseUnitPrice : fromInr(masterEl?.baseCost || 0);
 
         let options: ElementOptionsConfig = {};
         if (masterEl?.optionsJson) {
@@ -129,11 +147,11 @@ export async function POST(req: NextRequest) {
         }
 
         const brandMatch = options.brands?.find((b) => b.name === eq.brand);
-        if (brandMatch) price += brandMatch.modifier || 0;
+        if (brandMatch) price += fromInr(brandMatch.modifier || 0);
         const capMatch = options.capacities?.find((c) => c.label === eq.capacity);
-        if (capMatch) price += capMatch.modifier || 0;
+        if (capMatch) price += fromInr(capMatch.modifier || 0);
         const finMatch = options.finishes?.find((f) => f.label === eq.finish);
-        if (finMatch) price += finMatch.modifier || 0;
+        if (finMatch) price += fromInr(finMatch.modifier || 0);
 
         subtotal += price;
       }
@@ -167,6 +185,7 @@ export async function POST(req: NextRequest) {
         vendorId: vendor.id,
         companyName: vendor.companyName,
         city: vendor.city,
+        currency: vendorCur,
         phone: vendor.phone,
         rating: vendor.rating,
         leadDays:
@@ -210,7 +229,7 @@ export async function POST(req: NextRequest) {
         .catch(() => {});
     }
 
-    return NextResponse.json({ quotes });
+    return NextResponse.json({ quotes, ratesPerInr: fx.ratesPerInr });
   } catch (error: any) {
     console.error("POST /api/quotes/compare error:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
