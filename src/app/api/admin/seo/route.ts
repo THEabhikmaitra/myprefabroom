@@ -1,24 +1,28 @@
 import fs from "fs";
 import path from "path";
 import { NextRequest, NextResponse } from "next/server";
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireRole, logAdminAction } from "@/lib/authGuard";
 import { detectLlmProviders, generateWithBestLlm, isLocalSeoEngineAllowed } from "@/lib/seoEngine/llmRouter";
 import { GLOBAL_PREFAB_TOPICS } from "@/lib/seoEngine/defaultTopics";
 import {
   appendDeepSectionToPost,
-  buildClusteredAeoFaqs,
-  buildSupplementalSection,
   generateFullSeoArticle,
 } from "@/lib/seoEngine/pipelineOrchestrator";
 import { parseAndClusterKeywordCsv, parseTopicNotesMetadata } from "@/lib/seoEngine/csvKeywordImporter";
-import { extractKeywordProfile } from "@/lib/seoEngine/keywordProfile";
-import { pushApprovedPostToLive } from "@/lib/seoEngine/livePublisher";
+import {
+  clearBatchJobConsole,
+  executeAutoPipelineForTopic,
+  getBatchJobSnapshot,
+  humanizeAndUpgradePostRow,
+  startServerBatchJob,
+  stopServerBatchJob,
+  syncPublishedGuideFileAndCache,
+} from "@/lib/seoEngine/batchJobManager";
 import { loadGroundedCatalog } from "@/lib/seoEngine/catalogGrounder";
 import { countWords, scoreSeoPost, slugifySeo } from "@/lib/seoEngine/complianceScorer";
 import { getGuidesStorageDir, mapDbPostToBundle } from "@/lib/seoEngine/guideReader";
-import { compileHumanizedPostFields, humanizeSectionsWithAi } from "@/lib/seoEngine/humanizerPass";
 import { discoverGoogleSearchTopics, isValidPrefabTopicKeyword } from "@/lib/seoEngine/googleTopicDiscovery";
 import { auditSeoPostQuality, evaluatePublishQualityGate } from "@/lib/seoEngine/qualityAuditor";
 import { SeoGeoTarget, SeoIntentType, SeoSectionBlock } from "@/lib/seoEngine/types";
@@ -31,18 +35,6 @@ function revalidateGuidePaths(slug: string) {
   revalidatePath("/sitemap.xml");
   revalidatePath("/feed.xml");
   revalidatePath("/llms.txt");
-}
-
-function syncPublishedGuideFileAndCache(row: any) {
-  if (!row || row.status !== "PUBLISHED") return;
-  try {
-    const bundle = mapDbPostToBundle(row);
-    const guidesDir = getGuidesStorageDir();
-    fs.writeFileSync(path.join(guidesDir, `${row.slug}.json`), JSON.stringify(bundle, null, 2), "utf8");
-  } catch {
-    // Read-only filesystem safe ignore
-  }
-  revalidateGuidePaths(row.slug);
 }
 
 function parseArrayOrJson<T>(arrVal: unknown, jsonVal: unknown, existingJson: string | null | undefined): T {
@@ -104,272 +96,27 @@ async function upsertTopicQueueEntry(input: Record<string, any>) {
   });
 }
 
-async function humanizeAndUpgradePostRow(
-  row: any,
-  overrides?: {
-    title?: string;
-    metaTitle?: string;
-    metaDesc?: string;
-    tldrAnswer?: string;
-    sections?: SeoSectionBlock[];
-    reviewerName?: string;
-    reviewerCreds?: string;
-  },
-  llmConfig?: any
-) {
-  const bundle = mapDbPostToBundle(row);
-  const rawSections: SeoSectionBlock[] = Array.isArray(overrides?.sections)
-    ? [...overrides.sections]
-    : [...bundle.sections];
-  const catalog = await loadGroundedCatalog((row.targetGeo as SeoGeoTarget) || "GLOBAL");
-  const profile = extractKeywordProfile(bundle.keyword, (row.targetGeo as SeoGeoTarget) || "GLOBAL");
-
-  const draftTldr = typeof overrides?.tldrAnswer === "string" ? overrides.tldrAnswer : bundle.tldrAnswer;
-  const requiredProseFloor = 8500;
-  const targetPreHumanizeFloor = requiredProseFloor + 450;
-  const countAuditProse = (s: string) =>
-    String(s || "")
-      .replace(/[#>*`|_\[\]()]/g, " ")
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean).length;
-  const countProse = (secs: SeoSectionBlock[]) =>
-    countAuditProse([draftTldr, ...secs.map((s) => `## ${s.heading}\n\n${s.markdown}`)].join("\n\n"));
-
-  let extraIdx = 1;
-  while (countProse(rawSections) < targetPreHumanizeFloor && extraIdx <= 6) {
-    const sup = await buildSupplementalSection({
-      index: rawSections.length + extraIdx,
-      keyword: bundle.keyword,
-      targetGeo: (row.targetGeo as SeoGeoTarget) || "GLOBAL",
-      catalog,
-      llmConfig,
-      skipLlm: true,
-    });
-    rawSections.push(sup.section);
-    extraIdx++;
-  }
-
-  let humanPass = await humanizeSectionsWithAi(rawSections, {
-    keyword: bundle.keyword,
-    llmConfig,
-  });
-
-  const mergedFaqs = [...(bundle.faqs || [])];
-  if (mergedFaqs.length < 100) {
-    const seenQ = new Set(mergedFaqs.map((f) => f.question.trim().toLowerCase()));
-    for (const f of buildClusteredAeoFaqs(bundle.keyword, catalog, profile)) {
-      if (mergedFaqs.length >= 104) break;
-      if (!seenQ.has(f.question.trim().toLowerCase())) {
-        seenQ.add(f.question.trim().toLowerCase());
-        mergedFaqs.push(f);
-      }
-    }
-  }
-  const nextVendors = (bundle.vendors || []).length >= 3 ? bundle.vendors : catalog.vendors;
-  const nextCitations =
-    (bundle.citations || []).length >= 4 ? bundle.citations : catalog.authoritativeCitations;
-  const nextKeyStats = (bundle.keyStats || []).length >= 6 ? bundle.keyStats : catalog.keyStats;
-  const nextReviewerName =
-    overrides?.reviewerName?.trim() || row.reviewerName || "Dr. Priya Nair";
-  const nextReviewerCreds =
-    overrides?.reviewerCreds?.trim() ||
-    row.reviewerCreds ||
-    "Licensed Structural & Modular Reviewer (PE)";
-  const nextReviewedAt = row.reviewedAt || new Date();
-
-  const titleVal = typeof overrides?.title === "string" ? overrides.title : bundle.title;
-  const kwTokens = String(bundle.keyword || "").toLowerCase().trim().split(/\s+/).slice(0, 3).join(" ");
-  let metaTitleVal = typeof overrides?.metaTitle === "string" ? overrides.metaTitle : bundle.metaTitle;
-  if (kwTokens && !metaTitleVal.toLowerCase().includes(kwTokens)) {
-    const kwTitleCase = bundle.keyword.replace(/\b\w/g, (c) => c.toUpperCase());
-    metaTitleVal = `${kwTitleCase} | Guide`.slice(0, 65);
-  }
-  const metaDescVal = typeof overrides?.metaDesc === "string" ? overrides.metaDesc : bundle.metaDesc;
-
-  let compiled = compileHumanizedPostFields({
-    title: titleVal,
-    metaTitle: metaTitleVal,
-    metaDesc: metaDescVal,
-    tldrAnswer: draftTldr,
-    sections: humanPass.sections,
-    faqs: mergedFaqs,
-    keyStats: nextKeyStats,
-    targetGeo: row.targetGeo,
-    vendorCount: nextVendors.length,
-    avgWarrantyYears: catalog.avgWarrantyYears,
-  });
-
-  while (
-    countAuditProse(`${compiled.tldrAnswer}\n\n${compiled.contentMarkdown}`) < requiredProseFloor &&
-    extraIdx <= 10
-  ) {
-    const sup = await buildSupplementalSection({
-      index: humanPass.sections.length + extraIdx,
-      keyword: bundle.keyword,
-      targetGeo: (row.targetGeo as SeoGeoTarget) || "GLOBAL",
-      catalog,
-      llmConfig: { provider: "deterministic" },
-      skipLlm: true,
-    });
-    extraIdx++;
-    humanPass = await humanizeSectionsWithAi([...humanPass.sections, sup.section], {
-      keyword: bundle.keyword,
-      llmConfig: { provider: "deterministic" },
-    });
-    compiled = compileHumanizedPostFields({
-      title: titleVal,
-      metaTitle: metaTitleVal,
-      metaDesc: metaDescVal,
-      tldrAnswer: draftTldr,
-      sections: humanPass.sections,
-      faqs: mergedFaqs,
-      keyStats: nextKeyStats,
-      targetGeo: row.targetGeo,
-      vendorCount: nextVendors.length,
-      avgWarrantyYears: catalog.avgWarrantyYears,
-    });
-  }
-
-  let score = scoreSeoPost({
-    title: compiled.title,
-    slug: row.slug,
-    metaTitle: compiled.metaTitle,
-    metaDesc: compiled.metaDesc,
-    keyword: row.keyword,
-    tldrAnswer: compiled.tldrAnswer,
-    contentMarkdown: compiled.contentMarkdown,
-    faqs: compiled.faqs,
-    keyStats: compiled.keyStats,
-    citations: nextCitations,
-    vendors: nextVendors,
-    ymylDisclaimer: row.ymylDisclaimer,
-    sponsorshipDisclosure: row.sponsorshipDisclosure,
-    authorName: row.authorName,
-    reviewerName: nextReviewerName,
-  });
-
-  // Self-heal pass if prose floor, AI-risk signals, or Grade A gate still show any deficit
-  const preBundleForGate = {
-    slug: row.slug,
-    title: compiled.title,
-    metaTitle: compiled.metaTitle,
-    metaDesc: compiled.metaDesc,
-    targetGeo: row.targetGeo,
-    keyword: row.keyword,
-    intent: row.intent,
-    clusterRole: row.clusterRole || "PILLAR",
-    parentPillarSlug: row.parentPillarSlug || null,
-    status: row.status,
-    tldrAnswer: compiled.tldrAnswer,
-    sections: compiled.sections,
-    contentMarkdown: compiled.contentMarkdown,
-    wordCount: score.wordCount,
-    readingMinutes: Math.max(20, Math.round(score.wordCount / 220)),
-    faqs: compiled.faqs,
-    keyStats: compiled.keyStats,
-    citations: nextCitations,
-    vendors: nextVendors,
-    guideImages: bundle.guideImages || [],
-    ymylDisclaimer: row.ymylDisclaimer,
-    sponsorshipDisclosure: row.sponsorshipDisclosure,
-    priceVerifiedDate: row.priceVerifiedDate || null,
-    authorName: row.authorName,
-    authorRole: row.authorRole,
-    reviewerName: nextReviewerName,
-    reviewerCreds: nextReviewerCreds,
-    reviewedAt: nextReviewedAt.toISOString(),
-    linkedPresetCode: row.linkedPresetCode || null,
-    score,
-    pushedLiveAt: row.pushedLiveAt ? row.pushedLiveAt.toISOString() : null,
-  };
-  const preAudit = auditSeoPostQuality(preBundleForGate);
-  const preGate = evaluatePublishQualityGate(preAudit, score);
-  if (!preGate.ok && extraIdx <= 12) {
-    const repairSup = await buildSupplementalSection({
-      index: humanPass.sections.length + extraIdx + 1,
-      keyword: bundle.keyword,
-      targetGeo: (row.targetGeo as SeoGeoTarget) || "GLOBAL",
-      catalog,
-      llmConfig: { provider: "deterministic" },
-      skipLlm: true,
-    });
-    humanPass = await humanizeSectionsWithAi([...compiled.sections, repairSup.section], {
-      keyword: bundle.keyword,
-      llmConfig: { provider: "deterministic" },
-    });
-    compiled = compileHumanizedPostFields({
-      title: titleVal,
-      metaTitle: metaTitleVal,
-      metaDesc: metaDescVal,
-      tldrAnswer: draftTldr,
-      sections: humanPass.sections,
-      faqs: mergedFaqs,
-      keyStats: nextKeyStats,
-      targetGeo: row.targetGeo,
-      vendorCount: nextVendors.length,
-      avgWarrantyYears: catalog.avgWarrantyYears,
-    });
-    score = scoreSeoPost({
-      title: compiled.title,
-      slug: row.slug,
-      metaTitle: compiled.metaTitle,
-      metaDesc: compiled.metaDesc,
-      keyword: row.keyword,
-      tldrAnswer: compiled.tldrAnswer,
-      contentMarkdown: compiled.contentMarkdown,
-      faqs: compiled.faqs,
-      keyStats: compiled.keyStats,
-      citations: nextCitations,
-      vendors: nextVendors,
-      ymylDisclaimer: row.ymylDisclaimer,
-      sponsorshipDisclosure: row.sponsorshipDisclosure,
-      authorName: row.authorName,
-      reviewerName: nextReviewerName,
-    });
-  }
-
-  const updatedRow = await prisma.seoPost.update({
-    where: { id: row.id },
-    data: {
-      title: compiled.title,
-      metaTitle: compiled.metaTitle,
-      metaDesc: compiled.metaDesc,
-      tldrAnswer: compiled.tldrAnswer,
-      sectionsJson: JSON.stringify(compiled.sections),
-      faqJson: JSON.stringify(compiled.faqs),
-      keyStatsJson: JSON.stringify(compiled.keyStats),
-      citationsJson: JSON.stringify(nextCitations),
-      vendorSnapshotJson: JSON.stringify(nextVendors),
-      reviewerName: nextReviewerName,
-      reviewerCreds: nextReviewerCreds,
-      reviewedAt: nextReviewedAt,
-      contentMarkdown: compiled.contentMarkdown,
-      wordCount: score.wordCount,
-      readingMinutes: Math.max(20, Math.round(score.wordCount / 220)),
-      scoreJson: JSON.stringify(score),
-    },
-  });
-
-  const updatedBundle = mapDbPostToBundle(updatedRow);
-  syncPublishedGuideFileAndCache(updatedRow);
-  const qualityAudit = auditSeoPostQuality(updatedBundle);
-
-  return {
-    engineUsed: humanPass.engineUsed,
-    updatedRow,
-    updatedBundle,
-    qualityAudit,
-    score,
-  };
-}
-
 export async function GET(req: NextRequest) {
   try {
     const auth = await requireRole(["ADMIN"]);
     if (auth.error) return auth.error;
 
     const url = new URL(req.url);
+    if (url.searchParams.get("jobStatus") === "1") {
+      const [queued, generating, done, failed, postsTotal, publishedCount] = await Promise.all([
+        prisma.seoTopicQueue.count({ where: { status: "QUEUED" } }),
+        prisma.seoTopicQueue.count({ where: { status: "GENERATING" } }),
+        prisma.seoTopicQueue.count({ where: { status: "DONE" } }),
+        prisma.seoTopicQueue.count({ where: { status: "FAILED" } }),
+        prisma.seoPost.count(),
+        prisma.seoPost.count({ where: { status: "PUBLISHED" } }),
+      ]);
+      return NextResponse.json({
+        job: getBatchJobSnapshot(),
+        counts: { queued, generating, done, failed, postsTotal, publishedCount },
+      });
+    }
+
     const singlePostId = url.searchParams.get("postId");
     if (singlePostId) {
       const row = await prisma.seoPost.findUnique({ where: { id: singlePostId } });
@@ -484,7 +231,7 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    return NextResponse.json({ queue, posts, providers });
+    return NextResponse.json({ queue, posts, providers, job: getBatchJobSnapshot() });
   } catch (error: any) {
     console.error("GET /api/admin/seo error:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -802,6 +549,37 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    if (action === "STOP_BATCH") {
+      const job = stopServerBatchJob();
+      return NextResponse.json({ success: true, job });
+    }
+
+    if (action === "CLEAR_BATCH_LOGS") {
+      const job = clearBatchJobConsole();
+      return NextResponse.json({ success: true, job });
+    }
+
+    if (action === "START_BATCH") {
+      const job = await startServerBatchJob({
+        minWords: Math.max(8500, Number(body.minWords) || 8500),
+        llmConfig: body.llmConfig,
+        authorName: body.authorName,
+        authorRole: body.authorRole,
+        reviewerName: body.reviewerName ? String(body.reviewerName) : undefined,
+        reviewerCreds: body.reviewerCreds ? String(body.reviewerCreds) : undefined,
+        webhookUrl: body.webhookUrl ? String(body.webhookUrl) : undefined,
+        gitPush: Boolean(body.gitPush),
+        pingIndexers: Boolean(body.pingIndexers),
+        pingGoogle: Boolean(body.pingGoogle),
+        topicIds: Array.isArray(body.topicIds) ? body.topicIds.map(String) : undefined,
+      });
+      await logAdminAction(auth.actor.id, "SEO_START_BATCH", "SeoTopicQueue", job.jobId || undefined, {
+        totalTargets: job.totalTargets,
+        workerCount: job.workerCount,
+      });
+      return NextResponse.json({ success: true, job });
+    }
+
     if (action === "AUTO_PIPELINE_ONE") {
       let topicRow: any = null;
       if (body.topicId) {
@@ -819,124 +597,29 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      const keyword = String(topicRow.keyword || "").trim();
-      const noteMeta = parseTopicNotesMetadata(topicRow.notes);
-
-      await prisma.seoTopicQueue.update({
-        where: { id: topicRow.id },
-        data: { status: "GENERATING", errorMsg: null },
+      const res = await executeAutoPipelineForTopic({
+        topicRow,
+        minWords: Math.max(8500, Number(body.minWords) || 8500),
+        authorName: body.authorName,
+        authorRole: body.authorRole,
+        reviewerName: body.reviewerName ? String(body.reviewerName) : undefined,
+        reviewerCreds: body.reviewerCreds ? String(body.reviewerCreds) : undefined,
+        llmConfig: body.llmConfig,
+        webhookUrl: body.webhookUrl ? String(body.webhookUrl) : undefined,
+        gitPush: Boolean(body.gitPush),
+        pingIndexers: Boolean(body.pingIndexers),
+        pingGoogle: Boolean(body.pingGoogle),
       });
 
-      try {
-        // Step 1: Generate topic-tailored 20-chapter + 100+ FAQ authority guide
-        const gen = await generateFullSeoArticle({
-          keyword,
-          slug: topicRow.slug,
-          targetGeo: (topicRow.targetGeo || "GLOBAL") as SeoGeoTarget,
-          intent: (topicRow.intent || "COST") as SeoIntentType,
-          clusterRole: (topicRow.clusterRole || "PILLAR") as any,
-          parentPillarSlug: topicRow.parentPillarSlug || null,
-          linkedPresetCode: noteMeta.preset || "terrace-room",
-          secondaryKeywords: noteMeta.secondaryKeywords,
-          minWords: Math.max(8500, Number(body.minWords) || 8500),
-          authorName: body.authorName,
-          authorRole: body.authorRole,
-          llmConfig: body.llmConfig,
-          skipLlmHumanize: true,
-        });
+      await logAdminAction(auth.actor.id, "SEO_AUTO_PIPELINE_ONE", "SeoPost", res.postId, {
+        topicId: res.topicId,
+        slug: res.slug,
+        wordCount: res.wordCount,
+        scoreTotal: res.scoreTotal,
+        grade: res.grade,
+      });
 
-        // Step 2: Quality check + AI humanizer + zero-tell cleanup + ensure reviewer sign-off
-        const postRow = await prisma.seoPost.findUnique({ where: { id: gen.postId } });
-        if (!postRow) throw new Error("Generated post missing after upsert.");
-
-        const hum = await humanizeAndUpgradePostRow(
-          postRow,
-          {
-            reviewerName: body.reviewerName ? String(body.reviewerName) : undefined,
-            reviewerCreds: body.reviewerCreds ? String(body.reviewerCreds) : undefined,
-          },
-          body.llmConfig
-        );
-
-        const gate = evaluatePublishQualityGate(hum.qualityAudit, hum.score);
-        if (!gate.ok) {
-          throw new Error(
-            `Quality & Humanization Gate Blocked (${hum.qualityAudit.grade} ${hum.qualityAudit.pct}% • Score ${hum.score.total}/100): ${gate.reasons.slice(0, 4).join(" | ")}`
-          );
-        }
-
-        await prisma.seoPost.update({
-          where: { id: postRow.id },
-          data: { status: "APPROVED" },
-        });
-
-        // Step 3: Push Approved Guide Live (optional remote webhook sync + IndexNow, preserving daily Google quota unless explicitly enabled)
-        const pushRes = await pushApprovedPostToLive({
-          postId: postRow.id,
-          webhookUrl: body.webhookUrl ? String(body.webhookUrl) : undefined,
-          gitPush: Boolean(body.gitPush),
-          pingIndexers: Boolean(body.pingIndexers),
-          pingGoogle: Boolean(body.pingGoogle),
-        });
-
-        revalidateTag("guides");
-        revalidateGuidePaths(pushRes.slug);
-
-        await prisma.seoTopicQueue.update({
-          where: { id: topicRow.id },
-          data: { status: "DONE", postId: postRow.id, errorMsg: null },
-        });
-
-        await logAdminAction(auth.actor.id, "SEO_AUTO_PIPELINE_ONE", "SeoPost", postRow.id, {
-          topicId: topicRow.id,
-          slug: pushRes.slug,
-          wordCount: hum.score.wordCount,
-          scoreTotal: hum.score.total,
-          grade: hum.qualityAudit.grade,
-        });
-
-        return NextResponse.json({
-          success: true,
-          topicId: topicRow.id,
-          postId: postRow.id,
-          slug: pushRes.slug,
-          wordCount: hum.score.wordCount,
-          scoreTotal: hum.score.total,
-          grade: hum.qualityAudit.grade,
-          pct: hum.qualityAudit.pct,
-          webhookSynced: pushRes.webhookSynced,
-          postSummary: {
-            id: hum.updatedRow.id,
-            slug: hum.updatedRow.slug,
-            title: hum.updatedRow.title,
-            metaTitle: hum.updatedRow.metaTitle,
-            metaDesc: hum.updatedRow.metaDesc,
-            targetGeo: hum.updatedRow.targetGeo,
-            keyword: hum.updatedRow.keyword,
-            intent: hum.updatedRow.intent,
-            clusterRole: hum.updatedRow.clusterRole,
-            parentPillarSlug: hum.updatedRow.parentPillarSlug,
-            status: "PUBLISHED",
-            wordCount: hum.score.wordCount,
-            readingMinutes: hum.updatedRow.readingMinutes,
-            authorName: hum.updatedRow.authorName,
-            reviewerName: hum.updatedRow.reviewerName,
-            reviewerCreds: hum.updatedRow.reviewerCreds,
-            score: hum.score,
-            updatedAt: new Date().toISOString(),
-            isSummary: true,
-          },
-        });
-      } catch (pipeErr: any) {
-        await prisma.seoTopicQueue.update({
-          where: { id: topicRow.id },
-          data: {
-            status: "FAILED",
-            errorMsg: String(pipeErr?.message || pipeErr).slice(0, 240),
-          },
-        });
-        throw pipeErr;
-      }
+      return NextResponse.json({ success: true, ...res });
     }
 
     if (action === "APPEND_SECTION") {

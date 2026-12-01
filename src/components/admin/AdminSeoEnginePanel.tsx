@@ -38,7 +38,8 @@ export const AdminSeoEnginePanel: React.FC<{
   const [pushing, setPushing] = useState(false);
   const [humanizing, setHumanizing] = useState(false);
   const [auditingQuality, setAuditingQuality] = useState(false);
-  const [autoPipelineRunning, setAutoPipelineRunning] = useState(false);
+  const [localSingleRunning, setLocalSingleRunning] = useState(false);
+  const [serverJob, setServerJob] = useState<any>(null);
   const [turboCpuAuto, setTurboCpuAuto] = useState(true);
   const [pingGoogleBatch, setPingGoogleBatch] = useState(false);
   const [autoPipelineStatus, setAutoPipelineStatus] = useState<{
@@ -54,6 +55,11 @@ export const AdminSeoEnginePanel: React.FC<{
   } | null>(null);
   const autoStopRequestedRef = useRef(false);
   const autoAbortsRef = useRef<Set<AbortController>>(new Set());
+  const prevJobStatusRef = useRef<string>("IDLE");
+
+  const isBatchJobActive =
+    serverJob?.status === "RUNNING" || serverJob?.status === "STOPPING";
+  const autoPipelineRunning = localSingleRunning || isBatchJobActive;
 
   // Bulk CSV Importer & Filter Controls (for 1,100+ keyword scale)
   const [showCsvImporter, setShowCsvImporter] = useState(false);
@@ -184,6 +190,10 @@ export const AdminSeoEnginePanel: React.FC<{
       setQueue(data.queue || []);
       setPosts(data.posts || []);
       setProviders(data.providers || null);
+      if (data.job) {
+        setServerJob(data.job);
+        prevJobStatusRef.current = data.job.status || "IDLE";
+      }
       if (data.posts?.length > 0 && !selectedPostIdRef.current) {
         selectPostForHitl(data.posts[0]);
       }
@@ -197,6 +207,70 @@ export const AdminSeoEnginePanel: React.FC<{
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Live background job polling (keeps console, %, steps & checklist live across tab/route switches)
+  useEffect(() => {
+    const active = serverJob?.status === "RUNNING" || serverJob?.status === "STOPPING";
+    if (!active) return;
+
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const res = await fetch("/api/admin/seo?jobStatus=1", { cache: "no-store" });
+        const data = await res.json();
+        if (!res.ok || cancelled || !data?.job) return;
+
+        const nextJob = data.job;
+        setServerJob(nextJob);
+
+        if (Array.isArray(nextJob.recentUpdates) && nextJob.recentUpdates.length > 0) {
+          const updateMap = new Map<string, any>(
+            nextJob.recentUpdates.map((u: any) => [u.topicId, u])
+          );
+          setQueue((prev) =>
+            prev.map((q) => {
+              const upd = updateMap.get(q.id);
+              if (!upd) return q;
+              return {
+                ...q,
+                status: upd.status,
+                postId: upd.postId || q.postId,
+                errorMsg: upd.errorMsg || null,
+              };
+            })
+          );
+          const newSummaries = nextJob.recentUpdates
+            .map((u: any) => u.postSummary)
+            .filter(Boolean);
+          if (newSummaries.length > 0) {
+            setPosts((prev) => {
+              const byId = new Map<string, any>(prev.map((p) => [p.id, p]));
+              for (const s of newSummaries) byId.set(s.id, s);
+              return Array.from(byId.values());
+            });
+          }
+        }
+
+        const wasActive =
+          prevJobStatusRef.current === "RUNNING" || prevJobStatusRef.current === "STOPPING";
+        prevJobStatusRef.current = nextJob.status;
+        if (wasActive && nextJob.status !== "RUNNING" && nextJob.status !== "STOPPING") {
+          onNotify(
+            `Background Batch ${nextJob.status}: ${nextJob.doneCount}/${nextJob.totalTargets} Live (${nextJob.failedCount} failed).`
+          );
+          loadData(true);
+        }
+      } catch {
+        // Resilient silent retry on next interval
+      }
+    };
+
+    const timer = setInterval(poll, 1200);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [serverJob?.status, loadData, onNotify]);
 
   const hasCloudProvider = Boolean(
     runtimeApiKey.trim() ||
@@ -836,7 +910,7 @@ export const AdminSeoEnginePanel: React.FC<{
   const handleRunFullAutoForTopic = async (topic: any) => {
     if (autoPipelineRunning) return;
     autoStopRequestedRef.current = false;
-    setAutoPipelineRunning(true);
+    setLocalSingleRunning(true);
     try {
       await runSingleTopicPipeline(topic);
       await loadData(true);
@@ -848,7 +922,7 @@ export const AdminSeoEnginePanel: React.FC<{
       );
       await loadData(true);
     } finally {
-      setAutoPipelineRunning(false);
+      setLocalSingleRunning(false);
       setAutoPipelineStatus(null);
     }
   };
@@ -856,129 +930,65 @@ export const AdminSeoEnginePanel: React.FC<{
   const handleRunAllQueuedFullAuto = async () => {
     if (autoPipelineRunning) return;
 
-    const freshRes = await fetch("/api/admin/seo", { cache: "no-store" });
-    const freshData = await freshRes.json().catch(() => null);
-    const currentQueue: any[] = freshData?.queue || queue;
-    if (freshData?.queue) {
-      setQueue(freshData.queue);
-    }
-
-    const targets = currentQueue.filter((t) => t.status === "QUEUED");
-    if (targets.length === 0) {
-      onNotify("No QUEUED topics in queue (use Reset Stuck if items are paused).");
-      return;
-    }
-
-    autoStopRequestedRef.current = false;
-    setAutoPipelineRunning(true);
-    const startedAtMs = Date.now();
-    let publishedCount = 0;
-    let failedCount = 0;
-    let cursor = 0;
-
-    // In offline/Turbo CPU mode, run 3 parallel workers; when calling rate-limited cloud LLM/Ollama, keep 1 worker.
-    const isDeterministicBatch =
-      autoLlmConfigPayload.provider === "deterministic" || (!hasCloudProvider && turboCpuAuto);
-    const workerCount = isDeterministicBatch ? Math.min(3, targets.length) : 1;
-
-    setAutoPipelineStatus({
-      queuePos: 1,
-      queueTotal: targets.length,
-      doneCount: 0,
-      failedCount: 0,
-      startedAtMs,
-      keyword: targets[0].keyword,
-      step: 1,
-      stepLabel: `${workerCount}x Fast Batch (${pingGoogleBatch ? "IndexNow + Google" : "IndexNow"})`,
-    });
-
     try {
-      const workerLoop = async () => {
-        while (!autoStopRequestedRef.current) {
-          const myIdx = cursor++;
-          if (myIdx >= targets.length) break;
-          const topic = targets[myIdx];
-
-          setAutoPipelineStatus((prev) => ({
-            activeTopicId: topic.id,
-            queuePos: Math.min(targets.length, publishedCount + failedCount + 1),
-            queueTotal: targets.length,
-            doneCount: publishedCount,
-            failedCount,
-            startedAtMs,
-            keyword: topic.keyword,
-            step: 2,
-            stepLabel: prev?.stepLabel || `${workerCount}x Pipeline`,
-          }));
-
-          try {
-            let resData: any = null;
-            let lastErr: any = null;
-            for (let attempt = 0; attempt < 2; attempt++) {
-              try {
-                resData = await executeAutoPipelineOne(topic, {
-                  pingGoogle: pingGoogleBatch && pingIndexersOnPush,
-                });
-                lastErr = null;
-                break;
-              } catch (attemptErr: any) {
-                lastErr = attemptErr;
-                if (autoStopRequestedRef.current || attemptErr?.name === "AbortError") break;
-                if (attempt === 0) {
-                  await new Promise((r) => setTimeout(r, 1200));
-                }
-              }
-            }
-            if (lastErr) throw lastErr;
-            publishedCount++;
-            setQueue((prev) =>
-              prev.map((q) =>
-                q.id === topic.id ? { ...q, status: "DONE", postId: resData.postId, errorMsg: null } : q
-              )
-            );
-            if (resData?.postSummary) {
-              setPosts((prev) => [
-                resData.postSummary,
-                ...prev.filter((p) => p.id !== resData.postSummary.id),
-              ]);
-            }
-          } catch (err: any) {
-            if (autoStopRequestedRef.current || err?.name === "AbortError") break;
-            failedCount++;
-            setQueue((prev) =>
-              prev.map((q) =>
-                q.id === topic.id ? { ...q, status: "FAILED", errorMsg: String(err.message).slice(0, 120) } : q
-              )
-            );
-          }
-
-          setAutoPipelineStatus({
-            activeTopicId: topic.id,
-            queuePos: Math.min(targets.length, publishedCount + failedCount),
-            queueTotal: targets.length,
-            doneCount: publishedCount,
-            failedCount,
-            startedAtMs,
-            keyword: topic.keyword,
-            step: 4,
-            stepLabel: `${workerCount}x Batch (${publishedCount}/${targets.length} Live)`,
-          });
-        }
-      };
-
-      await Promise.all(Array.from({ length: workerCount }, () => workerLoop()));
-      await loadData(true);
-
+      const res = await fetch("/api/admin/seo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "START_BATCH",
+          minWords: Math.max(8500, minWords),
+          llmConfig: autoLlmConfigPayload,
+          reviewerName: editReviewer.trim() || undefined,
+          reviewerCreds: editReviewerCreds.trim() || undefined,
+          webhookUrl: webhookUrl.trim() || undefined,
+          gitPush: gitPushEnabled,
+          pingIndexers: pingIndexersOnPush,
+          pingGoogle: pingGoogleBatch && pingIndexersOnPush,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "Failed to start background batch");
+      prevJobStatusRef.current = data.job?.status || "RUNNING";
+      setServerJob(data.job);
       onNotify(
-        autoStopRequestedRef.current
-          ? `Paused Auto-Run: ${publishedCount} pushed live so far.`
-          : `Auto-Queue complete: ${publishedCount} guide(s) live (Score 100/100)${
-              failedCount > 0 ? `, ${failedCount} failed` : ""
-            }.`
+        `Background Batch started (${data.job?.totalTargets || 0} topics • ${data.job?.workerCount || 1}x workers). Runs safely even if you switch tabs or reload.`
       );
-    } finally {
-      setAutoPipelineRunning(false);
-      setAutoPipelineStatus(null);
+    } catch (err: any) {
+      onNotify(`Auto-Run Error: ${err.message}`);
+    }
+  };
+
+  const handleStopAutoPipeline = async () => {
+    autoStopRequestedRef.current = true;
+    autoAbortsRef.current.forEach((c) => c.abort());
+    autoAbortsRef.current.clear();
+    if (isBatchJobActive) {
+      try {
+        const res = await fetch("/api/admin/seo", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "STOP_BATCH" }),
+        });
+        const data = await res.json();
+        if (data?.job) setServerJob(data.job);
+      } catch {
+        // Ignore network error on stop
+      }
+    }
+    onNotify("Stopping background pipeline after current item...");
+  };
+
+  const handleClearBatchConsole = async () => {
+    try {
+      const res = await fetch("/api/admin/seo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "CLEAR_BATCH_LOGS" }),
+      });
+      const data = await res.json();
+      if (data?.job) setServerJob(data.job);
+    } catch {
+      // Ignore clear error
     }
   };
 
@@ -1050,7 +1060,7 @@ export const AdminSeoEnginePanel: React.FC<{
   const handleAutoFinishSelectedPost = async () => {
     if (!selectedPostId || autoPipelineRunning) return;
     autoStopRequestedRef.current = false;
-    setAutoPipelineRunning(true);
+    setLocalSingleRunning(true);
     try {
       await runPostAuditHumanizeAndPush(selectedPostId, editTitle || "Selected Guide", {
         useDraftEdits: true,
@@ -1063,16 +1073,9 @@ export const AdminSeoEnginePanel: React.FC<{
           : `Auto Finish Error: ${err.message}`
       );
     } finally {
-      setAutoPipelineRunning(false);
+      setLocalSingleRunning(false);
       setAutoPipelineStatus(null);
     }
-  };
-
-  const handleStopAutoPipeline = () => {
-    autoStopRequestedRef.current = true;
-    autoAbortsRef.current.forEach((c) => c.abort());
-    autoAbortsRef.current.clear();
-    onNotify("Stopping auto pipeline...");
   };
 
   const selectedPost = posts.find((p) => p.id === selectedPostId) || null;
@@ -1186,13 +1189,10 @@ export const AdminSeoEnginePanel: React.FC<{
           </div>
         </div>
 
-        {autoPipelineStatus && (() => {
+        {autoPipelineStatus && !isBatchJobActive && (() => {
           const total = Math.max(1, autoPipelineStatus.queueTotal || 1);
           const done = autoPipelineStatus.doneCount || 0;
           const pct = Math.min(100, Math.round((done / total) * 100));
-          const elapsedMin = Math.max(0.05, (Date.now() - (autoPipelineStatus.startedAtMs || Date.now())) / 60000);
-          const ratePerMin = done > 0 ? Math.round(done / elapsedMin) : 0;
-          const etaSec = done > 0 && ratePerMin > 0 ? Math.max(1, Math.round(((total - done) / ratePerMin) * 60)) : 0;
           return (
             <div className="p-3 rounded-2xl bg-cyan-50 border border-cyan-300 space-y-2 text-[11px]">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1202,23 +1202,218 @@ export const AdminSeoEnginePanel: React.FC<{
                     [{done}/{total} • {pct}%] &ldquo;{autoPipelineStatus.keyword}&rdquo;
                   </span>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {ratePerMin > 0 && (
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-mono">
-                      ~{ratePerMin}/min • ETA {etaSec >= 60 ? `${Math.floor(etaSec / 60)}m ${etaSec % 60}s` : `${etaSec}s`}
-                    </span>
-                  )}
-                  <span className="px-2.5 py-0.5 rounded-full bg-cyan-50 text-cyan-800 font-mono font-bold">
-                    {autoPipelineStatus.stepLabel}
-                  </span>
-                </div>
+                <span className="px-2.5 py-0.5 rounded-full bg-cyan-100 text-cyan-900 font-mono font-bold">
+                  {autoPipelineStatus.stepLabel}
+                </span>
               </div>
               <div className="w-full h-1.5 rounded-full bg-white overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-300"
+                  className="h-full bg-gradient-to-r from-emerald-500 to-cyan-500 transition-all duration-300"
                   style={{ width: `${pct}%` }}
                 />
               </div>
+            </div>
+          );
+        })()}
+
+        {/* Persistent Server-Side Live Progress Console, Checklist & Humanizer HUD */}
+        {serverJob && (serverJob.status !== "IDLE" || (serverJob.logs && serverJob.logs.length > 0)) && (() => {
+          const total = Math.max(1, serverJob.totalTargets || 1);
+          const processed = (serverJob.doneCount || 0) + (serverJob.failedCount || 0);
+          const pct = serverJob.pctComplete ?? Math.min(100, Math.round((processed / total) * 100));
+          const remaining = Math.max(0, total - processed);
+          const etaLabel =
+            serverJob.etaSec > 0
+              ? serverJob.etaSec >= 60
+                ? `${Math.floor(serverJob.etaSec / 60)}m ${serverJob.etaSec % 60}s`
+                : `${serverJob.etaSec}s`
+              : serverJob.status === "RUNNING"
+              ? "calc..."
+              : "0s";
+          const topStep = serverJob.activeWorkers?.[0]?.currentStep || (serverJob.status === "COMPLETED" ? 4 : 0);
+          const stepsDef = [
+            { num: 1, title: "Tailor Blueprint (8.5k+w)" },
+            { num: 2, title: "AI Humanize & Strip Tells" },
+            { num: 3, title: "Quality & Gate A Audit" },
+            { num: 4, title: "Push Live + Sync OCI" },
+          ];
+          const lc = serverJob.lastCompleted;
+
+          return (
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-300 space-y-3">
+              {/* Top Console Telemetry Header */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold font-mono inline-flex items-center gap-1.5 ${
+                      serverJob.status === "RUNNING"
+                        ? "bg-emerald-600 text-white"
+                        : serverJob.status === "STOPPING"
+                        ? "bg-amber-500 text-slate-950"
+                        : serverJob.status === "COMPLETED"
+                        ? "bg-cyan-600 text-white"
+                        : "bg-slate-600 text-white"
+                    }`}
+                  >
+                    {(serverJob.status === "RUNNING" || serverJob.status === "STOPPING") && (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    )}
+                    <span>{serverJob.status} ({serverJob.workerCount || 1}x BG)</span>
+                  </span>
+                  <span className="font-mono font-black text-slate-900 text-sm">
+                    {pct}% ({serverJob.doneCount || 0}/{total} Live
+                    {serverJob.failedCount > 0 ? ` • ${serverJob.failedCount} Failed` : ""})
+                  </span>
+                  <span className="text-[11px] text-slate-600 font-mono">
+                    Remaining: {remaining}
+                    {serverJob.ratePerMin > 0 ? ` • ${serverJob.ratePerMin}/min • ETA ${etaLabel}` : ""}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                    Server BG — Safe to switch tabs
+                  </span>
+                  {serverJob.status !== "RUNNING" && serverJob.status !== "STOPPING" && (
+                    <button
+                      type="button"
+                      onClick={handleClearBatchConsole}
+                      className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[10px] font-bold text-slate-700"
+                    >
+                      Clear Console
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Overall Percentage Progress Bar */}
+              <div className="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-emerald-500 to-cyan-500 transition-all duration-300"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+
+              {/* 4-Step Pipeline Stage Checklist */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {stepsDef.map((st) => {
+                  const isDoneStep = serverJob.status === "COMPLETED" || topStep > st.num;
+                  const isActiveStep = serverJob.status === "RUNNING" && topStep === st.num;
+                  return (
+                    <div
+                      key={st.num}
+                      className={`px-2.5 py-1.5 rounded-xl border text-[10px] font-bold flex items-center gap-1.5 ${
+                        isDoneStep
+                          ? "bg-emerald-50 border-emerald-300 text-emerald-800"
+                          : isActiveStep
+                          ? "bg-cyan-50 border-cyan-400 text-cyan-900"
+                          : "bg-white border-slate-200 text-slate-500"
+                      }`}
+                    >
+                      {isActiveStep ? (
+                        <Loader2 className="w-3 h-3 animate-spin text-cyan-700 shrink-0" />
+                      ) : isDoneStep ? (
+                        <CheckCircle2 className="w-3 h-3 text-emerald-700 shrink-0" />
+                      ) : (
+                        <span className="w-3 h-3 rounded-full border border-slate-300 inline-block shrink-0" />
+                      )}
+                      <span className="truncate">{st.num}. {st.title}</span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Active Worker Cards */}
+              {Array.isArray(serverJob.activeWorkers) && serverJob.activeWorkers.length > 0 && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                  {serverJob.activeWorkers.map((w: any) => (
+                    <div
+                      key={w.workerId}
+                      className="p-2.5 rounded-xl bg-white border border-cyan-200 space-y-1 text-[10px]"
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-mono font-bold text-cyan-800">
+                          Worker #{w.workerId} ({w.targetGeo})
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-cyan-50 text-cyan-900 font-bold">
+                          Step {w.currentStep}/4
+                        </span>
+                      </div>
+                      <div className="font-semibold text-slate-900 truncate">{w.keyword}</div>
+                      <div className="text-slate-600 truncate">{w.stepDetails || w.stepLabel}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Verified Quality & Humanizer Audit Badges (Last Completed Guide) */}
+              {lc && (
+                <div className="p-2.5 rounded-xl bg-white border border-emerald-200 space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+                    <span className="font-bold text-emerald-800 flex items-center gap-1">
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <span>Last Verified Guide: /guides/{lc.slug}</span>
+                    </span>
+                    <span className="font-mono font-bold text-slate-800">
+                      {lc.wordCount?.toLocaleString()}w • Grade {lc.grade} {lc.pct}% • Score {lc.scoreTotal}/100 • {lc.faqsCount} FAQs
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 text-[10px] font-mono">
+                    {[
+                      `✓ Contractions: ${lc.contractionsDetail}`,
+                      `✓ Transitions: ${lc.transitionsDetail}`,
+                      `✓ ${lc.underscoresDetail}`,
+                      `✓ ${lc.aiTellsDetail}`,
+                      `✓ Passive: ${lc.passiveDetail}`,
+                      `✓ ${lc.reviewerDetail}`,
+                    ].map((badge, bi) => (
+                      <span
+                        key={bi}
+                        className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800"
+                      >
+                        {badge}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Real-Time Terminal Execution Console */}
+              {Array.isArray(serverJob.logs) && serverJob.logs.length > 0 && (
+                <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 max-h-48 overflow-y-auto font-mono text-[10px] space-y-1">
+                  {serverJob.logs.map((ev: any) => (
+                    <div key={ev.id} className="flex items-start gap-2 leading-relaxed">
+                      <span className="text-slate-500 shrink-0">[{ev.ts}]</span>
+                      <span
+                        className={`px-1.5 rounded font-bold shrink-0 ${
+                          ev.level === "LIVE"
+                            ? "bg-emerald-500/20 text-emerald-300"
+                            : ev.level === "PASS"
+                            ? "bg-cyan-500/20 text-cyan-300"
+                            : ev.level === "FAIL"
+                            ? "bg-red-500/20 text-red-300"
+                            : ev.level === "WARN"
+                            ? "bg-amber-500/20 text-amber-300"
+                            : "bg-slate-800 text-slate-300"
+                        }`}
+                      >
+                        {ev.level}
+                      </span>
+                      <span
+                        className={
+                          ev.level === "FAIL"
+                            ? "text-red-300"
+                            : ev.level === "LIVE"
+                            ? "text-emerald-200"
+                            : "text-slate-300"
+                        }
+                      >
+                        {ev.message}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           );
         })()}
