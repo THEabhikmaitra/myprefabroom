@@ -191,7 +191,7 @@ export const AdminTechSeoPanel: React.FC<{
 
   if (loading) {
     return (
-      <div className="p-8 rounded-3xl bg-slate-900 border border-slate-800 text-center text-slate-400 text-xs">
+      <div className="p-8 rounded-3xl bg-white border border-slate-200 text-center text-slate-600 text-xs">
         Loading Technical SEO, Custom Scripts &amp; Indexing Studio...
       </div>
     );
@@ -200,17 +200,17 @@ export const AdminTechSeoPanel: React.FC<{
   return (
     <div className="space-y-6 text-xs">
       {/* Local-Only Security Guard Banner */}
-      <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex flex-wrap items-center justify-between gap-3">
+      <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-start space-x-2.5">
-          <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+          <ShieldCheck className="w-5 h-5 text-emerald-800 shrink-0 mt-0.5" />
           <div>
-            <div className="font-bold text-white text-xs sm:text-sm">
+            <div className="font-bold text-slate-900 text-xs sm:text-sm">
               Local Workstation Admin Guard Active
             </div>
-            <p className="text-[11px] text-slate-300 mt-0.5">
+            <p className="text-[11px] text-slate-700 mt-0.5">
               Custom Header/Body/Footer code, Service Account keys, and Indexing runs are enforced local-only unless{" "}
-              <code className="text-emerald-300">ALLOW_REMOTE_ADMIN=true</code>. Public routes read synced{" "}
-              <code className="text-cyan-300">src/content/site-seo-config.json</code> (private keys excluded).
+              <code className="text-emerald-800">ALLOW_REMOTE_ADMIN=true</code>. Public routes read synced{" "}
+              <code className="text-cyan-800">src/content/site-seo-config.json</code> (private keys excluded).
             </p>
           </div>
         </div>
@@ -222,7 +222,7 @@ export const AdminTechSeoPanel: React.FC<{
                 href={ep}
                 target="_blank"
                 rel="noreferrer"
-                className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-cyan-300 hover:border-cyan-400 inline-flex items-center space-x-1"
+                className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-cyan-800 hover:border-cyan-400 inline-flex items-center space-x-1"
               >
                 <span>{ep}</span>
                 <ExternalLink className="w-2.5 h-2.5" />
@@ -233,15 +233,15 @@ export const AdminTechSeoPanel: React.FC<{
       </div>
 
       {/* 1. Custom Code Injection (Head / Body Top / Footer / Global Schema) */}
-      <div className="p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-4">
+      <div className="p-5 rounded-3xl bg-white border border-slate-200 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center space-x-2">
-            <Code2 className="w-5 h-5 text-cyan-400" />
+            <Code2 className="w-5 h-5 text-cyan-800" />
             <div>
-              <h2 className="text-sm font-bold text-white">
+              <h2 className="text-sm font-bold text-slate-900">
                 Custom HTML &amp; Script Injection Areas + GEO Feeds
               </h2>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-slate-600">
                 Inject Search Console verification, GA4/GTM, AdSense Auto Ads, chat widgets, or extra global JSON-LD without editing code.
               </p>
             </div>
@@ -259,28 +259,28 @@ export const AdminTechSeoPanel: React.FC<{
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
-            <label className="block text-[11px] text-slate-400 mb-1">Canonical Production Site URL</label>
+            <label className="block text-[11px] text-slate-600 mb-1">Canonical Production Site URL</label>
             <input
               type="url"
               value={cfg.siteUrl}
               onChange={(e) => setCfg((p) => ({ ...p, siteUrl: e.target.value }))}
-              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white font-mono"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 font-mono"
             />
           </div>
           <div>
-            <label className="block text-[11px] text-slate-400 mb-1">llms.txt &amp; Organization Brand Summary</label>
+            <label className="block text-[11px] text-slate-600 mb-1">llms.txt &amp; Organization Brand Summary</label>
             <input
               type="text"
               value={cfg.llmsSummaryNote}
               onChange={(e) => setCfg((p) => ({ ...p, llmsSummaryNote: e.target.value }))}
-              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-200"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
           <div>
-            <label className="block text-[11px] text-slate-300 font-semibold mb-1">
+            <label className="block text-[11px] text-slate-700 font-semibold mb-1">
               Header Code (inside &lt;head&gt;)
             </label>
             <textarea
@@ -288,11 +288,11 @@ export const AdminTechSeoPanel: React.FC<{
               placeholder='<meta name="google-site-verification" content="..." />'
               value={cfg.headerHtml}
               onChange={(e) => setCfg((p) => ({ ...p, headerHtml: e.target.value }))}
-              className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-emerald-300 font-mono text-[11px]"
+              className="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-emerald-800 font-mono text-[11px]"
             />
           </div>
           <div>
-            <label className="block text-[11px] text-slate-300 font-semibold mb-1">
+            <label className="block text-[11px] text-slate-700 font-semibold mb-1">
               Body Top Code (opening &lt;body&gt;)
             </label>
             <textarea
@@ -300,11 +300,11 @@ export const AdminTechSeoPanel: React.FC<{
               placeholder="<noscript><iframe ...></iframe></noscript>"
               value={cfg.bodyTopHtml}
               onChange={(e) => setCfg((p) => ({ ...p, bodyTopHtml: e.target.value }))}
-              className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-cyan-300 font-mono text-[11px]"
+              className="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-cyan-800 font-mono text-[11px]"
             />
           </div>
           <div>
-            <label className="block text-[11px] text-slate-300 font-semibold mb-1">
+            <label className="block text-[11px] text-slate-700 font-semibold mb-1">
               Footer Code (before &lt;/body&gt;)
             </label>
             <textarea
@@ -312,13 +312,13 @@ export const AdminTechSeoPanel: React.FC<{
               placeholder="<script>/* deferred widget */</script>"
               value={cfg.footerHtml}
               onChange={(e) => setCfg((p) => ({ ...p, footerHtml: e.target.value }))}
-              className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-amber-200 font-mono text-[11px]"
+              className="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-amber-800 font-mono text-[11px]"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-[11px] text-slate-300 font-semibold mb-1">
+          <label className="block text-[11px] text-slate-700 font-semibold mb-1">
             Extra Global Custom JSON-LD Schema (Optional valid JSON injected in &lt;head&gt;)
           </label>
           <textarea
@@ -326,21 +326,21 @@ export const AdminTechSeoPanel: React.FC<{
             placeholder='{"@context":"https://schema.org","@type":"Organization","name":"MyPrefabRoom"}'
             value={cfg.customGlobalSchemaJson}
             onChange={(e) => setCfg((p) => ({ ...p, customGlobalSchemaJson: e.target.value }))}
-            className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-200 font-mono text-[11px]"
+            className="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 font-mono text-[11px]"
           />
         </div>
       </div>
 
       {/* 2. Fast Indexing APIs: IndexNow + Google Indexing API */}
-      <div className="p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-4">
+      <div className="p-5 rounded-3xl bg-white border border-slate-200 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center space-x-2">
-            <Send className="w-5 h-5 text-emerald-400" />
+            <Send className="w-5 h-5 text-emerald-800" />
             <div>
-              <h2 className="text-sm font-bold text-white">
+              <h2 className="text-sm font-bold text-slate-900">
                 Instant Search Indexing (Google Indexing API v3 + IndexNow)
               </h2>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-slate-600">
                 Notify Bing, Yandex &amp; IndexNow peers for free, plus Google Indexing API v3 when a Service Account JSON is stored locally.
               </p>
             </div>
@@ -357,30 +357,30 @@ export const AdminTechSeoPanel: React.FC<{
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-3">
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
             <div>
-              <label className="block text-[11px] text-slate-400 mb-1">
+              <label className="block text-[11px] text-slate-600 mb-1">
                 IndexNow Verification Key (served at /indexnow-key.txt)
               </label>
               <input
                 type="text"
                 value={cfg.indexNowKey}
                 onChange={(e) => setCfg((p) => ({ ...p, indexNowKey: e.target.value }))}
-                className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white font-mono"
+                className="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-900 font-mono"
               />
             </div>
             <div>
               <div className="flex items-center justify-between mb-1">
-                <span className="text-[11px] text-slate-400 inline-flex items-center space-x-1">
-                  <KeyRound className="w-3.5 h-3.5 text-amber-400" />
+                <span className="text-[11px] text-slate-600 inline-flex items-center space-x-1">
+                  <KeyRound className="w-3.5 h-3.5 text-amber-800" />
                   <span>Google Indexing Service Account JSON (Local DB Only)</span>
                 </span>
                 {hasGoogleKey ? (
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono">
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-mono">
                     Configured: {googleEmail || "Service Account"}
                   </span>
                 ) : (
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-400">
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
                     Not set
                   </span>
                 )}
@@ -390,10 +390,10 @@ export const AdminTechSeoPanel: React.FC<{
                 placeholder='Paste {"client_email":"...","private_key":"-----BEGIN PRIVATE KEY-----..."} to update/set'
                 value={googleKeyDraft}
                 onChange={(e) => setGoogleKeyDraft(e.target.value)}
-                className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-200 font-mono text-[10px]"
+                className="w-full p-2.5 rounded-xl bg-white border border-slate-200 text-slate-800 font-mono text-[10px]"
               />
               <div className="flex items-center justify-between pt-1">
-                <span className="text-[10px] text-slate-500">
+                <span className="text-[10px] text-slate-600">
                   Private key is never exported to git or site-seo-config.json.
                 </span>
                 {hasGoogleKey && (
@@ -410,26 +410,26 @@ export const AdminTechSeoPanel: React.FC<{
             </div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-3">
-            <div className="text-[11px] font-bold text-white">Submit Single Path or URL</div>
+          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+            <div className="text-[11px] font-bold text-slate-900">Submit Single Path or URL</div>
             <div className="flex flex-wrap gap-2">
               <input
                 type="text"
                 value={singleUrl}
                 onChange={(e) => setSingleUrl(e.target.value)}
                 placeholder="/guides/my-guide-slug or https://..."
-                className="flex-1 min-w-[180px] px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-white font-mono"
+                className="flex-1 min-w-[180px] px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-900 font-mono"
               />
               <select
                 value={singleAction}
                 onChange={(e) => setSingleAction(e.target.value as any)}
-                className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-200"
+                className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-800"
               >
                 <option value="URL_UPDATED">URL_UPDATED</option>
                 <option value="URL_DELETED">URL_DELETED</option>
               </select>
             </div>
-            <label className="flex items-center space-x-2 text-slate-300">
+            <label className="flex items-center space-x-2 text-slate-700">
               <input
                 type="checkbox"
                 checked={includeGoogle}
@@ -447,27 +447,27 @@ export const AdminTechSeoPanel: React.FC<{
               Ping URL Now
             </button>
 
-            <div className="pt-2 border-t border-slate-800">
-              <div className="text-[11px] font-bold text-slate-300 mb-1.5">Recent Indexing Logs ({logs.length})</div>
+            <div className="pt-2 border-t border-slate-200">
+              <div className="text-[11px] font-bold text-slate-700 mb-1.5">Recent Indexing Logs ({logs.length})</div>
               <div className="max-h-40 overflow-y-auto space-y-1">
                 {logs.length === 0 ? (
-                  <p className="text-[11px] text-slate-500">No indexing dispatches recorded yet.</p>
+                  <p className="text-[11px] text-slate-600">No indexing dispatches recorded yet.</p>
                 ) : (
                   logs.map((l) => (
                     <div
                       key={l.id}
-                      className="p-2 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-between gap-2 text-[10px]"
+                      className="p-2 rounded-lg bg-white border border-slate-200 flex items-center justify-between gap-2 text-[10px]"
                     >
                       <div className="truncate">
-                        <span className="font-mono text-cyan-300 mr-1.5">[{l.service}]</span>
-                        <span className="text-slate-200">{l.url}</span>
+                        <span className="font-mono text-cyan-800 mr-1.5">[{l.service}]</span>
+                        <span className="text-slate-800">{l.url}</span>
                       </div>
                       <span
                         className={`px-1.5 py-0.5 rounded font-mono shrink-0 ${
                           l.status === "SUCCESS"
-                            ? "bg-emerald-500/20 text-emerald-300"
+                            ? "bg-emerald-50 text-emerald-800"
                             : l.status === "SKIPPED"
-                            ? "bg-amber-500/20 text-amber-300"
+                            ? "bg-amber-50 text-amber-800"
                             : "bg-red-500/20 text-red-300"
                         }`}
                       >
@@ -483,15 +483,15 @@ export const AdminTechSeoPanel: React.FC<{
       </div>
 
       {/* 3. ZELMUx E2E Technical & On-Page SEO Audit + Lighthouse PageSpeed */}
-      <div className="p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-4">
+      <div className="p-5 rounded-3xl bg-white border border-slate-200 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center space-x-2">
-            <Activity className="w-5 h-5 text-cyan-400" />
+            <Activity className="w-5 h-5 text-cyan-800" />
             <div>
-              <h2 className="text-sm font-bold text-white">
+              <h2 className="text-sm font-bold text-slate-900">
                 ZELMUx Technical &amp; On-Page SEO Audit + Lighthouse PageSpeed
               </h2>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-slate-600">
                 Audits endpoints, TTFB, DOM node budget (&le;1,400), H1/meta lengths, missing image alt tags, duplicates, and all JSON-LD schemas.
               </p>
             </div>
@@ -508,19 +508,19 @@ export const AdminTechSeoPanel: React.FC<{
         </div>
 
         {/* Live URL Lighthouse PSI Bar */}
-        <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 flex flex-wrap items-center gap-2">
-          <Gauge className="w-4 h-4 text-emerald-400 shrink-0" />
+        <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center gap-2">
+          <Gauge className="w-4 h-4 text-emerald-800 shrink-0" />
           <input
             type="url"
             value={psiTargetUrl}
             onChange={(e) => setPsiTargetUrl(e.target.value)}
             placeholder="https://myprefabroom.com/"
-            className="flex-1 min-w-[220px] px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-white font-mono"
+            className="flex-1 min-w-[220px] px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-900 font-mono"
           />
           <select
             value={psiStrategy}
             onChange={(e) => setPsiStrategy(e.target.value as any)}
-            className="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-200"
+            className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-800"
           >
             <option value="mobile">Mobile</option>
             <option value="desktop">Desktop</option>
@@ -529,25 +529,25 @@ export const AdminTechSeoPanel: React.FC<{
             type="button"
             disabled={runningPsi}
             onClick={handleRunPsi}
-            className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 font-bold"
+            className="px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-emerald-800 font-bold"
           >
             {runningPsi ? "Checking..." : "Run Lighthouse PSI (Live URL)"}
           </button>
         </div>
 
         {psiResult && (
-          <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800">
+          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
             {psiResult.localOnlySkip ? (
-              <p className="text-amber-300">{psiResult.message}</p>
+              <p className="text-amber-800">{psiResult.message}</p>
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex gap-3 font-mono">
-                  <span className="text-emerald-400">Perf: {psiResult.scores?.performance}</span>
-                  <span className="text-cyan-400">A11y: {psiResult.scores?.accessibility}</span>
-                  <span className="text-emerald-300">BP: {psiResult.scores?.bestPractices}</span>
-                  <span className="text-white">SEO: {psiResult.scores?.seo}</span>
+                  <span className="text-emerald-800">Perf: {psiResult.scores?.performance}</span>
+                  <span className="text-cyan-800">A11y: {psiResult.scores?.accessibility}</span>
+                  <span className="text-emerald-800">BP: {psiResult.scores?.bestPractices}</span>
+                  <span className="text-slate-900">SEO: {psiResult.scores?.seo}</span>
                 </div>
-                <div className="text-[11px] text-slate-400 font-mono">
+                <div className="text-[11px] text-slate-600 font-mono">
                   FCP {psiResult.metrics?.fcp} • LCP {psiResult.metrics?.lcp} • CLS {psiResult.metrics?.cls} • TBT {psiResult.metrics?.tbt}
                 </div>
               </div>
@@ -558,25 +558,25 @@ export const AdminTechSeoPanel: React.FC<{
         {auditReport && (
           <div className="space-y-4">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800">
-                <div className="text-[10px] text-slate-400">Overall Audit Score</div>
-                <div className="text-2xl font-black text-emerald-400">{auditReport.score}/100</div>
+              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                <div className="text-[10px] text-slate-600">Overall Audit Score</div>
+                <div className="text-2xl font-black text-emerald-800">{auditReport.score}/100</div>
               </div>
-              <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800">
-                <div className="text-[10px] text-slate-400">Sitemap &amp; Feed Items</div>
-                <div className="text-base font-bold text-white">
+              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                <div className="text-[10px] text-slate-600">Sitemap &amp; Feed Items</div>
+                <div className="text-base font-bold text-slate-900">
                   {auditReport.endpoints?.sitemapXml?.urlCount || 0} URLs • {auditReport.endpoints?.feedXml?.itemCount || 0} RSS
                 </div>
               </div>
-              <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800">
-                <div className="text-[10px] text-slate-400">AI Discovery (llms / ai.txt)</div>
-                <div className="text-base font-bold text-cyan-300">
+              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                <div className="text-[10px] text-slate-600">AI Discovery (llms / ai.txt)</div>
+                <div className="text-base font-bold text-cyan-800">
                   {auditReport.endpoints?.llmsTxt?.ok && auditReport.endpoints?.aiTxt?.ok ? "Active (200 OK)" : "Incomplete"}
                 </div>
               </div>
-              <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800">
-                <div className="text-[10px] text-slate-400">Duplicates Found</div>
-                <div className="text-base font-bold text-white">
+              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                <div className="text-[10px] text-slate-600">Duplicates Found</div>
+                <div className="text-base font-bold text-slate-900">
                   {auditReport.duplicateTitles?.length || 0} Titles / {auditReport.duplicateMetaDescs?.length || 0} Descs
                 </div>
               </div>
@@ -586,7 +586,7 @@ export const AdminTechSeoPanel: React.FC<{
               {(auditReport.allDetectedSchemaTypes || []).map((st: string) => (
                 <span
                   key={st}
-                  className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono text-[10px]"
+                  className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 font-mono text-[10px]"
                 >
                   Schema: {st}
                 </span>
@@ -594,7 +594,7 @@ export const AdminTechSeoPanel: React.FC<{
             </div>
 
             {(auditReport.duplicateTitles?.length > 0 || auditReport.duplicateMetaDescs?.length > 0) && (
-              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 space-y-1">
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-800 space-y-1">
                 <div className="font-bold flex items-center space-x-1">
                   <AlertTriangle className="w-4 h-4" />
                   <span>Duplicate Meta Alerts</span>
@@ -608,9 +608,9 @@ export const AdminTechSeoPanel: React.FC<{
               </div>
             )}
 
-            <div className="overflow-x-auto rounded-2xl border border-slate-800">
+            <div className="overflow-x-auto rounded-2xl border border-slate-200">
               <table className="w-full text-left text-[11px]">
-                <thead className="bg-slate-950 text-slate-400 border-b border-slate-800">
+                <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
                   <tr>
                     <th className="p-2.5">Path</th>
                     <th className="p-2.5">HTTP</th>
@@ -623,10 +623,10 @@ export const AdminTechSeoPanel: React.FC<{
                 </thead>
                 <tbody className="divide-y divide-slate-800">
                   {(auditReport.pages || []).map((p: any) => (
-                    <tr key={p.path} className="hover:bg-slate-800/40">
-                      <td className="p-2.5 font-mono text-cyan-300">{p.path}</td>
+                    <tr key={p.path} className="hover:bg-slate-100">
+                      <td className="p-2.5 font-mono text-cyan-800">{p.path}</td>
                       <td className="p-2.5 font-mono">
-                        <span className={p.status === 200 ? "text-emerald-400" : "text-red-400"}>{p.status}</span>
+                        <span className={p.status === 200 ? "text-emerald-800" : "text-red-400"}>{p.status}</span>
                       </td>
                       <td className="p-2.5 font-mono">{p.ttfbMs}ms</td>
                       <td className="p-2.5 font-mono">
@@ -639,14 +639,14 @@ export const AdminTechSeoPanel: React.FC<{
                         H1:{p.h1Count} • missAlt:{p.missingAltCount}
                       </td>
                       <td className="p-2.5 space-y-1">
-                        <div className="text-[10px] text-slate-300 font-mono">
+                        <div className="text-[10px] text-slate-700 font-mono">
                           {p.schemaTypes?.join(", ") || "none"}
                         </div>
                         {p.errors?.map((er: string, i: number) => (
                           <div key={i} className="text-[10px] text-red-400">Err: {er}</div>
                         ))}
                         {p.warnings?.map((w: string, i: number) => (
-                          <div key={i} className="text-[10px] text-amber-300">Warn: {w}</div>
+                          <div key={i} className="text-[10px] text-amber-800">Warn: {w}</div>
                         ))}
                       </td>
                     </tr>

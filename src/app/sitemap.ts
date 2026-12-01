@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { listPublishedGuides } from "@/lib/seoEngine/guideReader";
 import { getPublicSiteSeoConfig } from "@/lib/seoEngine/siteConfigReader";
 import { GLOBAL_CITY_HUBS } from "@/lib/seoEngine/regionalHubs";
+import { getAllCountries } from "@/lib/geo/worldGeo";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/llms.txt`, lastModified: now, changeFrequency: "daily", priority: 0.5 },
     { url: `${baseUrl}/feed.xml`, lastModified: now, changeFrequency: "daily", priority: 0.5 },
   ];
+
+  const countryRoutes: MetadataRoute.Sitemap = getAllCountries().map((c) => ({
+    url: `${baseUrl}/prefab-rooms/${c.code.toLowerCase()}`,
+    lastModified: now,
+    changeFrequency: "weekly",
+    priority: 0.75,
+  }));
 
   const cityRoutes: MetadataRoute.Sitemap = GLOBAL_CITY_HUBS.map((hub) => ({
     url: `${baseUrl}/prefab-rooms/${hub.slug}`,
@@ -57,5 +65,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     designRoutes = [];
   }
 
-  return [...staticRoutes, ...cityRoutes, ...guideRoutes, ...designRoutes];
+  return [...staticRoutes, ...countryRoutes, ...cityRoutes, ...guideRoutes, ...designRoutes];
 }

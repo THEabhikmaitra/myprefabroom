@@ -7,6 +7,15 @@ import {
   resolveHubForVendor,
   toPostalAddress,
 } from "@/lib/seoEngine/regionalHubs";
+import {
+  getAllCountries,
+  getStatesForCountry,
+  getCitiesForState,
+  findCountry,
+  findState,
+  findCityInState,
+  searchWorldGeo,
+} from "@/lib/geo/worldGeo";
 import { buildSchemaJsonLd } from "@/lib/seoEngine/guideReader";
 
 describe("SEO & Structured Schema Helpers", () => {
@@ -52,6 +61,25 @@ describe("SEO & Structured Schema Helpers", () => {
     expect(resolveHubForVendor("Whitefield, Karnataka").slug).toBe("bengaluru");
     expect(resolveHubForVendor("Al Quoz, Dubai").slug).toBe("dubai");
     expect(resolveHubForVendor("Venice, Los Angeles").slug).toBe("los-angeles");
+  });
+
+  it("covers all world countries, states, and cities offline via worldGeo", () => {
+    const countries = getAllCountries();
+    expect(countries.length).toBeGreaterThanOrEqual(240);
+
+    const us = findCountry("united-states");
+    expect(us?.code).toBe("US");
+    const tx = findState("US", "texas");
+    expect(tx?.code).toBe("TX");
+    const txCities = getCitiesForState("US", "TX");
+    expect(txCities.length).toBeGreaterThan(200);
+    expect(findCityInState("US", "TX", "austin")?.name).toBe("Austin");
+
+    const inStates = getStatesForCountry("IN");
+    expect(inStates.length).toBeGreaterThanOrEqual(35);
+
+    const hits = searchWorldGeo("Bengaluru", 5);
+    expect(hits.some((h) => h.kind === "city" && h.cityName === "Bengaluru")).toBe(true);
   });
 
   it("emits compliant guide JSON-LD without Carousel ItemList conflicts", () => {

@@ -82,16 +82,16 @@ export const BuildReplayBar: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-y-0 right-0 z-40 w-full sm:w-[460px] bg-slate-900/95 backdrop-blur-xl border-l border-slate-700/80 shadow-2xl flex flex-col animate-in slide-in-from-right duration-300">
+    <div className="fixed inset-y-0 right-0 z-40 w-full sm:w-[460px] bg-white backdrop-blur-xl border-l border-slate-300 shadow-2xl flex flex-col animate-in slide-in-from-right duration-300">
       {/* Header */}
-      <div className="flex items-center justify-between p-5 border-b border-slate-800 bg-slate-900/60">
+      <div className="flex items-center justify-between p-5 border-b border-slate-200 bg-white">
         <div className="flex items-center space-x-2.5">
-          <div className="p-2 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400">
+          <div className="p-2 rounded-xl bg-cyan-50 border border-cyan-300 text-cyan-800">
             <History className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-white">3D Build Time-Lapse Replay</h2>
-            <div className="text-xs text-slate-400">Step-by-step modular assembly sequence</div>
+            <h2 className="text-base font-bold text-slate-900">3D Build Time-Lapse Replay</h2>
+            <div className="text-xs text-slate-600">Step-by-step modular assembly sequence</div>
           </div>
         </div>
         <button
@@ -99,18 +99,18 @@ export const BuildReplayBar: React.FC = () => {
             setIsPlaying(false);
             setActiveDrawer(null);
           }}
-          className="text-slate-400 hover:text-white p-2 rounded-xl hover:bg-slate-800 transition"
+          className="text-slate-600 hover:text-slate-900 p-2 rounded-xl hover:bg-slate-100 transition"
         >
           <X className="w-5 h-5" />
         </button>
       </div>
 
       {/* Timeline Controls */}
-      <div className="p-5 border-b border-slate-800 bg-slate-900/40 space-y-3">
+      <div className="p-5 border-b border-slate-200 bg-white space-y-3">
         <div className="flex items-center justify-center space-x-3">
           <button
             onClick={() => handleStepClick(Math.max(0, currentStep - 1))}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
+            className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
             title="Previous Step"
           >
             <SkipBack className="w-4 h-4" />
@@ -124,7 +124,7 @@ export const BuildReplayBar: React.FC = () => {
           </button>
           <button
             onClick={() => handleStepClick(Math.min(steps.length - 1, currentStep + 1))}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
+            className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
             title="Next Step"
           >
             <SkipForward className="w-4 h-4" />
@@ -142,7 +142,7 @@ export const BuildReplayBar: React.FC = () => {
                   ? "bg-cyan-400 shadow-[0_0_8px_rgba(6,182,212,0.8)]"
                   : idx < currentStep
                   ? "bg-emerald-500/80"
-                  : "bg-slate-800"
+                  : "bg-slate-100"
               }`}
             />
           ))}
@@ -157,17 +157,17 @@ export const BuildReplayBar: React.FC = () => {
             onClick={() => handleStepClick(idx)}
             className={`p-4 rounded-2xl border transition-all cursor-pointer ${
               idx === currentStep
-                ? "border-cyan-400 bg-cyan-950/30 shadow-lg"
-                : "border-slate-800 bg-slate-850/40 hover:border-slate-700"
+                ? "border-cyan-400 bg-cyan-50 shadow-lg"
+                : "border-slate-200 bg-slate-850/40 hover:border-slate-300"
             }`}
           >
             <div className="flex items-center justify-between mb-1">
-              <span className={`text-xs font-bold ${idx === currentStep ? "text-cyan-300" : "text-white"}`}>
+              <span className={`text-xs font-bold ${idx === currentStep ? "text-cyan-800" : "text-slate-900"}`}>
                 {s.title}
               </span>
-              <span className="text-[10px] font-mono text-slate-500">Milestone #{idx + 1}</span>
+              <span className="text-[10px] font-mono text-slate-600">Milestone #{idx + 1}</span>
             </div>
-            <p className="text-xs text-slate-400">{s.desc}</p>
+            <p className="text-xs text-slate-600">{s.desc}</p>
           </div>
         ))}
       </div>

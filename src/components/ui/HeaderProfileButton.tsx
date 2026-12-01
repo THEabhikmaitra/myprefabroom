@@ -23,9 +23,9 @@ export const HeaderProfileButton: React.FC = () => {
       <Link
         href="/auth/signin"
         title="Sign in or view profile"
-        className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold text-xs inline-flex items-center space-x-1.5 transition"
+        className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 font-semibold text-xs inline-flex items-center space-x-1.5 transition"
       >
-        <User className="w-3.5 h-3.5 text-emerald-400" />
+        <User className="w-3.5 h-3.5 text-emerald-800" />
         <span className="hidden sm:inline">Sign In</span>
       </Link>
     );
@@ -49,7 +49,7 @@ export const HeaderProfileButton: React.FC = () => {
         onClick={() => setOpen((v) => !v)}
         aria-label="Account Profile"
         title={`Signed in as ${user.name || user.email}`}
-        className="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-semibold text-xs inline-flex items-center space-x-2 transition"
+        className="px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 font-semibold text-xs inline-flex items-center space-x-2 transition"
       >
         {user.image ? (
           <img
@@ -70,8 +70,8 @@ export const HeaderProfileButton: React.FC = () => {
 
       {open && (
         <div className="absolute right-0 top-full pt-1.5 z-50">
-          <div className="w-60 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-2 space-y-1 text-xs text-slate-200">
-            <div className="px-2.5 py-2 flex items-center gap-2.5 border-b border-slate-800 mb-1">
+          <div className="w-60 bg-white border border-slate-300 rounded-2xl shadow-2xl p-2 space-y-1 text-xs text-slate-800">
+            <div className="px-2.5 py-2 flex items-center gap-2.5 border-b border-slate-200 mb-1">
               {user.image ? (
                 <img
                   src={user.image}
@@ -85,16 +85,16 @@ export const HeaderProfileButton: React.FC = () => {
                 </div>
               )}
               <div className="min-w-0">
-                <div className="font-bold text-white truncate">{user.name || user.email}</div>
-                {user.email && <div className="text-[10px] text-slate-400 truncate">{user.email}</div>}
-                {user.role && <div className="text-[10px] font-mono text-emerald-400">{user.role}</div>}
+                <div className="font-bold text-slate-900 truncate">{user.name || user.email}</div>
+                {user.email && <div className="text-[10px] text-slate-600 truncate">{user.email}</div>}
+                {user.role && <div className="text-[10px] font-mono text-emerald-800">{user.role}</div>}
               </div>
             </div>
 
             <Link
               href="/profile"
               onClick={() => setOpen(false)}
-              className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-xl hover:bg-slate-800 text-emerald-300 font-semibold transition"
+              className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-xl hover:bg-slate-100 text-emerald-800 font-semibold transition"
             >
               <User className="w-3.5 h-3.5" />
               <span>My Profile</span>
@@ -103,9 +103,9 @@ export const HeaderProfileButton: React.FC = () => {
             <Link
               href="/"
               onClick={() => setOpen(false)}
-              className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-xl hover:bg-slate-800 transition"
+              className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-xl hover:bg-slate-100 transition"
             >
-              <Box className="w-3.5 h-3.5 text-cyan-400" />
+              <Box className="w-3.5 h-3.5 text-cyan-800" />
               <span>3D Studio Portal</span>
             </Link>
 
@@ -113,9 +113,9 @@ export const HeaderProfileButton: React.FC = () => {
               <Link
                 href="/vendor"
                 onClick={() => setOpen(false)}
-                className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-xl hover:bg-slate-800 transition"
+                className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-xl hover:bg-slate-100 transition"
               >
-                <Building2 className="w-3.5 h-3.5 text-amber-400" />
+                <Building2 className="w-3.5 h-3.5 text-amber-800" />
                 <span>Maker / Vendor Portal</span>
               </Link>
             )}
@@ -124,9 +124,9 @@ export const HeaderProfileButton: React.FC = () => {
               <Link
                 href="/admin"
                 onClick={() => setOpen(false)}
-                className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-xl hover:bg-slate-800 transition"
+                className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-xl hover:bg-slate-100 transition"
               >
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-800" />
                 <span>Admin Console</span>
               </Link>
             )}

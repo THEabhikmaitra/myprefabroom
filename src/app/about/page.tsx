@@ -83,32 +83,32 @@ const aboutSchema = {
 
 export default function AboutPage() {
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-200 font-sans">
+    <div className="min-h-screen bg-slate-50 text-slate-800 font-sans">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(aboutSchema) }}
       />
       <SiteHeader />
       <main className="max-w-3xl mx-auto px-4 sm:px-6 py-12 space-y-6">
-        <h1 className="text-3xl font-extrabold text-white">About MyPrefabRoom</h1>
-        <div className="flex flex-wrap gap-3 text-[11px] font-mono text-slate-400">
-          <span>Author: <strong className="text-slate-200">Arjun Mehta</strong></span>
+        <h1 className="text-3xl font-extrabold text-slate-900">About MyPrefabRoom</h1>
+        <div className="flex flex-wrap gap-3 text-[11px] font-mono text-slate-600">
+          <span>Author: <strong className="text-slate-800">Arjun Mehta</strong></span>
           <span>·</span>
-          <span>Reviewed by: <strong className="text-emerald-300">Dr. Priya Nair, PE</strong></span>
+          <span>Reviewed by: <strong className="text-emerald-800">Dr. Priya Nair, PE</strong></span>
           <span>·</span>
           <time dateTime={DATE_MODIFIED}>Updated {DATE_MODIFIED}</time>
         </div>
-        <p className="text-sm leading-7 text-slate-300">
+        <p className="text-sm leading-7 text-slate-700">
           MyPrefabRoom helps homeowners, remote professionals, and small business owners plan prefabricated studios, ADUs, garden rooms, and rooftop cabins interactively in 3D before speaking with manufacturers.
         </p>
-        <section className="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
-          <h2 className="text-base font-bold text-white">How We Verify Our Guides</h2>
-          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <section className="p-5 rounded-2xl bg-white border border-slate-200 space-y-3">
+          <h2 className="text-base font-bold text-slate-900">How We Verify Our Guides</h2>
+          <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
             Every cost, zoning, and structural guide we publish is checked against real manufacturer pricing and reviewed by a licensed structural engineer before going live. Always consult local licensed civil engineers and municipal authorities before construction.
           </p>
         </section>
-        <section className="p-5 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
-          <h2 className="text-base font-bold text-white">Our Team</h2>
+        <section className="p-5 rounded-2xl bg-white border border-slate-200 space-y-3">
+          <h2 className="text-base font-bold text-slate-900">Our Team</h2>
           <div className="space-y-3">
             <div className="flex items-start space-x-3">
               <img
@@ -116,12 +116,12 @@ export default function AboutPage() {
                 alt="Arjun Mehta"
                 width={40}
                 height={40}
-                className="w-10 h-10 rounded-full border border-emerald-500/40 object-cover shrink-0"
+                className="w-10 h-10 rounded-full border border-emerald-300 object-cover shrink-0"
               />
               <div>
-                <div className="font-semibold text-white text-sm">Arjun Mehta</div>
-                <div className="text-[11px] text-slate-400">Modular Construction Specialist &amp; 3D Design Lead • Content Author</div>
-                <div className="text-[11px] text-slate-400 mt-0.5">8 years designing prefab ADUs, rooftop portacabins, and steel-frame backyard studios across India, UK &amp; UAE markets.</div>
+                <div className="font-semibold text-slate-900 text-sm">Arjun Mehta</div>
+                <div className="text-[11px] text-slate-600">Modular Construction Specialist &amp; 3D Design Lead • Content Author</div>
+                <div className="text-[11px] text-slate-600 mt-0.5">8 years designing prefab ADUs, rooftop portacabins, and steel-frame backyard studios across India, UK &amp; UAE markets.</div>
               </div>
             </div>
             <div className="flex items-start space-x-3">
@@ -130,12 +130,12 @@ export default function AboutPage() {
                 alt="Dr. Priya Nair, PE"
                 width={40}
                 height={40}
-                className="w-10 h-10 rounded-full border border-cyan-500/40 object-cover shrink-0"
+                className="w-10 h-10 rounded-full border border-cyan-300 object-cover shrink-0"
               />
               <div>
-                <div className="font-semibold text-white text-sm">Dr. Priya Nair, PE</div>
-                <div className="text-[11px] text-slate-400">Licensed Structural &amp; Modular Building Reviewer • Technical Editor</div>
-                <div className="text-[11px] text-slate-400 mt-0.5">Structural engineering consultant with 14 years of review practice across IS 800, Eurocode 3, and AISC prefabricated steel systems.</div>
+                <div className="font-semibold text-slate-900 text-sm">Dr. Priya Nair, PE</div>
+                <div className="text-[11px] text-slate-600">Licensed Structural &amp; Modular Building Reviewer • Technical Editor</div>
+                <div className="text-[11px] text-slate-600 mt-0.5">Structural engineering consultant with 14 years of review practice across IS 800, Eurocode 3, and AISC prefabricated steel systems.</div>
               </div>
             </div>
           </div>

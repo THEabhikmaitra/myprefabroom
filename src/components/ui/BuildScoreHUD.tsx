@@ -27,7 +27,7 @@ export const BuildScoreHUD: React.FC = () => {
       <div className="fixed top-3 right-3 z-20 pointer-events-auto">
         <button
           onClick={() => setShowPurposePicker(true)}
-          className="px-4 py-2 bg-slate-950/80 backdrop-blur-xl border border-emerald-500/30 rounded-2xl shadow-xl text-xs font-semibold text-emerald-300 hover:bg-slate-900 transition"
+          className="px-4 py-2 bg-slate-50 backdrop-blur-xl border border-emerald-300 rounded-2xl shadow-xl text-xs font-semibold text-emerald-800 hover:bg-white transition"
         >
           Pick a room to see price →
         </button>
@@ -49,27 +49,27 @@ export const BuildScoreHUD: React.FC = () => {
 
   return (
     <div className="fixed top-3 right-3 z-20 flex flex-col items-end pointer-events-auto animate-in fade-in duration-300">
-      <div className="w-72 bg-slate-950/80 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl p-3.5 text-white transition-all duration-300">
+      <div className="w-72 bg-slate-50 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-3.5 text-slate-900 transition-all duration-300">
         {/* Header: Price Ticker + Item List */}
-        <div className="flex items-center justify-between border-b border-white/10 pb-2">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-2">
           <div>
-            <div className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+            <div className="text-[10px] font-bold tracking-wider text-slate-600 uppercase">
               True Landed Price (Incl. Tax + Transport)
             </div>
             <div className="flex items-baseline space-x-2">
-              <span className="text-xl font-black font-mono tracking-tight text-emerald-400">
+              <span className="text-xl font-black font-mono tracking-tight text-emerald-800">
                 ₹{bom.totalCost.toLocaleString("en-IN")}
               </span>
               <button
                 onClick={() => setActiveDrawer("bom")}
-                className="text-[11px] text-cyan-400 hover:text-cyan-300 underline transition"
+                className="text-[11px] text-cyan-800 hover:text-cyan-800 underline transition"
               >
                 Item List ({bom.items.length})
               </button>
             </div>
             <button
               onClick={() => setActiveDrawer("logistics")}
-              className="mt-1 inline-flex items-center space-x-1.5 text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 hover:bg-amber-500/25 transition"
+              className="mt-1 inline-flex items-center space-x-1.5 text-[10px] px-2 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-amber-800 hover:bg-amber-500/25 transition"
             >
               <span>
                 {logistics.condition === "NEW"
@@ -101,7 +101,7 @@ export const BuildScoreHUD: React.FC = () => {
           <button
             onClick={() => setIsExpanded(!isExpanded)}
             aria-label={isExpanded ? "Collapse summary" : "Expand summary"}
-            className="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-white/5 transition"
+            className="text-slate-600 hover:text-slate-900 p-1.5 rounded-lg hover:bg-slate-100 transition"
           >
             {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </button>
@@ -112,8 +112,8 @@ export const BuildScoreHUD: React.FC = () => {
             {/* Target Budget Bar */}
             <div>
               <div className="flex items-center justify-between text-[11px] mb-1">
-                <span className="flex items-center space-x-1 text-slate-300">
-                  <Target className="w-3 h-3 text-amber-400" />
+                <span className="flex items-center space-x-1 text-slate-700">
+                  <Target className="w-3 h-3 text-amber-800" />
                   <span>My Budget</span>
                 </span>
                 {isEditingBudget ? (
@@ -122,10 +122,10 @@ export const BuildScoreHUD: React.FC = () => {
                       type="text"
                       value={budgetInput}
                       onChange={(e) => setBudgetInput(e.target.value)}
-                      className="w-20 px-1.5 py-0.5 text-[10px] bg-slate-900 border border-slate-700 rounded text-right font-mono text-white"
+                      className="w-20 px-1.5 py-0.5 text-[10px] bg-white border border-slate-300 rounded text-right font-mono text-slate-900"
                       autoFocus
                     />
-                    <button type="submit" className="text-[10px] text-emerald-400 font-bold">
+                    <button type="submit" className="text-[10px] text-emerald-800 font-bold">
                       Save
                     </button>
                   </form>
@@ -135,14 +135,14 @@ export const BuildScoreHUD: React.FC = () => {
                       setBudgetInput(String(targetBudget));
                       setIsEditingBudget(true);
                     }}
-                    className="font-mono text-slate-200 hover:text-emerald-400 transition underline decoration-dotted"
+                    className="font-mono text-slate-800 hover:text-emerald-800 transition underline decoration-dotted"
                     title="Tap to change your budget"
                   >
                     ₹{(targetBudget / 100000).toFixed(1)}L
                   </button>
                 )}
               </div>
-              <div className="w-full bg-slate-900 rounded-full h-1.5 overflow-hidden border border-white/5">
+              <div className="w-full bg-white rounded-full h-1.5 overflow-hidden border border-slate-200">
                 <div
                   className={`h-full transition-all duration-500 rounded-full ${
                     isOverBudget ? "bg-amber-400" : "bg-emerald-500"
@@ -153,17 +153,17 @@ export const BuildScoreHUD: React.FC = () => {
             </div>
 
             {/* 3 Plain Comfort Gauges */}
-            <div className="grid grid-cols-3 gap-1.5 pt-1 border-t border-white/10">
+            <div className="grid grid-cols-3 gap-1.5 pt-1 border-t border-slate-200">
               {/* Coolness */}
-              <div className="bg-white/5 p-2 rounded-xl text-center border border-white/5">
-                <div className="flex items-center justify-center space-x-1 text-slate-300 mb-0.5">
-                  <Thermometer className="w-3 h-3 text-cyan-400" />
+              <div className="bg-slate-100 p-2 rounded-xl text-center border border-slate-200">
+                <div className="flex items-center justify-center space-x-1 text-slate-700 mb-0.5">
+                  <Thermometer className="w-3 h-3 text-cyan-800" />
                   <span className="text-[10px] font-semibold">Coolness</span>
                 </div>
-                <div className="text-sm font-black font-mono text-cyan-300">
+                <div className="text-sm font-black font-mono text-cyan-800">
                   {scores.thermalComfort}%
                 </div>
-                <div className="w-full bg-slate-900 h-1 rounded-full mt-1 overflow-hidden">
+                <div className="w-full bg-white h-1 rounded-full mt-1 overflow-hidden">
                   <div
                     className="bg-cyan-400 h-full rounded-full transition-all duration-500"
                     style={{ width: `${scores.thermalComfort}%` }}
@@ -172,15 +172,15 @@ export const BuildScoreHUD: React.FC = () => {
               </div>
 
               {/* Sunlight */}
-              <div className="bg-white/5 p-2 rounded-xl text-center border border-white/5">
-                <div className="flex items-center justify-center space-x-1 text-slate-300 mb-0.5">
-                  <Sun className="w-3 h-3 text-amber-400" />
+              <div className="bg-slate-100 p-2 rounded-xl text-center border border-slate-200">
+                <div className="flex items-center justify-center space-x-1 text-slate-700 mb-0.5">
+                  <Sun className="w-3 h-3 text-amber-800" />
                   <span className="text-[10px] font-semibold">Sunlight</span>
                 </div>
-                <div className="text-sm font-black font-mono text-amber-300">
+                <div className="text-sm font-black font-mono text-amber-800">
                   {scores.naturalDaylight}%
                 </div>
-                <div className="w-full bg-slate-900 h-1 rounded-full mt-1 overflow-hidden">
+                <div className="w-full bg-white h-1 rounded-full mt-1 overflow-hidden">
                   <div
                     className="bg-amber-400 h-full rounded-full transition-all duration-500"
                     style={{ width: `${scores.naturalDaylight}%` }}
@@ -189,15 +189,15 @@ export const BuildScoreHUD: React.FC = () => {
               </div>
 
               {/* Solar Save */}
-              <div className="bg-white/5 p-2 rounded-xl text-center border border-white/5">
-                <div className="flex items-center justify-center space-x-1 text-slate-300 mb-0.5">
-                  <Zap className="w-3 h-3 text-emerald-400" />
+              <div className="bg-slate-100 p-2 rounded-xl text-center border border-slate-200">
+                <div className="flex items-center justify-center space-x-1 text-slate-700 mb-0.5">
+                  <Zap className="w-3 h-3 text-emerald-800" />
                   <span className="text-[10px] font-semibold">Power Save</span>
                 </div>
-                <div className="text-sm font-black font-mono text-emerald-300">
+                <div className="text-sm font-black font-mono text-emerald-800">
                   {scores.ecoSolar}%
                 </div>
-                <div className="w-full bg-slate-900 h-1 rounded-full mt-1 overflow-hidden">
+                <div className="w-full bg-white h-1 rounded-full mt-1 overflow-hidden">
                   <div
                     className="bg-emerald-400 h-full rounded-full transition-all duration-500"
                     style={{ width: `${scores.ecoSolar}%` }}

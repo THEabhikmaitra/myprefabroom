@@ -43,24 +43,24 @@ export const PostEngagementBar: React.FC<PostEngagementBarProps> = ({
   const encTitle = encodeURIComponent(title);
 
   return (
-    <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+    <div className="p-3.5 rounded-2xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
       <div className="flex flex-wrap items-center gap-4">
-        <div className="inline-flex items-center space-x-1.5 text-slate-200 font-mono">
-          <Eye className="w-4 h-4 text-emerald-400" />
+        <div className="inline-flex items-center space-x-1.5 text-slate-800 font-mono">
+          <Eye className="w-4 h-4 text-emerald-800" />
           <span className="font-bold">{viewsCount.toLocaleString()}</span>
-          <span className="text-slate-400">views</span>
+          <span className="text-slate-600">views</span>
         </div>
 
-        <div className="inline-flex items-center space-x-1.5 text-slate-200 font-mono">
-          <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
+        <div className="inline-flex items-center space-x-1.5 text-slate-800 font-mono">
+          <Star className="w-4 h-4 text-amber-800 fill-amber-400" />
           <span className="font-bold">{ratingValue.toFixed(1)}</span>
-          <span className="text-slate-400">
+          <span className="text-slate-600">
             ({reviewCount} {reviewCount === 1 ? "verified review" : "verified reviews"})
           </span>
         </div>
 
-        <div className="inline-flex items-center space-x-1.5 text-slate-300 font-mono">
-          <Share2 className="w-3.5 h-3.5 text-cyan-400" />
+        <div className="inline-flex items-center space-x-1.5 text-slate-700 font-mono">
+          <Share2 className="w-3.5 h-3.5 text-cyan-800" />
           <span>{shares.toLocaleString()} shares</span>
         </div>
       </div>
@@ -69,21 +69,21 @@ export const PostEngagementBar: React.FC<PostEngagementBarProps> = ({
         <button
           type="button"
           onClick={() => openShare(`https://twitter.com/intent/tweet?text=${encTitle}&url=${encUrl}`)}
-          className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold transition"
+          className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold transition"
         >
           Share X
         </button>
         <button
           type="button"
           onClick={() => openShare(`https://www.linkedin.com/sharing/share-offsite/?url=${encUrl}`)}
-          className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold transition"
+          className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold transition"
         >
           LinkedIn
         </button>
         <button
           type="button"
           onClick={() => openShare(`https://wa.me/?text=${encTitle}%20${encUrl}`)}
-          className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold transition"
+          className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold transition"
         >
           WhatsApp
         </button>

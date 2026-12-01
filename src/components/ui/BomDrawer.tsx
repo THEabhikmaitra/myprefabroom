@@ -70,14 +70,14 @@ export const BomDrawer: React.FC = () => {
           </div>
           <div>
             <h2 className="text-sm font-bold text-slate-900">Your Room &amp; Cost List</h2>
-            <div className="text-[11px] text-slate-500">Simple breakdown ({bom.items.length} items)</div>
+            <div className="text-[11px] text-slate-600">Simple breakdown ({bom.items.length} items)</div>
           </div>
         </div>
         <button
           type="button"
           onClick={() => setActiveDrawer(null)}
           aria-label="Close list"
-          className="text-slate-500 hover:text-slate-900 p-1.5 rounded-xl hover:bg-slate-200/70 transition"
+          className="text-slate-600 hover:text-slate-900 p-1.5 rounded-xl hover:bg-slate-200/70 transition"
         >
           <X className="w-4 h-4" />
         </button>
@@ -87,7 +87,7 @@ export const BomDrawer: React.FC = () => {
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         <table className="w-full text-left text-xs border-collapse">
           <thead>
-            <tr className="border-b border-slate-200 text-slate-500 text-[10px] uppercase tracking-wider">
+            <tr className="border-b border-slate-200 text-slate-600 text-[10px] uppercase tracking-wider">
               <th className="pb-1.5 font-semibold">Item</th>
               <th className="pb-1.5 text-center font-semibold">Qty</th>
               <th className="pb-1.5 text-right font-semibold">Amount</th>
@@ -99,7 +99,7 @@ export const BomDrawer: React.FC = () => {
                 <td className="py-2 pr-2">
                   <div className="font-medium text-slate-900 leading-tight">{item.name}</div>
                   {item.brand && (
-                    <div className="text-[10px] text-slate-500">{item.brand}</div>
+                    <div className="text-[10px] text-slate-600">{item.brand}</div>
                   )}
                 </td>
                 <td className="py-2 text-center font-mono text-slate-600">{item.count}</td>

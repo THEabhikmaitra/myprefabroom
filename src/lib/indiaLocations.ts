@@ -132,7 +132,7 @@ export function haversineKm(lat1: number, lng1: number, lat2: number, lng2: numb
 export function estimateRoadDistanceKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const airKm = haversineKm(lat1, lng1, lat2, lng2);
   const roadKm = Math.round((airKm * 1.25) / 5) * 5;
-  return Math.max(15, Math.min(2500, roadKm));
+  return Math.max(15, Math.min(8000, roadKm));
 }
 
 export function resolveHubByCityName(cityName?: string | null): IndiaCityHub {

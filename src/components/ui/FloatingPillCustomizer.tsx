@@ -45,10 +45,10 @@ export const FloatingPillCustomizer: React.FC = () => {
     const defaultWinCode = windowsCatalog[0]?.code || "WINDOW_PANORAMIC";
 
     return (
-      <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 w-[95%] max-w-md bg-slate-950/90 backdrop-blur-xl border border-white/15 rounded-2xl shadow-2xl p-3.5 text-white animate-in fade-in slide-in-from-bottom-3 duration-200">
-        <div className="flex items-center justify-between border-b border-white/10 pb-1.5 mb-2.5">
+      <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 w-[95%] max-w-md bg-slate-50 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-3.5 text-slate-900 animate-in fade-in slide-in-from-bottom-3 duration-200">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-1.5 mb-2.5">
           <div className="flex items-center space-x-2">
-            <Layers className="w-4 h-4 text-emerald-400" />
+            <Layers className="w-4 h-4 text-emerald-800" />
             <h3 className="font-bold text-xs tracking-wide">
               {cabinMeta?.friendlyName || cabinMeta?.name || cabin.type}
             </h3>
@@ -56,13 +56,13 @@ export const FloatingPillCustomizer: React.FC = () => {
           <button
             onClick={() => setSelectedEntity(null)}
             aria-label="Close room editor"
-            className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/5 transition"
+            className="text-slate-600 hover:text-slate-900 p-1 rounded-lg hover:bg-slate-100 transition"
           >
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        <div className="text-[11px] text-slate-400 mb-1.5">Wall Paint / Finish</div>
+        <div className="text-[11px] text-slate-600 mb-1.5">Wall Paint / Finish</div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mb-2.5 max-h-24 overflow-y-auto">
           {finishes.map((f) => (
             <button
@@ -70,8 +70,8 @@ export const FloatingPillCustomizer: React.FC = () => {
               onClick={() => updateCabinFinish(cabin.id, f.code)}
               className={`flex items-center justify-center space-x-1.5 py-1.5 px-2 rounded-xl border text-xs font-medium transition active:scale-95 ${
                 cabin.wallFinish === f.code
-                  ? "border-emerald-400 bg-emerald-500/15 text-white"
-                  : "border-white/5 bg-white/5 text-slate-300 hover:border-white/15"
+                  ? "border-emerald-400 bg-emerald-50 text-slate-900"
+                  : "border-slate-200 bg-slate-100 text-slate-700 hover:border-slate-200"
               }`}
             >
               {f.iconUrl ? (
@@ -87,22 +87,22 @@ export const FloatingPillCustomizer: React.FC = () => {
           ))}
         </div>
 
-        <div className="flex items-center gap-1.5 pt-2 border-t border-white/10 text-xs">
+        <div className="flex items-center gap-1.5 pt-2 border-t border-slate-200 text-xs">
           <button
             onClick={() => addDoorToCabin(cabin.id, defaultDoorCode)}
-            className="flex-1 py-1.5 px-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition truncate text-center font-medium"
+            className="flex-1 py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-100 text-slate-800 border border-slate-200 transition truncate text-center font-medium"
           >
             + Door
           </button>
           <button
             onClick={() => addWindowToCabin(cabin.id, defaultWinCode)}
-            className="flex-1 py-1.5 px-2 rounded-lg bg-white/5 hover:bg-white/10 text-cyan-200 border border-white/10 transition truncate text-center font-medium"
+            className="flex-1 py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-100 text-cyan-800 border border-slate-200 transition truncate text-center font-medium"
           >
             + Window
           </button>
           <button
             onClick={() => addCabin(cabin.type, cabin.tier + 1, "top")}
-            className="flex-1 py-1.5 px-2 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-500/30 transition truncate text-center font-medium"
+            className="flex-1 py-1.5 px-2 rounded-lg bg-indigo-50 hover:bg-indigo-500/30 text-indigo-800 border border-indigo-300 transition truncate text-center font-medium"
           >
             + Floor #{cabin.tier + 2}
           </button>
@@ -126,15 +126,15 @@ export const FloatingPillCustomizer: React.FC = () => {
     const doorMeta = doorsCatalog.find((d) => d.code === door.type);
 
     return (
-      <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 w-[95%] max-w-sm bg-slate-950/90 backdrop-blur-xl border border-white/15 rounded-2xl shadow-2xl p-3.5 text-white animate-in fade-in slide-in-from-bottom-3 duration-200">
-        <div className="flex items-center justify-between border-b border-white/10 pb-1.5 mb-2">
+      <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 w-[95%] max-w-sm bg-slate-50 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-3.5 text-slate-900 animate-in fade-in slide-in-from-bottom-3 duration-200">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-1.5 mb-2">
           <h3 className="font-bold text-xs tracking-wide">
             {doorMeta?.friendlyName || doorMeta?.name || door.type}
           </h3>
           <button
             onClick={() => setSelectedEntity(null)}
             aria-label="Close door editor"
-            className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/5 transition"
+            className="text-slate-600 hover:text-slate-900 p-1 rounded-lg hover:bg-slate-100 transition"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -148,8 +148,8 @@ export const FloatingPillCustomizer: React.FC = () => {
                 onClick={() => updateDoor(cabin.id, door.id, { type: dc.code })}
                 className={`py-1 px-2 rounded-lg border text-[10px] font-semibold transition ${
                   door.type === dc.code
-                    ? "border-emerald-400 bg-emerald-500/20 text-emerald-200"
-                    : "border-white/5 bg-white/5 text-slate-300"
+                    ? "border-emerald-400 bg-emerald-50 text-emerald-800"
+                    : "border-slate-200 bg-slate-100 text-slate-700"
                 }`}
               >
                 {dc.friendlyName || dc.name}
@@ -166,8 +166,8 @@ export const FloatingPillCustomizer: React.FC = () => {
                 onClick={() => updateDoor(cabin.id, door.id, { glassType: g.code })}
                 className={`py-1.5 px-1 rounded-lg border text-[11px] font-medium transition truncate text-center ${
                   door.glassType === g.code
-                    ? "border-cyan-400 bg-cyan-500/20 text-cyan-200"
-                    : "border-white/5 bg-white/5 text-slate-300 hover:border-white/15"
+                    ? "border-cyan-400 bg-cyan-50 text-cyan-800"
+                    : "border-slate-200 bg-slate-100 text-slate-700 hover:border-slate-200"
                 }`}
               >
                 {g.friendlyName || g.name}
@@ -183,8 +183,8 @@ export const FloatingPillCustomizer: React.FC = () => {
               onClick={() => updateDoor(cabin.id, door.id, { frameMaterial: f.code })}
               className={`py-1.5 px-1 rounded-lg border text-[11px] font-medium transition truncate text-center ${
                 door.frameMaterial === f.code
-                  ? "border-cyan-400 bg-cyan-500/20 text-cyan-200"
-                  : "border-white/5 bg-white/5 text-slate-300 hover:border-white/15"
+                  ? "border-cyan-400 bg-cyan-50 text-cyan-800"
+                  : "border-slate-200 bg-slate-100 text-slate-700 hover:border-slate-200"
               }`}
             >
               {f.friendlyName || f.name}
@@ -192,20 +192,20 @@ export const FloatingPillCustomizer: React.FC = () => {
           ))}
         </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-white/10">
+        <div className="flex items-center justify-between pt-2 border-t border-slate-200">
           <div className="flex items-center space-x-1">
-            <span className="text-[11px] text-slate-400 mr-1">Slide:</span>
+            <span className="text-[11px] text-slate-600 mr-1">Slide:</span>
             <button
               onClick={() => nudgeSelectedEntity(-0.4, 0)}
               aria-label="Move door left"
-              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 transition"
+              className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-100 border border-slate-200 text-slate-800 transition"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={() => nudgeSelectedEntity(0.4, 0)}
               aria-label="Move door right"
-              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 transition"
+              className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-100 border border-slate-200 text-slate-800 transition"
             >
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
@@ -229,15 +229,15 @@ export const FloatingPillCustomizer: React.FC = () => {
     const winMeta = windowsCatalog.find((w) => w.code === win.type);
 
     return (
-      <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 w-[95%] max-w-sm bg-slate-950/90 backdrop-blur-xl border border-white/15 rounded-2xl shadow-2xl p-3.5 text-white animate-in fade-in slide-in-from-bottom-3 duration-200">
-        <div className="flex items-center justify-between border-b border-white/10 pb-1.5 mb-2">
+      <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 w-[95%] max-w-sm bg-slate-50 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-3.5 text-slate-900 animate-in fade-in slide-in-from-bottom-3 duration-200">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-1.5 mb-2">
           <h3 className="font-bold text-xs tracking-wide">
             {winMeta?.friendlyName || winMeta?.name || win.type}
           </h3>
           <button
             onClick={() => setSelectedEntity(null)}
             aria-label="Close window editor"
-            className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/5 transition"
+            className="text-slate-600 hover:text-slate-900 p-1 rounded-lg hover:bg-slate-100 transition"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -251,8 +251,8 @@ export const FloatingPillCustomizer: React.FC = () => {
                 onClick={() => updateWindow(cabin.id, win.id, { type: wc.code })}
                 className={`py-1 px-2 rounded-lg border text-[10px] font-semibold transition ${
                   win.type === wc.code
-                    ? "border-emerald-400 bg-emerald-500/20 text-emerald-200"
-                    : "border-white/5 bg-white/5 text-slate-300"
+                    ? "border-emerald-400 bg-emerald-50 text-emerald-800"
+                    : "border-slate-200 bg-slate-100 text-slate-700"
                 }`}
               >
                 {wc.friendlyName || wc.name}
@@ -268,8 +268,8 @@ export const FloatingPillCustomizer: React.FC = () => {
               onClick={() => updateWindow(cabin.id, win.id, { glassType: g.code })}
               className={`py-1.5 px-1 rounded-lg border text-[11px] font-medium transition truncate text-center ${
                 win.glassType === g.code
-                  ? "border-cyan-400 bg-cyan-500/20 text-cyan-200"
-                  : "border-white/5 bg-white/5 text-slate-300 hover:border-white/15"
+                  ? "border-cyan-400 bg-cyan-50 text-cyan-800"
+                  : "border-slate-200 bg-slate-100 text-slate-700 hover:border-slate-200"
               }`}
             >
               {g.friendlyName || g.name}
@@ -284,8 +284,8 @@ export const FloatingPillCustomizer: React.FC = () => {
               onClick={() => updateWindow(cabin.id, win.id, { frameMaterial: f.code })}
               className={`py-1.5 px-1 rounded-lg border text-[11px] font-medium transition truncate text-center ${
                 win.frameMaterial === f.code
-                  ? "border-cyan-400 bg-cyan-500/20 text-cyan-200"
-                  : "border-white/5 bg-white/5 text-slate-300 hover:border-white/15"
+                  ? "border-cyan-400 bg-cyan-50 text-cyan-800"
+                  : "border-slate-200 bg-slate-100 text-slate-700 hover:border-slate-200"
               }`}
             >
               {f.friendlyName || f.name}
@@ -293,20 +293,20 @@ export const FloatingPillCustomizer: React.FC = () => {
           ))}
         </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-white/10">
+        <div className="flex items-center justify-between pt-2 border-t border-slate-200">
           <div className="flex items-center space-x-1">
-            <span className="text-[11px] text-slate-400 mr-1">Slide:</span>
+            <span className="text-[11px] text-slate-600 mr-1">Slide:</span>
             <button
               onClick={() => nudgeSelectedEntity(-0.4, 0)}
               aria-label="Move window left"
-              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 transition"
+              className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-100 border border-slate-200 text-slate-800 transition"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={() => nudgeSelectedEntity(0.4, 0)}
               aria-label="Move window right"
-              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 transition"
+              className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-100 border border-slate-200 text-slate-800 transition"
             >
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
@@ -332,8 +332,8 @@ export const FloatingPillCustomizer: React.FC = () => {
     const finishesEq = def?.options?.finishes || [];
 
     return (
-      <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 w-[95%] max-w-md bg-slate-950/90 backdrop-blur-xl border border-white/15 rounded-2xl shadow-2xl p-3.5 text-white animate-in fade-in slide-in-from-bottom-3 duration-200">
-        <div className="flex items-center justify-between border-b border-white/10 pb-1.5 mb-2">
+      <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 w-[95%] max-w-md bg-slate-50 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-3.5 text-slate-900 animate-in fade-in slide-in-from-bottom-3 duration-200">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-1.5 mb-2">
           <div className="flex items-center space-x-2">
             {(def?.imageUrl || def?.iconUrl) ? (
               <img
@@ -342,7 +342,7 @@ export const FloatingPillCustomizer: React.FC = () => {
                 className="w-5 h-5 rounded object-cover"
               />
             ) : (
-              <Sliders className="w-3.5 h-3.5 text-amber-400" />
+              <Sliders className="w-3.5 h-3.5 text-amber-800" />
             )}
             <h3 className="font-bold text-xs tracking-wide">
               {def?.friendlyName || def?.name || eq.type}
@@ -351,7 +351,7 @@ export const FloatingPillCustomizer: React.FC = () => {
           <button
             onClick={() => setSelectedEntity(null)}
             aria-label="Close item editor"
-            className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/5 transition"
+            className="text-slate-600 hover:text-slate-900 p-1 rounded-lg hover:bg-slate-100 transition"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -359,7 +359,7 @@ export const FloatingPillCustomizer: React.FC = () => {
 
         {brands.length > 0 && (
           <>
-            <div className="text-[11px] text-slate-400 mb-1">Brand</div>
+            <div className="text-[11px] text-slate-600 mb-1">Brand</div>
             <div className="flex flex-wrap gap-1 mb-2">
               {brands.map((b) => (
                 <button
@@ -367,8 +367,8 @@ export const FloatingPillCustomizer: React.FC = () => {
                   onClick={() => updateEquipment(eq.id, { brand: b.name })}
                   className={`py-1 px-2.5 rounded-lg border text-[11px] font-medium transition ${
                     eq.brand === b.name
-                      ? "border-amber-400 bg-amber-500/20 text-amber-200"
-                      : "border-white/5 bg-white/5 text-slate-300 hover:border-white/15"
+                      ? "border-amber-400 bg-amber-50 text-amber-800"
+                      : "border-slate-200 bg-slate-100 text-slate-700 hover:border-slate-200"
                   }`}
                 >
                   {b.name}
@@ -380,7 +380,7 @@ export const FloatingPillCustomizer: React.FC = () => {
 
         {capacities.length > 0 && (
           <>
-            <div className="text-[11px] text-slate-400 mb-1">Size / Power</div>
+            <div className="text-[11px] text-slate-600 mb-1">Size / Power</div>
             <div className="flex flex-wrap gap-1 mb-2">
               {capacities.map((c) => (
                 <button
@@ -388,8 +388,8 @@ export const FloatingPillCustomizer: React.FC = () => {
                   onClick={() => updateEquipment(eq.id, { capacity: c.label })}
                   className={`py-1 px-2.5 rounded-lg border text-[11px] font-medium transition ${
                     eq.capacity === c.label
-                      ? "border-amber-400 bg-amber-500/20 text-amber-200"
-                      : "border-white/5 bg-white/5 text-slate-300 hover:border-white/15"
+                      ? "border-amber-400 bg-amber-50 text-amber-800"
+                      : "border-slate-200 bg-slate-100 text-slate-700 hover:border-slate-200"
                   }`}
                 >
                   {c.label.split("(")[0]}
@@ -401,7 +401,7 @@ export const FloatingPillCustomizer: React.FC = () => {
 
         {finishesEq.length > 0 && (
           <>
-            <div className="text-[11px] text-slate-400 mb-1">Finish / Color</div>
+            <div className="text-[11px] text-slate-600 mb-1">Finish / Color</div>
             <div className="flex flex-wrap gap-1 mb-2.5">
               {finishesEq.map((f) => (
                 <button
@@ -409,8 +409,8 @@ export const FloatingPillCustomizer: React.FC = () => {
                   onClick={() => updateEquipment(eq.id, { finish: f.label })}
                   className={`flex items-center space-x-1.5 py-1 px-2.5 rounded-lg border text-[11px] font-medium transition ${
                     eq.finish === f.label
-                      ? "border-amber-400 bg-amber-500/20 text-amber-200"
-                      : "border-white/5 bg-white/5 text-slate-300 hover:border-white/15"
+                      ? "border-amber-400 bg-amber-50 text-amber-800"
+                      : "border-slate-200 bg-slate-100 text-slate-700 hover:border-slate-200"
                   }`}
                 >
                   <span
@@ -424,39 +424,39 @@ export const FloatingPillCustomizer: React.FC = () => {
           </>
         )}
 
-        <div className="flex items-center justify-between pt-2 border-t border-white/10">
+        <div className="flex items-center justify-between pt-2 border-t border-slate-200">
           <div className="flex items-center space-x-1">
             <button
               onClick={() => nudgeSelectedEntity(-0.35, 0)}
               aria-label="Move left"
-              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 transition"
+              className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-100 border border-slate-200 text-slate-800 transition"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={() => nudgeSelectedEntity(0.35, 0)}
               aria-label="Move right"
-              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 transition"
+              className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-100 border border-slate-200 text-slate-800 transition"
             >
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={() => nudgeSelectedEntity(0, -0.35)}
               aria-label="Move back"
-              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 transition"
+              className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-100 border border-slate-200 text-slate-800 transition"
             >
               <ArrowUp className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={() => nudgeSelectedEntity(0, 0.35)}
               aria-label="Move forward"
-              className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 transition"
+              className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-100 border border-slate-200 text-slate-800 transition"
             >
               <ArrowDown className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={rotateSelectedEntity}
-              className="flex items-center space-x-1 px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-[11px] font-semibold text-cyan-200 transition ml-1"
+              className="flex items-center space-x-1 px-2.5 py-1.5 rounded-lg bg-cyan-50 hover:bg-cyan-500/25 border border-cyan-300 text-[11px] font-semibold text-cyan-800 transition ml-1"
             >
               <RotateCw className="w-3 h-3" />
               <span>Rotate</span>

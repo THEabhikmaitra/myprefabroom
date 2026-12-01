@@ -25,15 +25,15 @@ export const AdSenseSlot: React.FC<AdSenseSlotProps> = ({ slotId = "auto", label
   if (!client) {
     if (process.env.NODE_ENV === "production" || !isAdmin) return null;
     return (
-      <div className="my-6 py-3 px-4 rounded-xl border border-dashed border-slate-700 bg-slate-900/60 text-center text-[10px] text-slate-400 font-mono">
+      <div className="my-6 py-3 px-4 rounded-xl border border-dashed border-slate-300 bg-white text-center text-[10px] text-slate-600 font-mono">
         AdSense Responsive In-Article Slot ({label} • set NEXT_PUBLIC_ADSENSE_CLIENT in env when approved)
       </div>
     );
   }
 
   return (
-    <div className="my-6 overflow-hidden rounded-xl border border-slate-700/70 bg-slate-900/50 p-2">
-      <div className="text-[9px] uppercase tracking-wider text-slate-400 text-center mb-1">{label}</div>
+    <div className="my-6 overflow-hidden rounded-xl border border-slate-300 bg-white p-2">
+      <div className="text-[9px] uppercase tracking-wider text-slate-600 text-center mb-1">{label}</div>
       <ins
         className="adsbygoogle block"
         style={{ display: "block", textAlign: "center" }}

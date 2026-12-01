@@ -181,16 +181,16 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="w-full max-w-md bg-slate-900 border border-slate-700/80 rounded-3xl shadow-2xl overflow-hidden">
+      <div className="w-full max-w-md bg-white border border-slate-300 rounded-3xl shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-900/50">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-white">
           <div className="flex items-center space-x-2.5">
-            <div className="p-2 rounded-xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-400">
+            <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-500/25 text-emerald-800">
               <Save className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-white">Save & Share Your Room</h2>
-              <div className="text-[11px] text-slate-400">Send link to family or makers on WhatsApp</div>
+              <h2 className="text-sm font-bold text-slate-900">Save & Share Your Room</h2>
+              <div className="text-[11px] text-slate-600">Send link to family or makers on WhatsApp</div>
             </div>
           </div>
           <button
@@ -199,7 +199,7 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
               onClose();
             }}
             aria-label="Close save dialog"
-            className="text-slate-400 hover:text-white p-1.5 rounded-xl hover:bg-slate-800 transition"
+            className="text-slate-600 hover:text-slate-900 p-1.5 rounded-xl hover:bg-slate-100 transition"
           >
             <X className="w-4 h-4" />
           </button>
@@ -207,12 +207,12 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
 
         {savedSlug ? (
           <div className="p-6 space-y-4 text-center animate-in fade-in">
-            <div className="w-12 h-12 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 flex items-center justify-center mx-auto">
               <Check className="w-6 h-6" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-white">Your Room is Saved!</h3>
-              <p className="text-xs text-slate-400 mt-1">
+              <h3 className="text-base font-bold text-slate-900">Your Room is Saved!</h3>
+              <p className="text-xs text-slate-600 mt-1">
                 Share this link so anyone can view the 3D design and item prices.
               </p>
             </div>
@@ -233,21 +233,21 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
                 <button
                   type="button"
                   onClick={handleNativeShare}
-                  className="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs inline-flex items-center space-x-1.5 transition"
+                  className="px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 font-bold text-xs inline-flex items-center space-x-1.5 transition"
                 >
-                  <Share2 className="w-4 h-4 text-emerald-400" />
+                  <Share2 className="w-4 h-4 text-emerald-800" />
                   <span>Share</span>
                 </button>
               )}
             </div>
 
-            <div className="p-2.5 bg-slate-950 border border-slate-800 rounded-xl flex items-center justify-between text-xs font-mono">
-              <span className="truncate text-slate-300 pr-2">{shareableUrl}</span>
+            <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-xs font-mono">
+              <span className="truncate text-slate-700 pr-2">{shareableUrl}</span>
               <button
                 onClick={handleCopy}
-                className="flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-bold font-sans transition shrink-0"
+                className="flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 font-bold font-sans transition shrink-0"
               >
-                {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                {copied ? <Check className="w-3.5 h-3.5 text-emerald-800" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copied ? "Copied" : "Copy"}</span>
               </button>
             </div>
@@ -257,7 +257,7 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
                 href={`/design/${savedSlug}`}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition"
+                className="flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium transition"
               >
                 <span>View Summary</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -290,40 +290,40 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
             )}
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Name Your Room</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Name Your Room</label>
               <input
                 type="text"
                 required
                 placeholder="e.g. Terrace Guest Room"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-slate-800/80 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                className="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-300 rounded-xl text-xs text-slate-900 placeholder-slate-500 focus:outline-none focus:border-emerald-500"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1">Notes (Optional)</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Notes (Optional)</label>
               <textarea
                 rows={2}
                 placeholder="e.g. For 2nd floor roof, need delivery before summer..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full px-3.5 py-2 bg-slate-800/80 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                className="w-full px-3.5 py-2 bg-slate-100 border border-slate-300 rounded-xl text-xs text-slate-900 placeholder-slate-500 focus:outline-none focus:border-emerald-500"
               />
             </div>
 
-            <div className="flex items-center justify-between p-3 rounded-xl bg-slate-800/50 border border-slate-700/60">
+            <div className="flex items-center justify-between p-3 rounded-xl bg-slate-100 border border-slate-300">
               <div className="flex items-center space-x-2.5">
                 {isPublic ? (
-                  <Globe className="w-4 h-4 text-emerald-400" />
+                  <Globe className="w-4 h-4 text-emerald-800" />
                 ) : (
-                  <Lock className="w-4 h-4 text-slate-400" />
+                  <Lock className="w-4 h-4 text-slate-600" />
                 )}
                 <div>
-                  <div className="text-xs font-semibold text-white">
+                  <div className="text-xs font-semibold text-slate-900">
                     {isPublic ? "Shareable Link Enabled" : "Private Draft Only"}
                   </div>
-                  <div className="text-[10px] text-slate-400">
+                  <div className="text-[10px] text-slate-600">
                     {isPublic ? "Family & makers can open this link" : "Saved only for you"}
                   </div>
                 </div>
@@ -348,7 +348,7 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl text-xs text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                className="px-4 py-2 rounded-xl text-xs text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition"
               >
                 Cancel
               </button>

@@ -163,7 +163,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
 
           <div className={flyoutClass("brand")}>
               <div className="w-52 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-1.5 space-y-0.5 text-xs text-slate-700">
-                <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase">MyPrefabRoom</div>
+                <div className="px-3 py-1 text-[10px] font-bold text-slate-600 uppercase">MyPrefabRoom</div>
                 <button
                   type="button"
                   onClick={() => {
@@ -208,7 +208,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
 
           <div className={flyoutClass("env")}>
               <div className="w-52 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-1.5 space-y-0.5 text-xs text-slate-700">
-                <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase">Site &amp; Lighting</div>
+                <div className="px-3 py-1 text-[10px] font-bold text-slate-600 uppercase">Site &amp; Lighting</div>
                 {environments.map((env) => (
                   <button
                     key={env.id}
@@ -265,7 +265,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
 
           <div className={flyoutClass("build")}>
               <div className="w-56 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-1.5 space-y-0.5 text-xs text-slate-700">
-                <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase">Add Structure</div>
+                <div className="px-3 py-1 text-[10px] font-bold text-slate-600 uppercase">Add Structure</div>
                 {(cabinOptions.length > 0
                   ? cabinOptions
                   : [
@@ -358,7 +358,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
 
           <div className={flyoutClass("view")}>
               <div className="w-56 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-1.5 space-y-0.5 text-xs text-slate-700">
-                <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase">Camera &amp; Views</div>
+                <div className="px-3 py-1 text-[10px] font-bold text-slate-600 uppercase">Camera &amp; Views</div>
                 {cameraModes.map((cm) => {
                   const Icon = cm.icon;
                   return (
@@ -508,7 +508,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
               ) : (
                 <>
                   <div className="border-b border-slate-200 pb-2">
-                    <div className="text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                    <div className="text-[10px] font-bold tracking-wider text-slate-600 uppercase">
                       True Landed Price (Incl. Tax + Transport)
                     </div>
                     <div className="flex items-baseline justify-between gap-2 mt-0.5">
@@ -664,7 +664,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
 
           <div className={flyoutClass("save")}>
               <div className="w-48 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-1.5 space-y-0.5 text-xs text-slate-700">
-                <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase">Export &amp; Pricing</div>
+                <div className="px-3 py-1 text-[10px] font-bold text-slate-600 uppercase">Export &amp; Pricing</div>
                 <button
                   type="button"
                   onClick={() => {

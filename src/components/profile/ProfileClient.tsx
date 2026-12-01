@@ -255,18 +255,18 @@ export const ProfileClient: React.FC<{
 
   if (loading) {
     return (
-      <div className="py-20 flex items-center justify-center text-slate-400">
-        <Loader2 className="w-6 h-6 animate-spin text-emerald-400" />
+      <div className="py-20 flex items-center justify-center text-slate-600">
+        <Loader2 className="w-6 h-6 animate-spin text-emerald-800" />
       </div>
     );
   }
 
   if (unauth || !profile) {
     return (
-      <div className="max-w-md mx-auto my-16 p-8 rounded-3xl bg-slate-900 border border-slate-800 text-center space-y-4">
-        <UserIcon className="w-10 h-10 text-emerald-400 mx-auto" />
-        <h1 className="text-xl font-bold text-white">Sign in to view your profile</h1>
-        <p className="text-xs text-slate-400">
+      <div className="max-w-md mx-auto my-16 p-8 rounded-3xl bg-white border border-slate-200 text-center space-y-4">
+        <UserIcon className="w-10 h-10 text-emerald-800 mx-auto" />
+        <h1 className="text-xl font-bold text-slate-900">Sign in to view your profile</h1>
+        <p className="text-xs text-slate-600">
           Access saved 3D designs, download PDF spec sheets, and manage public visibility.
         </p>
         <Link
@@ -282,7 +282,7 @@ export const ProfileClient: React.FC<{
   return (
     <div className="space-y-8">
       {/* Profile Header & Basic Edit */}
-      <section className="p-6 rounded-3xl bg-slate-900 border border-slate-800 grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+      <section className="p-6 rounded-3xl bg-white border border-slate-200 grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="space-y-3">
           <div className="flex items-center space-x-3">
             {sessionUser?.image ? (
@@ -293,37 +293,37 @@ export const ProfileClient: React.FC<{
                 className="w-12 h-12 rounded-2xl object-cover border-2 border-emerald-400 shrink-0"
               />
             ) : (
-              <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-300 font-black text-lg shrink-0">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-300 flex items-center justify-center text-emerald-800 font-black text-lg shrink-0">
                 {(profile.name || profile.email)[0].toUpperCase()}
               </div>
             )}
             <div>
-              <h1 className="text-xl font-extrabold text-white">{profile.name || "My Profile"}</h1>
-              <div className="text-xs text-slate-400">{profile.email}</div>
+              <h1 className="text-xl font-extrabold text-slate-900">{profile.name || "My Profile"}</h1>
+              <div className="text-xs text-slate-600">{profile.email}</div>
             </div>
           </div>
           <div className="flex flex-wrap gap-2 text-[11px] font-mono">
-            <span className="px-2.5 py-1 rounded-full bg-slate-950 border border-slate-800 text-emerald-300">
+            <span className="px-2.5 py-1 rounded-full bg-slate-50 border border-slate-200 text-emerald-800">
               {profile.designs.length} Designs
             </span>
-            <span className="px-2.5 py-1 rounded-full bg-slate-950 border border-slate-800 text-cyan-300">
+            <span className="px-2.5 py-1 rounded-full bg-slate-50 border border-slate-200 text-cyan-800">
               {profile.xp} XP
             </span>
             {profile.role === "BUYER" && (
               <Link
                 href="/vendor"
-                className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 hover:bg-amber-500/25 font-semibold transition"
+                className="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-800 hover:bg-amber-500/25 font-semibold transition"
               >
                 Create Vendor Account
               </Link>
             )}
             {profile.role === "VENDOR" && (
-              <Link href="/vendor" className="px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 hover:underline">
+              <Link href="/vendor" className="px-2.5 py-1 rounded-full bg-cyan-50 border border-cyan-300 text-cyan-800 hover:underline">
                 Vendor Portal
               </Link>
             )}
             {profile.role === "ADMIN" && (
-              <Link href="/admin" className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 hover:underline">
+              <Link href="/admin" className="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-800 hover:underline">
                 Admin Console
               </Link>
             )}
@@ -332,23 +332,23 @@ export const ProfileClient: React.FC<{
 
         <form onSubmit={handleSaveProfile} className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
           <div>
-            <label className="block text-[11px] text-slate-400 mb-1">Display Name</label>
+            <label className="block text-[11px] text-slate-600 mb-1">Display Name</label>
             <input
               type="text"
               value={editName}
               onChange={(e) => setEditName(e.target.value)}
               placeholder="Your name"
-              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
             />
           </div>
           <div>
-            <label className="block text-[11px] text-slate-400 mb-1">Phone</label>
+            <label className="block text-[11px] text-slate-600 mb-1">Phone</label>
             <input
               type="text"
               value={editPhone}
               onChange={(e) => setEditPhone(e.target.value)}
               placeholder="+91 ..."
-              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900"
             />
           </div>
           <div className="flex items-center space-x-2">
@@ -360,7 +360,7 @@ export const ProfileClient: React.FC<{
               <Save className="w-3.5 h-3.5" />
               <span>{savingProfile ? "Saving..." : "Save Profile"}</span>
             </button>
-            {profileMsg && <span className="text-xs text-emerald-400">{profileMsg}</span>}
+            {profileMsg && <span className="text-xs text-emerald-800">{profileMsg}</span>}
           </div>
         </form>
       </section>
@@ -368,7 +368,7 @@ export const ProfileClient: React.FC<{
       {/* Saved Designs List */}
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-extrabold text-white">Saved Designs ({profile.designs.length})</h2>
+          <h2 className="text-lg font-extrabold text-slate-900">Saved Designs ({profile.designs.length})</h2>
           <Link
             href="/"
             className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-bold text-xs inline-flex items-center space-x-1.5"
@@ -379,8 +379,8 @@ export const ProfileClient: React.FC<{
         </div>
 
         {profile.designs.length === 0 ? (
-          <div className="p-10 rounded-3xl bg-slate-900 border border-slate-800 text-center space-y-3">
-            <p className="text-sm text-slate-300">No saved designs yet.</p>
+          <div className="p-10 rounded-3xl bg-white border border-slate-200 text-center space-y-3">
+            <p className="text-sm text-slate-700">No saved designs yet.</p>
             <Link
               href="/"
               className="inline-flex items-center px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs"
@@ -395,10 +395,10 @@ export const ProfileClient: React.FC<{
               return (
                 <div
                   key={design.id}
-                  className="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden flex flex-col justify-between"
+                  className="rounded-2xl bg-white border border-slate-200 overflow-hidden flex flex-col justify-between"
                 >
                   <div>
-                    <div className="relative h-40 bg-slate-950 border-b border-slate-800 flex items-center justify-center">
+                    <div className="relative h-40 bg-slate-50 border-b border-slate-200 flex items-center justify-center">
                       {design.previewImage ? (
                         <img
                           src={design.previewImage}
@@ -414,8 +414,8 @@ export const ProfileClient: React.FC<{
                         title="Toggle Public / Private"
                         className={`absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full text-[11px] font-bold inline-flex items-center space-x-1 border backdrop-blur-md transition ${
                           design.isPublic
-                            ? "bg-emerald-500/20 border-emerald-400/50 text-emerald-200"
-                            : "bg-slate-900/90 border-slate-700 text-slate-300"
+                            ? "bg-emerald-50 border-emerald-400/50 text-emerald-800"
+                            : "bg-white border-slate-300 text-slate-700"
                         }`}
                       >
                         {design.isPublic ? <Globe className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
@@ -425,45 +425,45 @@ export const ProfileClient: React.FC<{
 
                     <div className="p-4 space-y-2">
                       <div className="flex items-start justify-between gap-2">
-                        <h3 className="font-bold text-white text-sm line-clamp-1">{design.title}</h3>
+                        <h3 className="font-bold text-slate-900 text-sm line-clamp-1">{design.title}</h3>
                         {bom?.totalCost && (
-                          <span className="text-xs font-mono font-bold text-emerald-400 shrink-0">
+                          <span className="text-xs font-mono font-bold text-emerald-800 shrink-0">
                             ₹{Number(bom.totalCost).toLocaleString("en-IN")}
                           </span>
                         )}
                       </div>
                       {design.description && (
-                        <p className="text-xs text-slate-400 line-clamp-2">{design.description}</p>
+                        <p className="text-xs text-slate-600 line-clamp-2">{design.description}</p>
                       )}
 
-                      <div className="flex items-center gap-4 pt-1 text-[11px] font-mono text-slate-400">
+                      <div className="flex items-center gap-4 pt-1 text-[11px] font-mono text-slate-600">
                         <span className="inline-flex items-center space-x-1" title="Views">
-                          <Eye className="w-3.5 h-3.5 text-cyan-400" />
+                          <Eye className="w-3.5 h-3.5 text-cyan-800" />
                           <span>{design.viewCount}</span>
                         </span>
                         <span className="inline-flex items-center space-x-1" title="Shares">
-                          <Share2 className="w-3.5 h-3.5 text-emerald-400" />
+                          <Share2 className="w-3.5 h-3.5 text-emerald-800" />
                           <span>{design.shareCount}</span>
                         </span>
                         <span className="inline-flex items-center space-x-1" title="Remixes">
-                          <GitFork className="w-3.5 h-3.5 text-amber-400" />
+                          <GitFork className="w-3.5 h-3.5 text-amber-800" />
                           <span>{design.remixCount}</span>
                         </span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="px-4 py-3 bg-slate-950/60 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                     <div className="flex items-center space-x-1.5">
                       <Link
                         href={`/?design=${encodeURIComponent(design.slug)}`}
-                        className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold"
+                        className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-500/30 text-emerald-800 font-bold"
                       >
                         Open 3D
                       </Link>
                       <Link
                         href={`/design/${encodeURIComponent(design.slug)}`}
-                        className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold inline-flex items-center space-x-1"
+                        className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold inline-flex items-center space-x-1"
                         title="Open shareable design page"
                       >
                         <ExternalLink className="w-3 h-3" />
@@ -472,7 +472,7 @@ export const ProfileClient: React.FC<{
                       <button
                         type="button"
                         onClick={() => downloadDesignPdf(design, profile.name || profile.email)}
-                        className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold inline-flex items-center space-x-1"
+                        className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold inline-flex items-center space-x-1"
                         title="Download PDF Spec"
                       >
                         <Download className="w-3 h-3" />
@@ -481,17 +481,17 @@ export const ProfileClient: React.FC<{
                       <button
                         type="button"
                         onClick={() => handleShare(design)}
-                        className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold inline-flex items-center space-x-1"
+                        className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold inline-flex items-center space-x-1"
                         title="Copy Share Link"
                       >
-                        {copiedSlug === design.slug ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                        {copiedSlug === design.slug ? <Check className="w-3 h-3 text-emerald-800" /> : <Copy className="w-3 h-3" />}
                         <span>{copiedSlug === design.slug ? "Copied" : "Share"}</span>
                       </button>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleDelete(design)}
-                      className="p-1.5 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-500/10"
+                      className="p-1.5 rounded-lg text-slate-600 hover:text-red-400 hover:bg-red-500/10"
                       title="Delete design"
                     >
                       <Trash2 className="w-3.5 h-3.5" />

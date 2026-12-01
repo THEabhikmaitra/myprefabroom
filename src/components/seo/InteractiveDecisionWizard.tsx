@@ -58,23 +58,23 @@ export const InteractiveDecisionWizard: React.FC = () => {
   return (
     <section
       id="decision-wizard"
-      className="my-8 p-5 sm:p-6 rounded-3xl bg-slate-900 border border-cyan-500/35 space-y-5 shadow-sm"
+      className="my-8 p-5 sm:p-6 rounded-3xl bg-white border border-cyan-500/35 space-y-5 shadow-sm"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center space-x-2">
-          <Compass className="w-5 h-5 text-cyan-400" />
-          <h2 className="text-lg font-extrabold text-white">
+          <Compass className="w-5 h-5 text-cyan-800" />
+          <h2 className="text-lg font-extrabold text-slate-900">
             Interactive Prefab Room Selector (Get Instant Spec Match)
           </h2>
         </div>
-        <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-semibold">
+        <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 font-semibold">
           Zero Sign-Up Tool
         </span>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
         <div className="space-y-2">
-          <div className="font-bold text-slate-300">1. What are you building?</div>
+          <div className="font-bold text-slate-700">1. What are you building?</div>
           <div className="grid grid-cols-2 gap-2">
             {(
               [
@@ -90,8 +90,8 @@ export const InteractiveDecisionWizard: React.FC = () => {
                 onClick={() => setGoal(id)}
                 className={`p-2.5 rounded-xl border text-left font-semibold transition ${
                   goal === id
-                    ? "bg-emerald-500/20 border-emerald-400 text-white"
-                    : "bg-slate-950 border-slate-700 text-slate-200 hover:border-emerald-500/60 hover:text-white"
+                    ? "bg-emerald-50 border-emerald-400 text-slate-900"
+                    : "bg-slate-50 border-slate-300 text-slate-800 hover:border-emerald-500/60 hover:text-slate-900"
                 }`}
               >
                 {label}
@@ -101,7 +101,7 @@ export const InteractiveDecisionWizard: React.FC = () => {
         </div>
 
         <div className="space-y-2">
-          <div className="font-bold text-slate-300">2. What is your site constraint?</div>
+          <div className="font-bold text-slate-700">2. What is your site constraint?</div>
           <div className="grid grid-cols-2 gap-2">
             {(
               [
@@ -117,8 +117,8 @@ export const InteractiveDecisionWizard: React.FC = () => {
                 onClick={() => setConstraint(id)}
                 className={`p-2.5 rounded-xl border text-left font-semibold transition ${
                   constraint === id
-                    ? "bg-cyan-500/20 border-cyan-400 text-white"
-                    : "bg-slate-950 border-slate-700 text-slate-200 hover:border-cyan-400/60 hover:text-white"
+                    ? "bg-cyan-50 border-cyan-400 text-slate-900"
+                    : "bg-slate-50 border-slate-300 text-slate-800 hover:border-cyan-400/60 hover:text-slate-900"
                 }`}
               >
                 {label}
@@ -128,29 +128,29 @@ export const InteractiveDecisionWizard: React.FC = () => {
         </div>
       </div>
 
-      <div className="p-4 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-3">
+      <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
           <div>
-            <div className="text-[10px] text-slate-400 uppercase">Recommended Size</div>
-            <div className="font-bold text-white mt-0.5">{recommendation.size}</div>
+            <div className="text-[10px] text-slate-600 uppercase">Recommended Size</div>
+            <div className="font-bold text-slate-900 mt-0.5">{recommendation.size}</div>
           </div>
           <div>
-            <div className="text-[10px] text-slate-400 uppercase">Delivery Mode</div>
-            <div className="font-bold text-cyan-300 mt-0.5">{recommendation.delivery}</div>
+            <div className="text-[10px] text-slate-600 uppercase">Delivery Mode</div>
+            <div className="font-bold text-cyan-800 mt-0.5">{recommendation.delivery}</div>
           </div>
           <div>
-            <div className="text-[10px] text-slate-400 uppercase">Insulation &amp; Build</div>
-            <div className="font-bold text-slate-200 mt-0.5">{recommendation.insulation}</div>
+            <div className="text-[10px] text-slate-600 uppercase">Insulation &amp; Build</div>
+            <div className="font-bold text-slate-800 mt-0.5">{recommendation.insulation}</div>
           </div>
           <div>
-            <div className="text-[10px] text-slate-400 uppercase">Indicative Turnkey Budget</div>
-            <div className="font-bold font-mono text-emerald-400 mt-0.5">{recommendation.indiaRange}</div>
-            <div className="text-[10px] text-slate-400">{recommendation.globalRange}</div>
+            <div className="text-[10px] text-slate-600 uppercase">Indicative Turnkey Budget</div>
+            <div className="font-bold font-mono text-emerald-800 mt-0.5">{recommendation.indiaRange}</div>
+            <div className="text-[10px] text-slate-600">{recommendation.globalRange}</div>
           </div>
         </div>
 
-        <div className="pt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-[11px] text-amber-300 flex items-center space-x-1.5">
+        <div className="pt-2 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-[11px] text-amber-800 flex items-center space-x-1.5">
             <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
             <span>{recommendation.alert}</span>
           </div>

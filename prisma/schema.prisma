@@ -314,3 +314,19 @@ model SeoIndexingLog {
   response   String?
   createdAt  DateTime @default(now())
 }
+
+model GeoZoneCache {
+  id            String   @id @default(cuid())
+  countryCode   String
+  stateCode     String
+  citySlug      String
+  cityName      String
+  neighborhoods String   @default("[]")
+  source        String   @default("osm")
+  updatedAt     DateTime @updatedAt
+  createdAt     DateTime @default(now())
+
+  @@unique([countryCode, stateCode, citySlug])
+  @@index([countryCode, stateCode])
+  @@index([citySlug])
+}

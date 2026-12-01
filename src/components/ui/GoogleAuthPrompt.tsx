@@ -14,10 +14,10 @@ export const GoogleAuthPrompt: React.FC<GoogleAuthPromptProps> = ({
   description,
   onContinue,
 }) => (
-  <div className="p-3.5 rounded-xl bg-slate-800/80 border border-emerald-500/40 space-y-2.5">
+  <div className="p-3.5 rounded-xl bg-slate-100 border border-emerald-300 space-y-2.5">
     <div>
-      <div className="text-xs font-bold text-emerald-300">{title}</div>
-      <p className="text-[11px] text-slate-300 mt-0.5">{description}</p>
+      <div className="text-xs font-bold text-emerald-800">{title}</div>
+      <p className="text-[11px] text-slate-700 mt-0.5">{description}</p>
     </div>
     <button
       type="button"

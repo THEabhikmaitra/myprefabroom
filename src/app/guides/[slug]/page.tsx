@@ -132,7 +132,7 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
   const schemaReviewCount = Math.max(1, Number(productSchemaNode?.aggregateRating?.reviewCount || 1));
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans">
+    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans">
       {/* Unified JSON-LD Graph: WebPage + Speakable + ImageObject + Article/TechArticle + Product + BreadcrumbList + ItemList (Providers/Chapters/Related) + HowTo + FAQPage */}
       <script
         type="application/ld+json"
@@ -146,19 +146,19 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
           {/* COLUMN 1: Left Sticky Table of Contents */}
           <aside className="hidden lg:block lg:sticky lg:top-24 self-start max-h-[calc(100vh-7rem)] overflow-y-auto pr-1">
             {sections.length > 0 && (
-              <nav aria-label="Table of Contents" className="p-4 rounded-2xl bg-slate-900/90 border border-slate-700/70 space-y-3">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-300 flex items-center space-x-1.5">
-                  <BookOpen className="w-3.5 h-3.5 text-emerald-400" />
+              <nav aria-label="Table of Contents" className="p-4 rounded-2xl bg-white border border-slate-300 space-y-3">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center space-x-1.5">
+                  <BookOpen className="w-3.5 h-3.5 text-emerald-800" />
                   <span>On This Page ({sections.length})</span>
                 </div>
-                <ol className="space-y-1 text-xs text-slate-200">
+                <ol className="space-y-1 text-xs text-slate-800">
                   {sections.map((sec, idx) => (
                     <li key={sec.id}>
                       <a
                         href={`#${sec.id}`}
-                        className="flex items-start space-x-2 py-1.5 px-2 rounded-lg hover:bg-slate-800 hover:text-emerald-300 transition leading-snug"
+                        className="flex items-start space-x-2 py-1.5 px-2 rounded-lg hover:bg-slate-100 hover:text-emerald-800 transition leading-snug"
                       >
-                        <span className="font-mono text-[10px] text-slate-400 mt-0.5 shrink-0">
+                        <span className="font-mono text-[10px] text-slate-600 mt-0.5 shrink-0">
                           {String(idx + 1).padStart(2, "0")}
                         </span>
                         <span className="line-clamp-2">{sec.heading}</span>
@@ -166,10 +166,10 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
                     </li>
                   ))}
                   {faqClusters.size > 0 && (
-                    <li className="pt-1.5 border-t border-slate-800">
+                    <li className="pt-1.5 border-t border-slate-200">
                       <a
                         href="#faq"
-                        className="flex items-center justify-between py-1.5 px-2 rounded-lg hover:bg-slate-800 text-emerald-300 hover:text-emerald-200 transition font-semibold"
+                        className="flex items-center justify-between py-1.5 px-2 rounded-lg hover:bg-slate-100 text-emerald-800 hover:text-emerald-800 transition font-semibold"
                       >
                         <span>FAQs ({guide.faqs.length})</span>
                         <ArrowRight className="w-3 h-3" />
@@ -184,57 +184,57 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
           {/* COLUMN 2: Center Main Content Area */}
           <div className="min-w-0 space-y-8">
         {/* Breadcrumb */}
-        <nav className="text-xs text-slate-400 flex items-center space-x-2">
-          <Link href="/" className="hover:text-white">Home</Link>
+        <nav className="text-xs text-slate-600 flex items-center space-x-2">
+          <Link href="/" className="hover:text-slate-900">Home</Link>
           <span>/</span>
-          <Link href="/guides" className="hover:text-white">Guides</Link>
+          <Link href="/guides" className="hover:text-slate-900">Guides</Link>
           <span>/</span>
-          <span className="text-emerald-400 truncate">{guide.keyword}</span>
+          <span className="text-emerald-800 truncate">{guide.keyword}</span>
         </nav>
 
         {/* Title & E-E-A-T Disclosure Header */}
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-semibold">
+            <span className="px-2.5 py-1 rounded-full bg-cyan-50 border border-cyan-300 text-cyan-800 font-semibold">
               {guide.targetGeo} Buyer Guide
             </span>
-            <span className="px-2.5 py-1 rounded-full bg-slate-900 border border-slate-800 text-slate-300 inline-flex items-center space-x-1 font-mono">
-              <Clock className="w-3.5 h-3.5 text-emerald-400" />
+            <span className="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700 inline-flex items-center space-x-1 font-mono">
+              <Clock className="w-3.5 h-3.5 text-emerald-800" />
               <span>{guide.wordCount.toLocaleString()} words • {guide.readingMinutes} min read</span>
             </span>
             {guide.priceVerifiedDate && (
-              <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono">
+              <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 font-mono">
                 Prices Checked: {guide.priceVerifiedDate}
               </span>
             )}
           </div>
 
-          <h1 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight">
+          <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
             {guide.title}
           </h1>
 
-          <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex flex-wrap items-center justify-between gap-4 text-xs">
+          <div className="p-4 rounded-2xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-4 text-xs">
             <div className="flex items-center space-x-3">
               <img
                 src={getAuthorAvatarUrl(guide.authorName)}
                 alt={guide.authorName || "Author"}
                 width={44}
                 height={44}
-                className="w-11 h-11 rounded-full border-2 border-emerald-500/40 object-cover shrink-0"
+                className="w-11 h-11 rounded-full border-2 border-emerald-300 object-cover shrink-0"
               />
               <div className="space-y-1">
-                <div className="text-slate-300">
-                  By <strong className="text-white">{guide.authorName}</strong>{" "}
-                  <span className="text-slate-400">({guide.authorRole})</span>
+                <div className="text-slate-700">
+                  By <strong className="text-slate-900">{guide.authorName}</strong>{" "}
+                  <span className="text-slate-600">({guide.authorRole})</span>
                 </div>
                 {guide.reviewerName && (
-                  <div className="text-emerald-300 flex items-center space-x-1.5">
+                  <div className="text-emerald-800 flex items-center space-x-1.5">
                     <img
                       src={getAuthorAvatarUrl(guide.reviewerName)}
                       alt={guide.reviewerName}
                       width={20}
                       height={20}
-                      className="w-5 h-5 rounded-full border border-cyan-500/40 object-cover shrink-0"
+                      className="w-5 h-5 rounded-full border border-cyan-300 object-cover shrink-0"
                     />
                     <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                     <span>
@@ -244,7 +244,7 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
                 )}
               </div>
             </div>
-            <div className="text-[11px] text-slate-400 font-mono">
+            <div className="text-[11px] text-slate-600 font-mono">
               Verified{" "}
               {guide.reviewedAt
                 ? new Date(guide.reviewedAt).toLocaleDateString("en-US", {
@@ -267,22 +267,22 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
         </div>
 
         {/* AEO Direct-Answer Featured Snippet Box */}
-        <section className="p-5 sm:p-6 rounded-3xl bg-slate-900 border-2 border-emerald-500/40 space-y-2 shadow-sm">
-          <div className="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center space-x-1.5">
+        <section className="p-5 sm:p-6 rounded-3xl bg-white border-2 border-emerald-300 space-y-2 shadow-sm">
+          <div className="text-xs font-bold uppercase tracking-wider text-emerald-800 flex items-center space-x-1.5">
             <Sparkles className="w-3.5 h-3.5" />
             <span>Quick Summary</span>
           </div>
-          <p className="aeo-tldr-box text-sm sm:text-base text-white leading-relaxed font-medium">{guide.tldrAnswer}</p>
+          <p className="aeo-tldr-box text-sm sm:text-base text-slate-900 leading-relaxed font-medium">{guide.tldrAnswer}</p>
         </section>
 
         {/* Admin-Uploaded Original Diagrams / Hero Visuals */}
         {guide.guideImages?.length > 0 && (
           <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {guide.guideImages.map((img, idx) => (
-              <figure key={idx} className="rounded-2xl overflow-hidden border border-slate-800 bg-slate-900">
+              <figure key={idx} className="rounded-2xl overflow-hidden border border-slate-200 bg-white">
                 <img src={img.url} alt={img.alt || guide.title} className="w-full h-56 object-cover" />
                 {(img.caption || img.alt) && (
-                  <figcaption className="px-4 py-2.5 text-xs text-slate-400 border-t border-slate-800">
+                  <figcaption className="px-4 py-2.5 text-xs text-slate-600 border-t border-slate-200">
                     {img.caption || img.alt}
                   </figcaption>
                 )}
@@ -294,13 +294,13 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
         {/* GEO Key Verifiable Benchmarks */}
         {guide.keyStats?.length > 0 && (
           <section className="space-y-3">
-            <h2 className="text-lg font-bold text-white">Verified Engineering &amp; Cost Benchmarks</h2>
+            <h2 className="text-lg font-bold text-slate-900">Verified Engineering &amp; Cost Benchmarks</h2>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {guide.keyStats.map((st, idx) => (
-                <div key={idx} className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-700/70 space-y-1">
-                  <div className="text-[11px] text-slate-300">{st.label}</div>
-                  <div className="text-sm font-black font-mono text-emerald-300">{st.value}</div>
-                  <div className="text-[10px] text-slate-400">{st.context}</div>
+                <div key={idx} className="p-3.5 rounded-2xl bg-white border border-slate-300 space-y-1">
+                  <div className="text-[11px] text-slate-700">{st.label}</div>
+                  <div className="text-sm font-black font-mono text-emerald-800">{st.value}</div>
+                  <div className="text-[10px] text-slate-600">{st.context}</div>
                 </div>
               ))}
             </div>
@@ -309,10 +309,10 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
 
         {/* Ranking Methodology & Sponsorship Disclosure */}
         {guide.sponsorshipDisclosure && (
-          <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-start space-x-2.5 text-xs text-slate-300">
-            <Scale className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+          <div className="p-4 rounded-2xl bg-white border border-slate-200 flex items-start space-x-2.5 text-xs text-slate-700">
+            <Scale className="w-4 h-4 text-cyan-800 shrink-0 mt-0.5" />
             <div>
-              <strong className="text-white">Ranking &amp; Commercial Disclosure:</strong>{" "}
+              <strong className="text-slate-900">Ranking &amp; Commercial Disclosure:</strong>{" "}
               {guide.sponsorshipDisclosure}
             </div>
           </div>
@@ -323,15 +323,15 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
 
         {/* Mobile-only Collapsible Table of Contents */}
         {sections.length > 0 && (
-          <details className="lg:hidden p-4 rounded-2xl bg-slate-900/70 border border-slate-800">
-            <summary className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center space-x-1.5 cursor-pointer">
-              <BookOpen className="w-3.5 h-3.5 text-cyan-400" />
+          <details className="lg:hidden p-4 rounded-2xl bg-white border border-slate-200">
+            <summary className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center space-x-1.5 cursor-pointer">
+              <BookOpen className="w-3.5 h-3.5 text-cyan-800" />
               <span>Table of Contents ({sections.length} Chapters)</span>
             </summary>
-            <ol className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-slate-300 list-decimal list-inside">
+            <ol className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-slate-700 list-decimal list-inside">
               {sections.map((sec) => (
                 <li key={sec.id}>
-                  <a href={`#${sec.id}`} className="hover:text-emerald-400 transition">
+                  <a href={`#${sec.id}`} className="hover:text-emerald-800 transition">
                     {sec.heading}
                   </a>
                 </li>
@@ -347,7 +347,7 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
           {sections.map((sec, idx) => (
             <React.Fragment key={sec.id}>
               <section id={sec.id} className={`scroll-mt-24 space-y-3 pb-4${idx >= 2 ? " guide-lazy-section" : ""}`}>
-                <h2 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
+                <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
                   {String(idx + 1).padStart(2, "0")}. {sec.heading}
                 </h2>
                 <GuideMarkdownView markdown={sec.markdown} />
@@ -361,30 +361,30 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
 
         {/* Clustered AEO/GEO FAQ Bank */}
         {faqClusters.size > 0 && (
-          <section id="faq" className="guide-lazy-section p-6 rounded-3xl bg-slate-900 border border-slate-800 space-y-4">
+          <section id="faq" className="guide-lazy-section p-6 rounded-3xl bg-white border border-slate-200 space-y-4">
             <div>
-              <h2 className="text-xl sm:text-2xl font-extrabold text-white">
+              <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">
                 Frequently Asked Questions ({guide.faqs.length})
               </h2>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="text-xs text-slate-600 mt-1">
                 Answers organized by buying cost, structural safety, permits, insulation, delivery, and financing.
               </p>
             </div>
 
             {Array.from(faqClusters.entries()).map(([clusterName, items], cIdx) => (
-              <details key={clusterName} open={cIdx === 0} className="group rounded-2xl border border-slate-800 bg-slate-950/50 p-3.5">
-                <summary className="cursor-pointer flex items-center justify-between gap-2 text-sm font-bold text-cyan-300">
-                  <h3 className="inline text-sm font-bold text-cyan-300">
+              <details key={clusterName} open={cIdx === 0} className="group rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
+                <summary className="cursor-pointer flex items-center justify-between gap-2 text-sm font-bold text-cyan-800">
+                  <h3 className="inline text-sm font-bold text-cyan-800">
                     {clusterName} ({items.length})
                   </h3>
-                  <span className="text-[11px] font-mono text-slate-400 group-open:hidden">Expand</span>
-                  <span className="text-[11px] font-mono text-slate-400 hidden group-open:inline">Hide</span>
+                  <span className="text-[11px] font-mono text-slate-600 group-open:hidden">Expand</span>
+                  <span className="text-[11px] font-mono text-slate-600 hidden group-open:inline">Hide</span>
                 </summary>
                 <div className="mt-3 grid grid-cols-1 gap-2.5">
                   {items.map((faq, idx) => (
-                    <div key={idx} className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-1">
-                      <h4 className="text-xs sm:text-sm font-bold text-emerald-300">{faq.question}</h4>
-                      <p className="text-xs text-slate-300 leading-relaxed">{faq.answer}</p>
+                    <div key={idx} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+                      <h4 className="text-xs sm:text-sm font-bold text-emerald-800">{faq.question}</h4>
+                      <p className="text-xs text-slate-700 leading-relaxed">{faq.answer}</p>
                     </div>
                   ))}
                 </div>
@@ -396,21 +396,21 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
         {/* Hub-and-Spoke Related & Supporting Cluster Links */}
         {relatedGuides.length > 0 && (
           <section className="space-y-3">
-            <h2 className="text-lg font-bold text-white">Supporting Cost, Comparison &amp; Regional Guides</h2>
+            <h2 className="text-lg font-bold text-slate-900">Supporting Cost, Comparison &amp; Regional Guides</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {relatedGuides.map((rg) => (
                 <Link
                   key={rg.slug}
                   href={`/guides/${rg.slug}`}
-                  className="p-4 rounded-2xl bg-slate-900 border border-slate-800 hover:border-emerald-500/40 transition flex items-center justify-between gap-2"
+                  className="p-4 rounded-2xl bg-white border border-slate-200 hover:border-emerald-300 transition flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
-                    <div className="text-[10px] font-bold text-cyan-300">
+                    <div className="text-[10px] font-bold text-cyan-800">
                       {rg.targetGeo} Guide
                     </div>
-                    <div className="text-xs sm:text-sm font-bold text-white truncate">{rg.title}</div>
+                    <div className="text-xs sm:text-sm font-bold text-slate-900 truncate">{rg.title}</div>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <ArrowRight className="w-4 h-4 text-emerald-800 shrink-0" />
                 </Link>
               ))}
             </div>
@@ -418,23 +418,23 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
         )}
 
         {/* YMYL Engineering / Zoning / Financing Disclaimer */}
-        <section className="p-5 rounded-3xl bg-amber-500/10 border border-amber-500/30 space-y-2">
-          <div className="text-xs font-bold uppercase text-amber-300 flex items-center space-x-1.5">
+        <section className="p-5 rounded-3xl bg-amber-50 border border-amber-300 space-y-2">
+          <div className="text-xs font-bold uppercase text-amber-800 flex items-center space-x-1.5">
             <ShieldAlert className="w-4 h-4" />
             <span>Important Planning, Zoning &amp; Cost Notice</span>
           </div>
-          <p className="text-xs text-slate-300 leading-relaxed">{guide.ymylDisclaimer}</p>
+          <p className="text-xs text-slate-700 leading-relaxed">{guide.ymylDisclaimer}</p>
         </section>
 
         {/* Visible Verified Fabricators Directory (grounds LocalBusiness + ItemList JSON-LD) */}
         {guide.vendors?.length > 0 && (
-          <section id="vendors" className="guide-lazy-section p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-3">
+          <section id="vendors" className="guide-lazy-section p-5 rounded-3xl bg-white border border-slate-200 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm sm:text-base font-bold text-white flex items-center space-x-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+              <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center space-x-2">
+                <ShieldCheck className="w-4 h-4 text-emerald-800" />
                 <span>Benchmarked Fabricators &amp; Reference Tiers ({guide.vendors.length})</span>
               </h2>
-              <Link href="/vendor" className="text-xs font-semibold text-cyan-400 hover:underline">
+              <Link href="/vendor" className="text-xs font-semibold text-cyan-800 hover:underline">
                 Compare or List Workshop
               </Link>
             </div>
@@ -442,16 +442,16 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
               {guide.vendors.map((v, idx) => {
                 const hub = resolveHubForVendor(v.city, idx);
                 return (
-                  <div key={`${v.companyName}-${idx}`} className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-1.5 text-xs">
-                    <div className="font-bold text-white">{v.companyName}</div>
-                    <div className="text-[11px] text-cyan-300 font-mono">
+                  <div key={`${v.companyName}-${idx}`} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
+                    <div className="font-bold text-slate-900">{v.companyName}</div>
+                    <div className="text-[11px] text-cyan-800 font-mono">
                       {hub.city} ({hub.postalCode}) · {v.warrantyYears}yr Warranty
                     </div>
-                    <div className="text-[10px] text-slate-400">
+                    <div className="text-[10px] text-slate-600">
                       {hub.streetAddress} · {(v.phone && v.phone.trim()) || hub.telephone}
                     </div>
-                    <div className="text-[11px] text-slate-400 line-clamp-2">{v.bestSuitedFor}</div>
-                    <div className="pt-1 text-[11px] font-mono text-emerald-300">
+                    <div className="text-[11px] text-slate-600 line-clamp-2">{v.bestSuitedFor}</div>
+                    <div className="pt-1 text-[11px] font-mono text-emerald-800">
                       20ft: ₹{v.cabin20PriceInr.toLocaleString("en-IN")} | 40ft: ₹{v.cabin40PriceInr.toLocaleString("en-IN")}
                     </div>
                   </div>
@@ -463,20 +463,20 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
 
         {/* Authoritative External Citations */}
         {guide.citations?.length > 0 && (
-          <section className="p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-3">
-            <h2 className="text-sm font-bold text-white flex items-center space-x-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+          <section className="p-5 rounded-3xl bg-white border border-slate-200 space-y-3">
+            <h2 className="text-sm font-bold text-slate-900 flex items-center space-x-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-800" />
               <span>Building Code &amp; Authoritative Sources Cited</span>
             </h2>
-            <ul className="space-y-1.5 text-xs text-slate-400">
+            <ul className="space-y-1.5 text-xs text-slate-600">
               {guide.citations.map((c, idx) => (
                 <li key={idx}>
-                  <strong className="text-slate-200">{c.publisher} ({c.year}):</strong> {c.title} —{" "}
+                  <strong className="text-slate-800">{c.publisher} ({c.year}):</strong> {c.title} —{" "}
                   <a
                     href={c.reference}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-cyan-400 hover:underline font-mono"
+                    className="text-cyan-800 hover:underline font-mono"
                   >
                     {c.reference}
                   </a>
@@ -489,14 +489,14 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
 
           {/* COLUMN 3: Right Sticky Banner / CTA */}
           <aside className="lg:sticky lg:top-24 self-start space-y-5">
-            <div className="p-5 rounded-3xl bg-slate-900 border border-emerald-500/40 space-y-3 shadow-lg">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+            <div className="p-5 rounded-3xl bg-white border border-emerald-300 space-y-3 shadow-lg">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
                 Interactive 3D Studio
               </div>
-              <h2 className="text-base font-extrabold text-white leading-snug">
+              <h2 className="text-base font-extrabold text-slate-900 leading-snug">
                 Design Your Prefab Pod &amp; Get Live BOM Cost
               </h2>
-              <p className="text-xs text-slate-200 leading-relaxed">
+              <p className="text-xs text-slate-800 leading-relaxed">
                 Configure dimensions, insulation, windows, and electrical load in 3D, then request verified vendor quotes.
               </p>
               <Link
@@ -508,25 +508,25 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
               </Link>
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-700/70 space-y-2.5 text-xs">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
+            <div className="p-4 rounded-2xl bg-white border border-slate-300 space-y-2.5 text-xs">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-700">
                 Guide Quick Facts
               </div>
-              <div className="flex items-center justify-between text-slate-200">
+              <div className="flex items-center justify-between text-slate-800">
                 <span>Chapters</span>
-                <span className="font-mono font-bold text-white">{sections.length}</span>
+                <span className="font-mono font-bold text-slate-900">{sections.length}</span>
               </div>
-              <div className="flex items-center justify-between text-slate-200">
+              <div className="flex items-center justify-between text-slate-800">
                 <span>FAQs Answered</span>
-                <span className="font-mono font-bold text-emerald-300">{guide.faqs.length}</span>
+                <span className="font-mono font-bold text-emerald-800">{guide.faqs.length}</span>
               </div>
-              <div className="flex items-center justify-between text-slate-200">
+              <div className="flex items-center justify-between text-slate-800">
                 <span>Verified Vendors</span>
-                <span className="font-mono font-bold text-sky-300">{guide.vendors?.length || 0}</span>
+                <span className="font-mono font-bold text-sky-800">{guide.vendors?.length || 0}</span>
               </div>
               <Link
                 href="/guides"
-                className="pt-2 border-t border-slate-800 flex items-center justify-between text-emerald-300 hover:text-emerald-200 hover:underline font-semibold"
+                className="pt-2 border-t border-slate-200 flex items-center justify-between text-emerald-800 hover:text-emerald-800 hover:underline font-semibold"
               >
                 <span>Compare All Guides</span>
                 <ArrowRight className="w-3.5 h-3.5" />

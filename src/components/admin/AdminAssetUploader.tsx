@@ -41,9 +41,9 @@ export const AdminAssetUploader: React.FC<AdminAssetUploaderProps> = ({
 
   return (
     <div className="space-y-1.5">
-      <label className="block text-[11px] font-medium text-slate-400">{label}</label>
+      <label className="block text-[11px] font-medium text-slate-600">{label}</label>
       <div className="flex items-center space-x-2">
-        <div className="w-11 h-11 rounded-xl border border-slate-700 bg-slate-950 flex items-center justify-center overflow-hidden shrink-0">
+        <div className="w-11 h-11 rounded-xl border border-slate-300 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
           {value ? (
             <img src={value} alt={label} className="w-full h-full object-cover" />
           ) : (
@@ -67,9 +67,9 @@ export const AdminAssetUploader: React.FC<AdminAssetUploaderProps> = ({
               type="button"
               onClick={() => inputRef.current?.click()}
               disabled={uploading}
-              className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-white transition disabled:opacity-50"
+              className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-[11px] font-semibold text-slate-900 transition disabled:opacity-50"
             >
-              {uploading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Upload className="w-3 h-3 text-cyan-400" />}
+              {uploading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Upload className="w-3 h-3 text-cyan-800" />}
               <span>{uploading ? "Uploading..." : "Upload Image"}</span>
             </button>
 
@@ -90,7 +90,7 @@ export const AdminAssetUploader: React.FC<AdminAssetUploaderProps> = ({
             placeholder="or paste /uploads/catalog/... URL"
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            className="w-full px-2.5 py-1 bg-slate-950 border border-slate-800 rounded-lg text-[10px] font-mono text-slate-300"
+            className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg text-[10px] font-mono text-slate-700"
           />
         </div>
       </div>

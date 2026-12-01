@@ -61,15 +61,15 @@ export const SiteLogisticsDrawer: React.FC = () => {
   ];
 
   return (
-    <div className="fixed inset-y-0 right-0 z-40 w-full sm:w-[460px] bg-slate-900/95 backdrop-blur-xl border-l border-slate-700/80 shadow-2xl flex flex-col animate-in slide-in-from-right duration-300">
-      <div className="flex items-center justify-between p-5 border-b border-slate-800 bg-slate-900/60">
+    <div className="fixed inset-y-0 right-0 z-40 w-full sm:w-[460px] bg-white backdrop-blur-xl border-l border-slate-300 shadow-2xl flex flex-col animate-in slide-in-from-right duration-300">
+      <div className="flex items-center justify-between p-5 border-b border-slate-200 bg-white">
         <div className="flex items-center space-x-2.5">
-          <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400">
+          <div className="p-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-800">
             <Truck className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-white">2nd Hand, Delivery & Self-Pickup</h2>
-            <div className="text-[11px] text-slate-400">
+            <h2 className="text-base font-bold text-slate-900">2nd Hand, Delivery & Self-Pickup</h2>
+            <div className="text-[11px] text-slate-600">
               Set condition, floor height, narrow lane or self-pickup
             </div>
           </div>
@@ -77,7 +77,7 @@ export const SiteLogisticsDrawer: React.FC = () => {
         <button
           onClick={() => setActiveDrawer(null)}
           aria-label="Close site and transport drawer"
-          className="text-slate-400 hover:text-white p-2 rounded-xl hover:bg-slate-800 transition"
+          className="text-slate-600 hover:text-slate-900 p-2 rounded-xl hover:bg-slate-100 transition"
         >
           <X className="w-5 h-5" />
         </button>
@@ -93,17 +93,17 @@ export const SiteLogisticsDrawer: React.FC = () => {
                   al.severity === "warning"
                     ? "bg-red-950/35 border-red-500/50 text-red-200"
                     : al.severity === "success"
-                    ? "bg-emerald-950/30 border-emerald-500/40 text-emerald-200"
-                    : "bg-cyan-950/25 border-cyan-500/35 text-cyan-100"
+                    ? "bg-emerald-50 border-emerald-300 text-emerald-800"
+                    : "bg-cyan-50 border-cyan-500/35 text-cyan-100"
                 }`}
               >
                 <div className="font-bold flex items-center space-x-1.5">
                   {al.severity === "warning" ? (
                     <AlertTriangle className="w-4 h-4 text-red-400 shrink-0" />
                   ) : al.severity === "success" ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-800 shrink-0" />
                   ) : (
-                    <Info className="w-4 h-4 text-cyan-400 shrink-0" />
+                    <Info className="w-4 h-4 text-cyan-800 shrink-0" />
                   )}
                   <span>{al.title}</span>
                 </div>
@@ -117,7 +117,7 @@ export const SiteLogisticsDrawer: React.FC = () => {
                         updateLogistics({ insulationTier: "PUF_75MM_CANOPY" });
                       }
                     }}
-                    className="mt-1 px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white font-bold text-[11px] transition"
+                    className="mt-1 px-3 py-1 rounded-lg bg-slate-100 hover:bg-white/25 text-slate-900 font-bold text-[11px] transition"
                   >
                     {al.actionLabel} →
                   </button>
@@ -129,8 +129,8 @@ export const SiteLogisticsDrawer: React.FC = () => {
 
         {/* 1. New vs 2nd Hand Option */}
         <div className="space-y-2">
-          <div className="flex items-center space-x-1.5 text-xs font-bold text-white">
-            <Recycle className="w-4 h-4 text-emerald-400" />
+          <div className="flex items-center space-x-1.5 text-xs font-bold text-slate-900">
+            <Recycle className="w-4 h-4 text-emerald-800" />
             <span>1. Cabin Condition (New vs 2nd Hand)</span>
           </div>
           <div className="space-y-2">
@@ -140,23 +140,23 @@ export const SiteLogisticsDrawer: React.FC = () => {
                 onClick={() => updateLogistics({ condition: opt.id })}
                 className={`w-full text-left p-3 rounded-2xl border transition ${
                   logistics.condition === opt.id
-                    ? "border-emerald-400 bg-emerald-500/15"
-                    : "border-slate-800 bg-slate-850/50 hover:border-slate-700"
+                    ? "border-emerald-400 bg-emerald-50"
+                    : "border-slate-200 bg-slate-850/50 hover:border-slate-300"
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-white">{opt.title}</span>
+                  <span className="text-xs font-bold text-slate-900">{opt.title}</span>
                   <span
                     className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                       opt.id === "NEW"
-                        ? "bg-slate-800 text-slate-300"
-                        : "bg-emerald-500/20 text-emerald-300"
+                        ? "bg-slate-100 text-slate-700"
+                        : "bg-emerald-50 text-emerald-800"
                     }`}
                   >
                     {opt.tag}
                   </span>
                 </div>
-                <div className="text-[11px] text-slate-400 mt-0.5">{opt.desc}</div>
+                <div className="text-[11px] text-slate-600 mt-0.5">{opt.desc}</div>
               </button>
             ))}
           </div>
@@ -164,8 +164,8 @@ export const SiteLogisticsDrawer: React.FC = () => {
 
         {/* 2. Delivery vs Self-Pickup */}
         <div className="space-y-3">
-          <div className="flex items-center space-x-1.5 text-xs font-bold text-white">
-            <MapPin className="w-4 h-4 text-cyan-400" />
+          <div className="flex items-center space-x-1.5 text-xs font-bold text-slate-900">
+            <MapPin className="w-4 h-4 text-cyan-800" />
             <span>2. Delivery Method or Self-Pickup</span>
           </div>
 
@@ -176,15 +176,15 @@ export const SiteLogisticsDrawer: React.FC = () => {
                 onClick={() => updateLogistics({ deliveryMode: d.id })}
                 className={`w-full text-left p-3 rounded-2xl border transition ${
                   logistics.deliveryMode === d.id
-                    ? "border-cyan-400 bg-cyan-500/15"
-                    : "border-slate-800 bg-slate-850/50 hover:border-slate-700"
+                    ? "border-cyan-400 bg-cyan-50"
+                    : "border-slate-200 bg-slate-850/50 hover:border-slate-300"
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-white">{d.title}</span>
-                  <span className="text-[10px] font-semibold text-cyan-300">{d.tag}</span>
+                  <span className="text-xs font-bold text-slate-900">{d.title}</span>
+                  <span className="text-[10px] font-semibold text-cyan-800">{d.tag}</span>
                 </div>
-                <div className="text-[11px] text-slate-400 mt-0.5">{d.desc}</div>
+                <div className="text-[11px] text-slate-600 mt-0.5">{d.desc}</div>
               </button>
             ))}
           </div>
@@ -192,7 +192,7 @@ export const SiteLogisticsDrawer: React.FC = () => {
           {/* Floor, Road & Distance controls (only when Delivery is chosen) */}
           {logistics.deliveryMode !== "SELF_PICKUP" && (
             <div className="space-y-3 pt-1">
-              <div className="text-[11px] font-semibold text-slate-300">Placement Floor Level</div>
+              <div className="text-[11px] font-semibold text-slate-700">Placement Floor Level</div>
               <div className="grid grid-cols-3 gap-2 text-xs">
                 {floorLevels.map((fl) => (
                   <button
@@ -200,8 +200,8 @@ export const SiteLogisticsDrawer: React.FC = () => {
                     onClick={() => updateLogistics({ placementLevel: fl.id })}
                     className={`p-2 rounded-xl border text-center font-semibold transition ${
                       logistics.placementLevel === fl.id
-                        ? "border-cyan-400 bg-cyan-500/15 text-white"
-                        : "border-slate-800 bg-slate-850/40 text-slate-400"
+                        ? "border-cyan-400 bg-cyan-50 text-slate-900"
+                        : "border-slate-200 bg-slate-850/40 text-slate-600"
                     }`}
                   >
                     {fl.label}
@@ -214,8 +214,8 @@ export const SiteLogisticsDrawer: React.FC = () => {
                   onClick={() => updateLogistics({ roadWidth: "WIDE" })}
                   className={`p-2 rounded-xl border text-center font-semibold transition ${
                     logistics.roadWidth === "WIDE"
-                      ? "border-cyan-400 bg-cyan-500/15 text-white"
-                      : "border-slate-800 bg-slate-850/40 text-slate-400"
+                      ? "border-cyan-400 bg-cyan-50 text-slate-900"
+                      : "border-slate-200 bg-slate-850/40 text-slate-600"
                   }`}
                 >
                   Wide Road (&gt;14 ft)
@@ -224,8 +224,8 @@ export const SiteLogisticsDrawer: React.FC = () => {
                   onClick={() => updateLogistics({ roadWidth: "NARROW" })}
                   className={`p-2 rounded-xl border text-center font-semibold transition ${
                     logistics.roadWidth === "NARROW"
-                      ? "border-amber-400 bg-amber-500/15 text-amber-200"
-                      : "border-slate-800 bg-slate-850/40 text-slate-400"
+                      ? "border-amber-400 bg-amber-50 text-amber-800"
+                      : "border-slate-200 bg-slate-850/40 text-slate-600"
                   }`}
                 >
                   Narrow Lane (&lt;12 ft)
@@ -234,8 +234,8 @@ export const SiteLogisticsDrawer: React.FC = () => {
                   onClick={() => updateLogistics({ overheadClearance: "CLEAR" })}
                   className={`p-2 rounded-xl border text-center font-semibold transition ${
                     (logistics.overheadClearance || "CLEAR") === "CLEAR"
-                      ? "border-cyan-400 bg-cyan-500/15 text-white"
-                      : "border-slate-800 bg-slate-850/40 text-slate-400"
+                      ? "border-cyan-400 bg-cyan-50 text-slate-900"
+                      : "border-slate-200 bg-slate-850/40 text-slate-600"
                   }`}
                 >
                   Clear Open Sky
@@ -244,18 +244,18 @@ export const SiteLogisticsDrawer: React.FC = () => {
                   onClick={() => updateLogistics({ overheadClearance: "WIRES_OR_GATE" })}
                   className={`p-2 rounded-xl border text-center font-semibold transition ${
                     logistics.overheadClearance === "WIRES_OR_GATE"
-                      ? "border-amber-400 bg-amber-500/15 text-amber-200"
-                      : "border-slate-800 bg-slate-850/40 text-slate-400"
+                      ? "border-amber-400 bg-amber-50 text-amber-800"
+                      : "border-slate-200 bg-slate-850/40 text-slate-600"
                   }`}
                 >
                   Low Wires / Gate
                 </button>
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-slate-950/60 border border-slate-800 space-y-2.5">
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
                 <div className="flex justify-between text-xs">
-                  <span className="text-slate-300">Distance from Factory Yard</span>
-                  <span className="font-mono font-bold text-amber-400">{logistics.distanceKm} km</span>
+                  <span className="text-slate-700">Distance from Factory Yard</span>
+                  <span className="font-mono font-bold text-amber-800">{logistics.distanceKm} km</span>
                 </div>
                 <ExactLocationPicker compact />
                 <input
@@ -274,8 +274,8 @@ export const SiteLogisticsDrawer: React.FC = () => {
 
         {/* 3. Indian Summer & Monsoon Roof Shield */}
         <div className="space-y-2">
-          <div className="flex items-center space-x-1.5 text-xs font-bold text-white">
-            <ThermometerSnowflake className="w-4 h-4 text-cyan-400" />
+          <div className="flex items-center space-x-1.5 text-xs font-bold text-slate-900">
+            <ThermometerSnowflake className="w-4 h-4 text-cyan-800" />
             <span>3. Summer Heat & Monsoon Protection</span>
           </div>
           <div className="grid grid-cols-1 gap-2">
@@ -285,32 +285,32 @@ export const SiteLogisticsDrawer: React.FC = () => {
                 onClick={() => updateLogistics({ insulationTier: ins.id })}
                 className={`flex items-center justify-between p-3 rounded-xl border text-xs transition ${
                   logistics.insulationTier === ins.id
-                    ? "border-cyan-400 bg-cyan-500/15 text-white font-bold"
-                    : "border-slate-800 bg-slate-850/40 text-slate-300 hover:border-slate-700"
+                    ? "border-cyan-400 bg-cyan-50 text-slate-900 font-bold"
+                    : "border-slate-200 bg-slate-850/40 text-slate-700 hover:border-slate-300"
                 }`}
               >
                 <span>{ins.title}</span>
-                <span className="font-mono text-emerald-400">{ins.costLabel}</span>
+                <span className="font-mono text-emerald-800">{ins.costLabel}</span>
               </button>
             ))}
           </div>
         </div>
 
         {/* Breakdown Box */}
-        <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2 text-xs">
-          <div className="flex items-center space-x-1.5 font-bold text-white pb-1 border-b border-slate-800">
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+          <div className="flex items-center space-x-1.5 font-bold text-slate-900 pb-1 border-b border-slate-200">
+            <ShieldCheck className="w-4 h-4 text-emerald-800" />
             <span>Logistics & Site Estimate</span>
           </div>
-          <div className="flex justify-between text-slate-400">
+          <div className="flex justify-between text-slate-600">
             <span>
               {logistics.deliveryMode === "SELF_PICKUP"
                 ? "Self-Pickup at Maker Gate"
                 : `Transport (${logistics.distanceKm} km)`}
             </span>
-            <span className="font-mono text-white">₹{calc.transportCost.toLocaleString("en-IN")}</span>
+            <span className="font-mono text-slate-900">₹{calc.transportCost.toLocaleString("en-IN")}</span>
           </div>
-          <div className="flex justify-between text-slate-400">
+          <div className="flex justify-between text-slate-600">
             <span>
               {logistics.deliveryMode === "SELF_PICKUP"
                 ? "Site Crane / Assembly"
@@ -322,13 +322,13 @@ export const SiteLogisticsDrawer: React.FC = () => {
                 ? "1st / 2nd Floor Crane"
                 : "Ground Hydra Crane"}
             </span>
-            <span className="font-mono text-white">
+            <span className="font-mono text-slate-900">
               ₹{calc.craneOrAssemblyCost.toLocaleString("en-IN")}
             </span>
           </div>
-          <div className="flex justify-between text-slate-400">
+          <div className="flex justify-between text-slate-600">
             <span>Site Plinth / Grid + Heat Insulation</span>
-            <span className="font-mono text-white">
+            <span className="font-mono text-slate-900">
               ₹{calc.foundationOrCanopyCost.toLocaleString("en-IN")}
             </span>
           </div>
@@ -336,7 +336,7 @@ export const SiteLogisticsDrawer: React.FC = () => {
       </div>
 
       {/* Bottom CTA to Submit Exact Address & Contact for Actual Final Quote */}
-      <div className="p-4 border-t border-slate-800 bg-slate-900/90">
+      <div className="p-4 border-t border-slate-200 bg-white">
         <button
           onClick={() => setActiveDrawer("quotes")}
           className="w-full flex items-center justify-center space-x-2 py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-bold text-xs transition shadow-lg"

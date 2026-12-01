@@ -164,7 +164,7 @@ export default async function PublicDesignPage({ params }: Props) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans pb-16">
+    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans pb-16">
       {/* JSON-LD Script Tag for Crawlers */}
       <script
         type="application/ld+json"
@@ -177,11 +177,11 @@ export default async function PublicDesignPage({ params }: Props) {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs">
+            <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs">
               <CheckCircle className="w-3.5 h-3.5" />
               <span>Public Verified Specification</span>
             </span>
-            <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs font-mono">
+            <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-800 text-xs font-mono">
               <ShieldCheck className="w-3.5 h-3.5" />
               <span>
                 {designReview.ratingValue.toFixed(1)}/5 ({designReview.reviewCount}{" "}
@@ -194,45 +194,45 @@ export default async function PublicDesignPage({ params }: Props) {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Main 3D Interactive Viewport */}
           <div className="lg:col-span-2 space-y-4">
-            <div className="relative w-full h-[480px] bg-slate-900 rounded-3xl overflow-hidden border border-slate-800 shadow-2xl">
+            <div className="relative w-full h-[480px] bg-white rounded-3xl overflow-hidden border border-slate-200 shadow-2xl">
               <DesignViewer3D scene={sceneData} />
 
-              <div className="absolute top-4 left-4 z-10 px-3 py-1.5 rounded-xl bg-slate-900/80 backdrop-blur-md border border-slate-700/80 text-xs text-white flex items-center space-x-2">
+              <div className="absolute top-4 left-4 z-10 px-3 py-1.5 rounded-xl bg-white backdrop-blur-md border border-slate-300 text-xs text-slate-900 flex items-center space-x-2">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 <span>Live Interactive WebGL Preview</span>
               </div>
             </div>
 
             {/* Title & Metadata Strip */}
-            <div className="p-6 rounded-3xl bg-slate-900/50 border border-slate-800 space-y-3">
+            <div className="p-6 rounded-3xl bg-white border border-slate-200 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h1 className="text-2xl font-bold text-white tracking-tight">{design.title}</h1>
-                <div className="text-2xl font-mono font-bold text-emerald-400">
+                <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{design.title}</h1>
+                <div className="text-2xl font-mono font-bold text-emerald-800">
                   ₹{bomData.totalCost?.toLocaleString("en-IN")}
                 </div>
               </div>
 
-              <p className="text-sm text-slate-300 leading-relaxed">{design.description}</p>
+              <p className="text-sm text-slate-700 leading-relaxed">{design.description}</p>
 
               {/* Creator & Live Counter Pills */}
-              <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-800/80 text-xs text-slate-400">
+              <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-200 text-xs text-slate-600">
                 <div className="flex items-center space-x-1.5">
-                  <span className="text-slate-500">Architect:</span>
-                  <span className="text-slate-200 font-medium">{design.user.name || "Anonymous Creator"}</span>
+                  <span className="text-slate-600">Architect:</span>
+                  <span className="text-slate-800 font-medium">{design.user.name || "Anonymous Creator"}</span>
                 </div>
                 <span>•</span>
                 <div className="flex items-center space-x-1">
-                  <Eye className="w-3.5 h-3.5 text-cyan-400" />
+                  <Eye className="w-3.5 h-3.5 text-cyan-800" />
                   <span>{design.viewCount} views</span>
                 </div>
                 <span>•</span>
                 <div className="flex items-center space-x-1">
-                  <GitFork className="w-3.5 h-3.5 text-amber-400" />
+                  <GitFork className="w-3.5 h-3.5 text-amber-800" />
                   <span>{design.remixCount} forks / remixes</span>
                 </div>
                 <span>•</span>
                 <div className="flex items-center space-x-1">
-                  <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                  <Calendar className="w-3.5 h-3.5 text-slate-600" />
                   <span>{new Date(design.createdAt).toLocaleDateString()}</span>
                 </div>
               </div>
@@ -242,8 +242,8 @@ export default async function PublicDesignPage({ params }: Props) {
           {/* Right Sidebar: Quick Actions & Version History */}
           <div className="space-y-6">
             {/* Action Box */}
-            <div className="p-6 rounded-3xl bg-slate-900 border border-slate-800 shadow-xl space-y-4">
-              <h2 className="text-sm font-bold text-white uppercase tracking-wider text-slate-400">
+            <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-xl space-y-4">
+              <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider text-slate-600">
                 Architectural Actions
               </h2>
 
@@ -251,32 +251,32 @@ export default async function PublicDesignPage({ params }: Props) {
 
               <Link
                 href={`/?load=${design.slug}`}
-                className="w-full flex items-center justify-center space-x-2 py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-medium text-xs transition border border-slate-700"
+                className="w-full flex items-center justify-center space-x-2 py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 font-medium text-xs transition border border-slate-300"
               >
                 <span>Open in 3D Configurator Studio</span>
               </Link>
             </div>
 
             {/* Version History List */}
-            <div className="p-6 rounded-3xl bg-slate-900 border border-slate-800 shadow-xl space-y-3">
+            <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-xl space-y-3">
               <div className="flex items-center space-x-2">
-                <Layers className="w-4 h-4 text-cyan-400" />
-                <h3 className="text-sm font-bold text-white">Version Commit Timeline</h3>
+                <Layers className="w-4 h-4 text-cyan-800" />
+                <h3 className="text-sm font-bold text-slate-900">Version Commit Timeline</h3>
               </div>
 
               <div className="space-y-2 pt-2">
                 {design.versions.map((ver) => (
                   <div
                     key={ver.id}
-                    className="p-3 rounded-xl bg-slate-800/40 border border-slate-700/60 text-xs space-y-1"
+                    className="p-3 rounded-xl bg-slate-100 border border-slate-300 text-xs space-y-1"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-bold text-emerald-400 font-mono">v{ver.versionNumber}</span>
-                      <span className="text-[10px] text-slate-500 font-mono">
+                      <span className="font-bold text-emerald-800 font-mono">v{ver.versionNumber}</span>
+                      <span className="text-[10px] text-slate-600 font-mono">
                         {new Date(ver.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                       </span>
                     </div>
-                    <div className="text-slate-300">{ver.commitNote}</div>
+                    <div className="text-slate-700">{ver.commitNote}</div>
                   </div>
                 ))}
               </div>
@@ -285,14 +285,14 @@ export default async function PublicDesignPage({ params }: Props) {
         </div>
 
         {/* Crawlable Technical Specification & BOM Table (SEO Master) */}
-        <div className="mt-8 p-6 sm:p-8 rounded-3xl bg-slate-900 border border-slate-800 shadow-xl space-y-6">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+        <div className="mt-8 p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-xl space-y-6">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-4">
             <div>
-              <h2 className="text-lg font-bold text-white flex items-center space-x-2">
-                <FileSpreadsheet className="w-5 h-5 text-emerald-400" />
+              <h2 className="text-lg font-bold text-slate-900 flex items-center space-x-2">
+                <FileSpreadsheet className="w-5 h-5 text-emerald-800" />
                 <span>Crawlable Bill of Materials & Technical Spec Sheet</span>
               </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-600 mt-0.5">
                 Full manufacturing schedule with itemized quantities and verified unit pricing
               </p>
             </div>
@@ -301,7 +301,7 @@ export default async function PublicDesignPage({ params }: Props) {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-slate-800 text-slate-400 uppercase tracking-wider text-[11px]">
+                <tr className="border-b border-slate-200 text-slate-600 uppercase tracking-wider text-[11px]">
                   <th className="py-3 px-2">Line Item Code</th>
                   <th className="py-3 px-2">Description / Component</th>
                   <th className="py-3 px-2">Classification</th>
@@ -311,16 +311,16 @@ export default async function PublicDesignPage({ params }: Props) {
                   <th className="py-3 px-2 text-right">Extended Total (INR)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60 text-slate-200">
+              <tbody className="divide-y divide-slate-800/60 text-slate-800">
                 {bomData.items?.map((item: any, idx: number) => (
-                  <tr key={idx} className="hover:bg-slate-800/30">
-                    <td className="py-3 px-2 font-mono text-cyan-400">{item.code}</td>
-                    <td className="py-3 px-2 font-medium text-white">{item.name}</td>
-                    <td className="py-3 px-2 text-slate-400">{item.category}</td>
-                    <td className="py-3 px-2 text-slate-300">{item.brand || "Standard Modular"}</td>
+                  <tr key={idx} className="hover:bg-slate-100">
+                    <td className="py-3 px-2 font-mono text-cyan-800">{item.code}</td>
+                    <td className="py-3 px-2 font-medium text-slate-900">{item.name}</td>
+                    <td className="py-3 px-2 text-slate-600">{item.category}</td>
+                    <td className="py-3 px-2 text-slate-700">{item.brand || "Standard Modular"}</td>
                     <td className="py-3 px-2 text-center font-mono">{item.count}</td>
                     <td className="py-3 px-2 text-right font-mono">₹{item.unitPrice?.toLocaleString("en-IN")}</td>
-                    <td className="py-3 px-2 text-right font-mono font-bold text-emerald-400">
+                    <td className="py-3 px-2 text-right font-mono font-bold text-emerald-800">
                       ₹{item.total?.toLocaleString("en-IN")}
                     </td>
                   </tr>
@@ -330,18 +330,18 @@ export default async function PublicDesignPage({ params }: Props) {
           </div>
 
           {/* Pricing Totals Card */}
-          <div className="max-w-sm ml-auto p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-2 text-xs">
-            <div className="flex justify-between text-slate-400">
+          <div className="max-w-sm ml-auto p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+            <div className="flex justify-between text-slate-600">
               <span>Fabrication Subtotal</span>
-              <span className="font-mono text-slate-200">₹{bomData.subtotal?.toLocaleString("en-IN")}</span>
+              <span className="font-mono text-slate-800">₹{bomData.subtotal?.toLocaleString("en-IN")}</span>
             </div>
-            <div className="flex justify-between text-slate-400">
+            <div className="flex justify-between text-slate-600">
               <span>GST Prefab Levy (18%)</span>
-              <span className="font-mono text-slate-200">₹{bomData.tax?.toLocaleString("en-IN")}</span>
+              <span className="font-mono text-slate-800">₹{bomData.tax?.toLocaleString("en-IN")}</span>
             </div>
-            <div className="pt-2 border-t border-slate-800 flex justify-between text-sm font-bold">
-              <span className="text-white">Total Negotiated Base</span>
-              <span className="font-mono text-emerald-400">₹{bomData.totalCost?.toLocaleString("en-IN")}</span>
+            <div className="pt-2 border-t border-slate-200 flex justify-between text-sm font-bold">
+              <span className="text-slate-900">Total Negotiated Base</span>
+              <span className="font-mono text-emerald-800">₹{bomData.totalCost?.toLocaleString("en-IN")}</span>
             </div>
           </div>
         </div>

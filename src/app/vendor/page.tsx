@@ -28,6 +28,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { DEFAULT_VENDOR_LOGISTICS } from "@/lib/logisticsEngine";
+import { GlobalLocationSelect } from "@/components/geo/GlobalLocationSelect";
 import { VendorLogisticsSettings } from "@/types";
 
 type VendorTab = "leads" | "rates" | "factory";
@@ -348,37 +349,37 @@ export default function VendorPortalPage() {
       Boolean(signedInUser) && signedInUser?.role !== "ADMIN" && authStatusCode === 403;
 
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
-        <div className="max-w-lg w-full p-6 sm:p-7 rounded-3xl bg-slate-900 border border-slate-800 space-y-5 shadow-2xl">
+      <div className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center p-4">
+        <div className="max-w-lg w-full p-6 sm:p-7 rounded-3xl bg-white border border-slate-200 space-y-5 shadow-2xl">
           <div className="flex items-center justify-between gap-3">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition"
+              className="inline-flex items-center gap-1.5 text-xs text-slate-600 hover:text-slate-900 transition"
             >
-              <ArrowLeft className="w-3.5 h-3.5 text-emerald-400" />
+              <ArrowLeft className="w-3.5 h-3.5 text-emerald-800" />
               <span>3D Studio</span>
             </Link>
             {signedInUser?.email && (
-              <span className="px-2.5 py-1 rounded-full bg-slate-950 border border-slate-800 text-[11px] text-slate-300 truncate max-w-[230px]">
+              <span className="px-2.5 py-1 rounded-full bg-slate-50 border border-slate-200 text-[11px] text-slate-700 truncate max-w-[230px]">
                 {signedInUser.email}
               </span>
             )}
           </div>
 
           {sessionStatus === "loading" ? (
-            <div className="py-10 flex flex-col items-center justify-center gap-3 text-slate-400 text-xs">
-              <Loader2 className="w-6 h-6 animate-spin text-amber-400" />
+            <div className="py-10 flex flex-col items-center justify-center gap-3 text-slate-600 text-xs">
+              <Loader2 className="w-6 h-6 animate-spin text-amber-800" />
               <span>Checking Maker Portal access...</span>
             </div>
           ) : canSelfRegisterVendor ? (
             <form onSubmit={handleCreateVendorAccount} className="space-y-4">
               <div className="flex items-start gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-300 text-amber-800 flex items-center justify-center shrink-0">
                   <Building2 className="w-5 h-5" />
                 </div>
                 <div>
-                  <h1 className="text-lg font-bold text-white">Create Your Vendor / Maker Account</h1>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <h1 className="text-lg font-bold text-slate-900">Create Your Vendor / Maker Account</h1>
+                  <p className="text-xs text-slate-600 mt-0.5">
                     Upgrade your account to publish prefab factory rates, lead times, and receive buyer quote requests.
                   </p>
                 </div>
@@ -392,7 +393,7 @@ export default function VendorPortalPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div className="sm:col-span-2">
-                  <label className="block text-[11px] text-slate-400 mb-1">Factory / Brand Name *</label>
+                  <label className="block text-[11px] text-slate-600 mb-1">Factory / Brand Name *</label>
                   <input
                     type="text"
                     required
@@ -400,69 +401,74 @@ export default function VendorPortalPage() {
                     placeholder="e.g. Bharat Modular Cabins Pvt Ltd"
                     value={regCompanyName}
                     onChange={(e) => setRegCompanyName(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-500 focus:outline-none focus:border-amber-500"
                   />
                 </div>
-                <div>
-                  <label className="block text-[11px] text-slate-400 mb-1">City / Manufacturing Hub *</label>
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] text-slate-600 mb-1">City / Manufacturing Hub *</label>
+                  <GlobalLocationSelect
+                    compact
+                    label="Pick Factory Country / State / City / Locality"
+                    onSelect={(loc) => setRegCity(loc.formattedCity)}
+                  />
                   <input
                     type="text"
                     required
                     minLength={2}
-                    placeholder="e.g. Pune, Maharashtra"
+                    placeholder="e.g. Pune, Maharashtra, IN or Austin, Texas, US"
                     value={regCity}
                     onChange={(e) => setRegCity(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-500 focus:outline-none focus:border-amber-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-400 mb-1">Phone / WhatsApp</label>
+                  <label className="block text-[11px] text-slate-600 mb-1">Phone / WhatsApp</label>
                   <input
                     type="tel"
                     placeholder="e.g. +91 98765 43210"
                     value={regPhone}
                     onChange={(e) => setRegPhone(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-500 focus:outline-none focus:border-amber-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-slate-400 mb-1">Business Contact Email</label>
+                  <label className="block text-[11px] text-slate-600 mb-1">Business Contact Email</label>
                   <input
                     type="email"
                     placeholder="factory@company.com"
                     value={regContactEmail}
                     onChange={(e) => setRegContactEmail(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-500 focus:outline-none focus:border-amber-500"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">Dispatch Days</label>
+                    <label className="block text-[11px] text-slate-600 mb-1">Dispatch Days</label>
                     <input
                       type="number"
                       min={1}
                       max={180}
                       value={regLeadDays}
                       onChange={(e) => setRegLeadDays(Math.max(1, Number(e.target.value) || 10))}
-                      className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-amber-500"
+                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:border-amber-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">Warranty (Yrs)</label>
+                    <label className="block text-[11px] text-slate-600 mb-1">Warranty (Yrs)</label>
                     <input
                       type="number"
                       min={1}
                       max={25}
                       value={regWarrantyYears}
                       onChange={(e) => setRegWarrantyYears(Math.max(1, Number(e.target.value) || 5))}
-                      className="w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-white focus:outline-none focus:border-amber-500"
+                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:border-amber-500"
                     />
                   </div>
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-[11px] text-slate-400 leading-relaxed">
-                New maker profiles start with <span className="text-amber-300 font-semibold">PENDING</span> verification. You can configure unit rate cards right away; buyers see your live quotes once Admin approves your factory.
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600 leading-relaxed">
+                New maker profiles start with <span className="text-amber-800 font-semibold">PENDING</span> verification. You can configure unit rate cards right away; buyers see your live quotes once Admin approves your factory.
               </div>
 
               <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -477,7 +483,7 @@ export default function VendorPortalPage() {
                 <button
                   type="button"
                   onClick={() => signOut({ callbackUrl: "/vendor" })}
-                  className="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold inline-flex items-center gap-1.5"
+                  className="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span>Switch Account</span>
@@ -486,11 +492,11 @@ export default function VendorPortalPage() {
             </form>
           ) : (
             <div className="text-center space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-300 text-amber-800 flex items-center justify-center mx-auto">
                 <Lock className="w-6 h-6" />
               </div>
-              <h1 className="text-lg font-bold text-white">Maker / Vendor Portal</h1>
-              <p className="text-xs text-slate-400">{authError}</p>
+              <h1 className="text-lg font-bold text-slate-900">Maker / Vendor Portal</h1>
+              <p className="text-xs text-slate-600">{authError}</p>
               <div className="flex flex-wrap justify-center gap-2 pt-2">
                 {isUnauthenticated ? (
                   <button
@@ -511,7 +517,7 @@ export default function VendorPortalPage() {
                 )}
                 <Link
                   href="/"
-                  className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-200 text-xs font-semibold"
+                  className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-semibold"
                 >
                   3D Studio
                 </Link>
@@ -524,25 +530,25 @@ export default function VendorPortalPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans pb-16">
+    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans pb-16">
       {/* Top Bar */}
-      <header className="border-b border-slate-800 bg-slate-900/85 backdrop-blur-md sticky top-0 z-30">
+      <header className="border-b border-slate-200 bg-white backdrop-blur-md sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center space-x-3">
             <a
               href="/"
-              className="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white transition"
+              className="p-2 rounded-xl bg-slate-100 text-slate-700 hover:text-slate-900 transition"
               title="Back to 3D Studio"
             >
               <ArrowLeft className="w-4 h-4" />
             </a>
             <div className="flex items-center space-x-2">
-              <Building2 className="w-5 h-5 text-amber-400" />
+              <Building2 className="w-5 h-5 text-amber-800" />
               <div>
-                <h1 className="text-sm sm:text-base font-bold text-white leading-tight">
+                <h1 className="text-sm sm:text-base font-bold text-slate-900 leading-tight">
                   {companyName || "Maker & Vendor Console"}
                 </h1>
-                <div className="text-[10px] text-slate-400 hidden sm:block">
+                <div className="text-[10px] text-slate-600 hidden sm:block">
                   Manage live buyer quotes, factory pricing & featured ad rank
                 </div>
               </div>
@@ -555,7 +561,7 @@ export default function VendorPortalPage() {
                 aria-label="Select vendor account"
                 value={selectedVendorId}
                 onChange={(e) => handleVendorSwitch(e.target.value)}
-                className="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white font-semibold focus:outline-none focus:border-amber-400"
+                className="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-300 text-xs text-slate-900 font-semibold focus:outline-none focus:border-amber-400"
               >
                 {allVendors.map((v) => (
                   <option key={v.id} value={v.id}>
@@ -577,7 +583,7 @@ export default function VendorPortalPage() {
             <button
               type="button"
               onClick={() => signOut({ callbackUrl: "/auth/signin" })}
-              className="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white transition"
+              className="p-2 rounded-xl bg-slate-100 text-slate-600 hover:text-slate-900 transition"
               title="Sign Out"
             >
               <LogOut className="w-4 h-4" />
@@ -588,8 +594,8 @@ export default function VendorPortalPage() {
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
         {profile && profile.approvalStatus !== "APPROVED" && (
-          <div className="p-4 rounded-2xl bg-amber-950/40 border border-amber-500/40 text-xs text-amber-200 flex items-center space-x-2.5">
-            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-xs text-amber-800 flex items-center space-x-2.5">
+            <AlertTriangle className="w-4 h-4 text-amber-800 shrink-0" />
             <span>
               <strong>Account Status: {profile.approvalStatus}.</strong> You can pre-configure your rate cards and logistics now. Buyers will see your quotes once Admin approves your factory.
               {profile.approvalNotes ? ` Note: ${profile.approvalNotes}` : ""}
@@ -597,9 +603,9 @@ export default function VendorPortalPage() {
           </div>
         )}
         {statusMessage && (
-          <div className="p-3.5 rounded-2xl bg-slate-900 border border-emerald-500/50 text-xs text-emerald-300 font-medium flex items-center justify-between">
+          <div className="p-3.5 rounded-2xl bg-white border border-emerald-500/50 text-xs text-emerald-800 font-medium flex items-center justify-between">
             <span>{statusMessage}</span>
-            <button onClick={() => setStatusMessage(null)} className="text-slate-400 hover:text-white px-2">
+            <button onClick={() => setStatusMessage(null)} className="text-slate-600 hover:text-slate-900 px-2">
               ×
             </button>
           </div>
@@ -607,55 +613,55 @@ export default function VendorPortalPage() {
 
         {/* Top Fabricator KPI Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800">
-            <div className="text-[11px] text-slate-400 font-medium">Open Customer Leads</div>
+          <div className="p-4 rounded-2xl bg-white border border-slate-200">
+            <div className="text-[11px] text-slate-600 font-medium">Open Customer Leads</div>
             <div className="flex items-baseline justify-between mt-1">
-              <span className="text-2xl font-black font-mono text-emerald-400">{pendingLeadCount}</span>
-              <span className="text-[11px] text-slate-400 font-mono">
+              <span className="text-2xl font-black font-mono text-emerald-800">{pendingLeadCount}</span>
+              <span className="text-[11px] text-slate-600 font-mono">
                 ₹{(pipelineTotal / 100000).toFixed(1)}L pipeline
               </span>
             </div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800">
-            <div className="text-[11px] text-slate-400 font-medium">Sample 160 sq.ft Room Quote</div>
+          <div className="p-4 rounded-2xl bg-white border border-slate-200">
+            <div className="text-[11px] text-slate-600 font-medium">Sample 160 sq.ft Room Quote</div>
             <div className="flex items-baseline justify-between mt-1">
-              <span className="text-2xl font-black font-mono text-white">
+              <span className="text-2xl font-black font-mono text-slate-900">
                 ₹{samplePrice.toLocaleString("en-IN")}
               </span>
-              <span className="text-[10px] text-slate-400">incl. GST</span>
+              <span className="text-[10px] text-slate-600">incl. GST</span>
             </div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800">
-            <div className="text-[11px] text-slate-400 font-medium">Quote Drawer Rank</div>
+          <div className="p-4 rounded-2xl bg-white border border-slate-200">
+            <div className="text-[11px] text-slate-600 font-medium">Quote Drawer Rank</div>
             <div className="flex items-baseline justify-between mt-1">
-              <span className="text-2xl font-black font-mono text-amber-400">
-                #{myRank || 1} <span className="text-xs font-normal text-slate-400">of {allVendors.length || 4}</span>
+              <span className="text-2xl font-black font-mono text-amber-800">
+                #{myRank || 1} <span className="text-xs font-normal text-slate-600">of {allVendors.length || 4}</span>
               </span>
-              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isSponsored ? "bg-amber-500/20 text-amber-300" : "bg-slate-800 text-slate-400"}`}>
+              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${isSponsored ? "bg-amber-50 text-amber-800" : "bg-slate-100 text-slate-600"}`}>
                 {isSponsored ? "FEATURED" : "ORGANIC"}
               </span>
             </div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800">
-            <div className="text-[11px] text-slate-400 font-medium">Dispatch SLA & Warranty</div>
+          <div className="p-4 rounded-2xl bg-white border border-slate-200">
+            <div className="text-[11px] text-slate-600 font-medium">Dispatch SLA & Warranty</div>
             <div className="flex items-baseline justify-between mt-1">
-              <span className="text-xl font-black font-mono text-cyan-400">{leadDays} Days</span>
-              <span className="text-xs font-semibold text-emerald-400">{warrantyYears} Yr Warranty</span>
+              <span className="text-xl font-black font-mono text-cyan-800">{leadDays} Days</span>
+              <span className="text-xs font-semibold text-emerald-800">{warrantyYears} Yr Warranty</span>
             </div>
           </div>
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex items-center space-x-2 border-b border-slate-800 pb-3">
+        <div className="flex items-center space-x-2 border-b border-slate-200 pb-3">
           <button
             onClick={() => setActiveTab("leads")}
             className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
               activeTab === "leads"
                 ? "bg-emerald-500 text-slate-950 shadow-lg"
-                : "bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800"
+                : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200"
             }`}
           >
             <Inbox className="w-4 h-4" />
@@ -667,7 +673,7 @@ export default function VendorPortalPage() {
             className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
               activeTab === "rates"
                 ? "bg-emerald-500 text-slate-950 shadow-lg"
-                : "bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800"
+                : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200"
             }`}
           >
             <DollarSign className="w-4 h-4" />
@@ -679,7 +685,7 @@ export default function VendorPortalPage() {
             className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
               activeTab === "factory"
                 ? "bg-emerald-500 text-slate-950 shadow-lg"
-                : "bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-800"
+                : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200"
             }`}
           >
             <TrendingUp className="w-4 h-4" />
@@ -693,7 +699,7 @@ export default function VendorPortalPage() {
             {/* Left Lead List */}
             <div className="space-y-3">
               {quotes.length === 0 ? (
-                <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 text-center text-xs text-slate-400">
+                <div className="p-6 rounded-2xl bg-white border border-slate-200 text-center text-xs text-slate-600">
                   No quote requests for this maker yet. Buyers requesting callbacks in 3D Studio appear here!
                 </div>
               ) : (
@@ -703,34 +709,34 @@ export default function VendorPortalPage() {
                     onClick={() => setActiveQuote(q)}
                     className={`w-full text-left p-4 rounded-2xl border transition ${
                       activeQuote?.id === q.id
-                        ? "border-emerald-400 bg-emerald-950/20 shadow-lg"
-                        : "border-slate-800 bg-slate-900 hover:border-slate-700"
+                        ? "border-emerald-400 bg-emerald-50 shadow-lg"
+                        : "border-slate-200 bg-white hover:border-slate-300"
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-bold text-white truncate">
+                      <span className="text-xs font-bold text-slate-900 truncate">
                         {q.buyer?.name || "Home Buyer"}
                       </span>
                       <span
                         className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                           q.status === "ACCEPTED"
-                            ? "bg-emerald-500/20 text-emerald-300"
+                            ? "bg-emerald-50 text-emerald-800"
                             : q.status === "REJECTED"
                             ? "bg-red-500/20 text-red-300"
                             : q.status === "NEGOTIATING"
-                            ? "bg-amber-500/20 text-amber-300"
-                            : "bg-cyan-500/20 text-cyan-300"
+                            ? "bg-amber-50 text-amber-800"
+                            : "bg-cyan-50 text-cyan-800"
                         }`}
                       >
                         {q.status}
                       </span>
                     </div>
-                    <div className="text-xs text-slate-300 truncate">{q.design?.title || "Custom Room"}</div>
-                    <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-800/80 text-xs">
-                      <span className="font-mono font-bold text-emerald-400">
+                    <div className="text-xs text-slate-700 truncate">{q.design?.title || "Custom Room"}</div>
+                    <div className="flex items-center justify-between mt-2 pt-2 border-t border-slate-200 text-xs">
+                      <span className="font-mono font-bold text-emerald-800">
                         ₹{(q.negotiatedTotal || 0).toLocaleString("en-IN")}
                       </span>
-                      <span className="text-[10px] text-slate-500">
+                      <span className="text-[10px] text-slate-600">
                         {new Date(q.updatedAt).toLocaleDateString()}
                       </span>
                     </div>
@@ -742,26 +748,26 @@ export default function VendorPortalPage() {
             {/* Right Active Deal Room */}
             <div className="lg:col-span-2">
               {activeQuote ? (
-                <div className="rounded-3xl bg-slate-900 border border-slate-800 overflow-hidden flex flex-col h-[560px]">
-                  <div className="p-4 border-b border-slate-800 bg-slate-900/60 flex flex-wrap items-center justify-between gap-3">
+                <div className="rounded-3xl bg-white border border-slate-200 overflow-hidden flex flex-col h-[560px]">
+                  <div className="p-4 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <div className="flex items-center space-x-2">
-                        <h3 className="text-sm font-bold text-white">{activeQuote.design?.title}</h3>
+                        <h3 className="text-sm font-bold text-slate-900">{activeQuote.design?.title}</h3>
                         {activeQuote.design?.slug && (
                           <a
                             href={`/design/${activeQuote.design.slug}`}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center space-x-1 text-[11px] px-2 py-0.5 rounded-lg bg-cyan-500/15 text-cyan-300 hover:bg-cyan-500/25 transition"
+                            className="inline-flex items-center space-x-1 text-[11px] px-2 py-0.5 rounded-lg bg-cyan-50 text-cyan-800 hover:bg-cyan-500/25 transition"
                           >
                             <span>Inspect 3D Spec</span>
                             <ExternalLink className="w-3 h-3" />
                           </a>
                         )}
                       </div>
-                      <div className="text-xs text-slate-400 mt-0.5">
-                        Buyer: <strong className="text-slate-200">{activeQuote.buyer?.name}</strong> • Target:{" "}
-                        <strong className="text-emerald-400 font-mono">
+                      <div className="text-xs text-slate-600 mt-0.5">
+                        Buyer: <strong className="text-slate-800">{activeQuote.buyer?.name}</strong> • Target:{" "}
+                        <strong className="text-emerald-800 font-mono">
                           ₹{(activeQuote.negotiatedTotal || 0).toLocaleString("en-IN")}
                         </strong>
                       </div>
@@ -789,20 +795,20 @@ export default function VendorPortalPage() {
 
                   {/* Customer Contact & Site Delivery Sheet (when submitted) */}
                   {activeSiteSheet && (
-                    <div className="px-4 py-3 bg-slate-950/80 border-b border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                       <div className="space-y-1">
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
                           Customer Contact
                         </div>
-                        <div className="font-bold text-white">
+                        <div className="font-bold text-slate-900">
                           {activeSiteSheet.customerContact?.fullName || activeQuote.buyer?.name}
                         </div>
-                        <div className="flex items-center space-x-2 font-mono text-cyan-300">
+                        <div className="flex items-center space-x-2 font-mono text-cyan-800">
                           {activeSiteSheet.customerContact?.phone && (
                             <>
                               <a
                                 href={`tel:${activeSiteSheet.customerContact.phone}`}
-                                className="underline hover:text-white"
+                                className="underline hover:text-slate-900"
                               >
                                 {activeSiteSheet.customerContact.phone}
                               </a>
@@ -811,7 +817,7 @@ export default function VendorPortalPage() {
                                 href={`https://wa.me/91${activeSiteSheet.customerContact.phone.replace(/\D/g, "")}`}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="text-emerald-400 underline hover:text-emerald-300"
+                                className="text-emerald-800 underline hover:text-emerald-800"
                               >
                                 WhatsApp
                               </a>
@@ -822,35 +828,35 @@ export default function VendorPortalPage() {
 
                       <div className="space-y-1">
                         <div className="flex items-center space-x-2">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800">
                             {activeSiteSheet.logistics?.deliveryMode === "SELF_PICKUP"
                               ? "SELF-PICKUP AT YARD"
                               : "DELIVERY LOCATION"}
                           </span>
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
                             {activeSiteSheet.logistics?.condition || "NEW"}
                           </span>
                         </div>
                         {activeSiteSheet.logistics?.deliveryMode === "SELF_PICKUP" ? (
-                          <div className="text-slate-300 text-[11px]">
+                          <div className="text-slate-700 text-[11px]">
                             Customer will bring own trailer to factory yard (₹0 freight/crane)
                           </div>
                         ) : (
                           <>
-                            <div className="text-white text-[11px] truncate">
+                            <div className="text-slate-900 text-[11px] truncate">
                               {activeSiteSheet.customerContact?.addressLine},{" "}
                               {activeSiteSheet.customerContact?.city} -{" "}
                               <span className="font-mono">{activeSiteSheet.customerContact?.pincode}</span>
                             </div>
-                            <div className="text-[10px] text-slate-400">
-                              Floor: <strong className="text-slate-200">{activeSiteSheet.logistics?.placementLevel}</strong> •{" "}
-                              Road: <strong className="text-slate-200">{activeSiteSheet.logistics?.roadWidth}</strong> •{" "}
-                              Method: <strong className="text-slate-200">{activeSiteSheet.logistics?.deliveryMode}</strong>
+                            <div className="text-[10px] text-slate-600">
+                              Floor: <strong className="text-slate-800">{activeSiteSheet.logistics?.placementLevel}</strong> •{" "}
+                              Road: <strong className="text-slate-800">{activeSiteSheet.logistics?.roadWidth}</strong> •{" "}
+                              Method: <strong className="text-slate-800">{activeSiteSheet.logistics?.deliveryMode}</strong>
                             </div>
                             {typeof activeSiteSheet.customerContact?.latitude === "number" &&
                               typeof activeSiteSheet.customerContact?.longitude === "number" && (
                                 <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[10px]">
-                                  <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 font-mono text-emerald-300">
+                                  <span className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-300 font-mono text-emerald-800">
                                     GPS: {activeSiteSheet.customerContact.latitude.toFixed(5)},{" "}
                                     {activeSiteSheet.customerContact.longitude.toFixed(5)}
                                     {activeSiteSheet.customerContact.locationAccuracyM
@@ -861,7 +867,7 @@ export default function VendorPortalPage() {
                                     href={`https://maps.google.com/?q=${activeSiteSheet.customerContact.latitude},${activeSiteSheet.customerContact.longitude}`}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/25 font-semibold"
+                                    className="px-1.5 py-0.5 rounded bg-cyan-50 border border-cyan-300 text-cyan-800 hover:bg-cyan-500/25 font-semibold"
                                   >
                                     Open Pin ↗
                                   </a>
@@ -876,7 +882,7 @@ export default function VendorPortalPage() {
                   {/* Conversation History */}
                   <div className="flex-1 overflow-y-auto p-4 space-y-3">
                     {activeMessages.length === 0 ? (
-                      <div className="text-center text-xs text-slate-500 py-8">
+                      <div className="text-center text-xs text-slate-600 py-8">
                         Customer requested callback. Send your opening offer below.
                       </div>
                     ) : (
@@ -889,7 +895,7 @@ export default function VendorPortalPage() {
                             className={`max-w-[80%] p-3 rounded-2xl text-xs leading-relaxed ${
                               m.sender === "VENDOR"
                                 ? "bg-amber-500 text-slate-950 font-medium rounded-tr-none"
-                                : "bg-slate-800 text-slate-100 rounded-tl-none border border-slate-700"
+                                : "bg-slate-100 text-slate-900 rounded-tl-none border border-slate-300"
                             }`}
                           >
                             {m.text}
@@ -899,7 +905,7 @@ export default function VendorPortalPage() {
                               </div>
                             )}
                           </div>
-                          <span className="text-[10px] text-slate-500 mt-0.5 px-1">
+                          <span className="text-[10px] text-slate-600 mt-0.5 px-1">
                             {m.sender} • {new Date(m.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                           </span>
                         </div>
@@ -908,7 +914,7 @@ export default function VendorPortalPage() {
                   </div>
 
                   {/* Quick Vendor Templates + Reply Form */}
-                  <div className="p-4 border-t border-slate-800 bg-slate-950/60 space-y-2.5">
+                  <div className="p-4 border-t border-slate-200 bg-slate-50 space-y-2.5">
                     <div className="flex flex-wrap gap-1.5">
                       {[
                         "We can deliver in 10 days with free crane offload",
@@ -919,7 +925,7 @@ export default function VendorPortalPage() {
                           key={tpl}
                           type="button"
                           onClick={() => handleQuoteAction("NEGOTIATING", tpl)}
-                          className="text-[11px] px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition"
+                          className="text-[11px] px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-amber-800 border border-slate-300 transition"
                         >
                           + {tpl}
                         </button>
@@ -932,14 +938,14 @@ export default function VendorPortalPage() {
                         placeholder="Counter-offer ₹ (e.g. 345000)"
                         value={counterOffer}
                         onChange={(e) => setCounterOffer(e.target.value)}
-                        className="sm:w-48 px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white font-mono placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                        className="sm:w-48 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 font-mono placeholder-slate-500 focus:outline-none focus:border-amber-400"
                       />
                       <input
                         type="text"
                         placeholder="Write reply to customer..."
                         value={replyText}
                         onChange={(e) => setReplyText(e.target.value)}
-                        className="flex-1 px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400"
+                        className="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 placeholder-slate-500 focus:outline-none focus:border-amber-400"
                       />
                       <button
                         type="button"
@@ -953,7 +959,7 @@ export default function VendorPortalPage() {
                   </div>
                 </div>
               ) : (
-                <div className="h-[400px] rounded-3xl bg-slate-900 border border-slate-800 flex flex-col items-center justify-center text-slate-500 text-xs space-y-2">
+                <div className="h-[400px] rounded-3xl bg-white border border-slate-200 flex flex-col items-center justify-center text-slate-600 text-xs space-y-2">
                   <MessageSquare className="w-8 h-8 text-slate-700" />
                   <span>Select a customer inquiry on the left to inspect & quote</span>
                 </div>
@@ -966,31 +972,31 @@ export default function VendorPortalPage() {
         {activeTab === "rates" && (
           <div className="space-y-6">
             {/* Bulk Steel / Margin Bar */}
-            <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div className="p-4 rounded-2xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center space-x-2 text-xs">
-                <Percent className="w-4 h-4 text-emerald-400" />
-                <span className="font-bold text-white">Bulk Steel & Margin Adjuster:</span>
-                <span className="text-slate-400 hidden sm:inline">Update all element rates in 1 click</span>
+                <Percent className="w-4 h-4 text-emerald-800" />
+                <span className="font-bold text-slate-900">Bulk Steel & Margin Adjuster:</span>
+                <span className="text-slate-600 hidden sm:inline">Update all element rates in 1 click</span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => applyBulkMargin(-10)}
-                  className="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold transition"
+                  className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-500/25 border border-emerald-300 text-emerald-800 text-xs font-bold transition"
                 >
                   -10% Festive Offer
                 </button>
                 <button
                   type="button"
                   onClick={() => applyBulkMargin(-5)}
-                  className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-semibold transition"
+                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-100 border border-slate-200 text-slate-800 text-xs font-semibold transition"
                 >
                   -5% Competitive
                 </button>
                 <button
                   type="button"
                   onClick={() => applyBulkMargin(5)}
-                  className="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-semibold transition"
+                  className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-500/25 border border-amber-300 text-amber-800 text-xs font-semibold transition"
                 >
                   +5% Steel Surge
                 </button>
@@ -1003,8 +1009,8 @@ export default function VendorPortalPage() {
               if (groupEls.length === 0) return null;
 
               return (
-                <div key={group.label} className="p-6 rounded-3xl bg-slate-900 border border-slate-800 space-y-4">
-                  <h2 className="text-sm font-bold text-white border-b border-slate-800 pb-2">
+                <div key={group.label} className="p-6 rounded-3xl bg-white border border-slate-200 space-y-4">
+                  <h2 className="text-sm font-bold text-slate-900 border-b border-slate-200 pb-2">
                     {group.label}
                   </h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -1013,16 +1019,16 @@ export default function VendorPortalPage() {
                       return (
                         <div
                           key={el.id}
-                          className="p-3.5 rounded-2xl bg-slate-800/40 border border-slate-700/60 flex items-center justify-between gap-2"
+                          className="p-3.5 rounded-2xl bg-slate-100 border border-slate-300 flex items-center justify-between gap-2"
                         >
                           <div className="overflow-hidden">
-                            <div className="text-xs font-bold text-white truncate">{el.name}</div>
-                            <div className="text-[10px] text-slate-400 font-mono">
+                            <div className="text-xs font-bold text-slate-900 truncate">{el.name}</div>
+                            <div className="text-[10px] text-slate-600 font-mono">
                               Market Base: ₹{el.baseCost.toLocaleString("en-IN")}
                             </div>
                           </div>
                           <div className="flex items-center space-x-1.5 w-32 shrink-0">
-                            <span className="text-xs text-slate-400">₹</span>
+                            <span className="text-xs text-slate-600">₹</span>
                             <input
                               type="number"
                               value={currentPrice}
@@ -1032,7 +1038,7 @@ export default function VendorPortalPage() {
                                   [el.code]: parseFloat(e.target.value) || 0,
                                 })
                               }
-                              className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs font-mono font-bold text-emerald-400 text-right focus:outline-none focus:border-emerald-400"
+                              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-mono font-bold text-emerald-800 text-right focus:outline-none focus:border-emerald-400"
                             />
                           </div>
                         </div>
@@ -1044,10 +1050,10 @@ export default function VendorPortalPage() {
             })}
 
             {/* Attribute Upcharge Modifiers */}
-            <div className="p-6 rounded-3xl bg-slate-900 border border-slate-800 space-y-4">
-              <div className="flex items-center space-x-2 border-b border-slate-800 pb-2">
-                <Sliders className="w-4 h-4 text-cyan-400" />
-                <h2 className="text-sm font-bold text-white">Glass, Frame & Paint Upcharges</h2>
+            <div className="p-6 rounded-3xl bg-white border border-slate-200 space-y-4">
+              <div className="flex items-center space-x-2 border-b border-slate-200 pb-2">
+                <Sliders className="w-4 h-4 text-cyan-800" />
+                <h2 className="text-sm font-bold text-slate-900">Glass, Frame & Paint Upcharges</h2>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 {masterAttributes.map((attr) => {
@@ -1056,16 +1062,16 @@ export default function VendorPortalPage() {
                   return (
                     <div
                       key={attr.id}
-                      className="p-3.5 rounded-2xl bg-slate-800/40 border border-slate-700/60 flex items-center justify-between gap-2"
+                      className="p-3.5 rounded-2xl bg-slate-100 border border-slate-300 flex items-center justify-between gap-2"
                     >
                       <div className="overflow-hidden">
-                        <div className="text-xs font-bold text-white truncate">{attr.name}</div>
-                        <div className="text-[10px] text-slate-400">
+                        <div className="text-xs font-bold text-slate-900 truncate">{attr.name}</div>
+                        <div className="text-[10px] text-slate-600">
                           {attr.category.replace("_", " ")} {attr.brand && `• ${attr.brand}`}
                         </div>
                       </div>
                       <div className="flex items-center space-x-1 w-28 shrink-0">
-                        <span className="text-xs text-slate-400">+₹</span>
+                        <span className="text-xs text-slate-600">+₹</span>
                         <input
                           type="number"
                           value={currentMod}
@@ -1075,7 +1081,7 @@ export default function VendorPortalPage() {
                               [attr.code]: parseFloat(e.target.value) || 0,
                             })
                           }
-                          className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs font-mono font-bold text-cyan-400 text-right focus:outline-none focus:border-cyan-400"
+                          className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-mono font-bold text-cyan-800 text-right focus:outline-none focus:border-cyan-400"
                         />
                       </div>
                     </div>
@@ -1101,82 +1107,87 @@ export default function VendorPortalPage() {
         {/* TAB 3: FACTORY PROFILE & SPONSORED AD LEADERBOARD */}
         {activeTab === "factory" && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2 p-6 rounded-3xl bg-slate-900 border border-slate-800 space-y-5">
-              <h2 className="text-sm font-bold text-white border-b border-slate-800 pb-3">
+            <div className="lg:col-span-2 p-6 rounded-3xl bg-white border border-slate-200 space-y-5">
+              <h2 className="text-sm font-bold text-slate-900 border-b border-slate-200 pb-3">
                 Factory Details & Delivery SLA
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">Company / Factory Name</label>
+                  <label className="block text-xs text-slate-600 mb-1">Company / Factory Name</label>
                   <input
                     type="text"
                     value={companyName}
                     onChange={(e) => setCompanyName(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-400"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-emerald-400"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs text-slate-400 mb-1">Delivery Hub / City</label>
+                <div className="space-y-1.5">
+                  <label className="block text-xs text-slate-600 mb-1">Delivery Hub / Global City</label>
+                  <GlobalLocationSelect
+                    compact
+                    label="Pick Global Dispatch Location"
+                    onSelect={(loc) => setCity(loc.formattedCity)}
+                  />
                   <input
                     type="text"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-400"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-emerald-400"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">Phone / WhatsApp Number</label>
+                  <label className="block text-xs text-slate-600 mb-1">Phone / WhatsApp Number</label>
                   <input
                     type="text"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white font-mono focus:outline-none focus:border-emerald-400"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 font-mono focus:outline-none focus:border-emerald-400"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">Sales Email</label>
+                  <label className="block text-xs text-slate-600 mb-1">Sales Email</label>
                   <input
                     type="email"
                     value={contactEmail}
                     onChange={(e) => setContactEmail(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white focus:outline-none focus:border-emerald-400"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-emerald-400"
                   />
                 </div>
                 <div>
-                  <label className="flex items-center space-x-1 text-xs text-slate-400 mb-1">
-                    <Clock className="w-3.5 h-3.5 text-cyan-400" />
+                  <label className="flex items-center space-x-1 text-xs text-slate-600 mb-1">
+                    <Clock className="w-3.5 h-3.5 text-cyan-800" />
                     <span>Delivery Lead Time (Days)</span>
                   </label>
                   <input
                     type="number"
                     value={leadDays}
                     onChange={(e) => setLeadDays(parseInt(e.target.value, 10) || 10)}
-                    className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-cyan-300 font-mono font-bold focus:outline-none focus:border-cyan-400"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-cyan-800 font-mono font-bold focus:outline-none focus:border-cyan-400"
                   />
                 </div>
                 <div>
-                  <label className="flex items-center space-x-1 text-xs text-slate-400 mb-1">
-                    <Shield className="w-3.5 h-3.5 text-emerald-400" />
+                  <label className="flex items-center space-x-1 text-xs text-slate-600 mb-1">
+                    <Shield className="w-3.5 h-3.5 text-emerald-800" />
                     <span>Warranty (Years)</span>
                   </label>
                   <input
                     type="number"
                     value={warrantyYears}
                     onChange={(e) => setWarrantyYears(parseInt(e.target.value, 10) || 5)}
-                    className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-emerald-300 font-mono font-bold focus:outline-none focus:border-emerald-400"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-emerald-800 font-mono font-bold focus:outline-none focus:border-emerald-400"
                   />
                 </div>
               </div>
 
               {/* Sponsored Ad Controls */}
-              <div className="p-4 rounded-2xl bg-amber-950/20 border border-amber-500/30 grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="text-xs font-bold text-amber-300 flex items-center space-x-1.5">
+                    <div className="text-xs font-bold text-amber-800 flex items-center space-x-1.5">
                       <Sparkles className="w-4 h-4" />
                       <span>Featured Partner Ad Boost</span>
                     </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">
+                    <div className="text-[11px] text-slate-600 mt-0.5">
                       Pin your factory at top of buyer quote drawer
                     </div>
                   </div>
@@ -1197,31 +1208,31 @@ export default function VendorPortalPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs text-amber-200 mb-1">Bid Amount (₹ / Lead)</label>
+                  <label className="block text-xs text-amber-800 mb-1">Bid Amount (₹ / Lead)</label>
                   <input
                     type="number"
                     value={sponsoredBidAmt}
                     onChange={(e) => setSponsoredBidAmt(parseFloat(e.target.value) || 0)}
-                    className="w-full px-3.5 py-2 bg-slate-950 border border-amber-500/40 rounded-xl text-xs text-amber-300 font-mono font-bold focus:outline-none focus:border-amber-400"
+                    className="w-full px-3.5 py-2 bg-slate-50 border border-amber-300 rounded-xl text-xs text-amber-800 font-mono font-bold focus:outline-none focus:border-amber-400"
                   />
                 </div>
               </div>
 
               {/* Transport, Crane & Knock-Down Flat-Pack Rates */}
-              <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800 space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                  <div className="flex items-center space-x-2 text-xs font-bold text-cyan-300">
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                  <div className="flex items-center space-x-2 text-xs font-bold text-cyan-800">
                     <Truck className="w-4 h-4" />
                     <span>Transport, Crane & Narrow-Lane Flat-Pack Rates</span>
                   </div>
-                  <label className="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
+                  <label className="flex items-center space-x-2 text-xs text-slate-700 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={logisticsSettings.knockDownSupported}
                       onChange={(e) =>
                         setLogisticsSettings({ ...logisticsSettings, knockDownSupported: e.target.checked })
                       }
-                      className="rounded border-slate-700 bg-slate-900 text-cyan-500"
+                      className="rounded border-slate-300 bg-white text-cyan-500"
                     />
                     <span>Supports Knock-Down Flat-Pack</span>
                   </label>
@@ -1229,7 +1240,7 @@ export default function VendorPortalPage() {
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">20ft Trailer (₹/km)</label>
+                    <label className="block text-[11px] text-slate-600 mb-1">20ft Trailer (₹/km)</label>
                     <input
                       type="number"
                       value={logisticsSettings.transportPerKm20ft}
@@ -1239,11 +1250,11 @@ export default function VendorPortalPage() {
                           transportPerKm20ft: Number(e.target.value) || 0,
                         })
                       }
-                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl font-mono text-white"
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-mono text-slate-900"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">40ft Trailer (₹/km)</label>
+                    <label className="block text-[11px] text-slate-600 mb-1">40ft Trailer (₹/km)</label>
                     <input
                       type="number"
                       value={logisticsSettings.transportPerKm40ft}
@@ -1253,11 +1264,11 @@ export default function VendorPortalPage() {
                           transportPerKm40ft: Number(e.target.value) || 0,
                         })
                       }
-                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl font-mono text-white"
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-mono text-slate-900"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">Ground Hydra Crane (₹)</label>
+                    <label className="block text-[11px] text-slate-600 mb-1">Ground Hydra Crane (₹)</label>
                     <input
                       type="number"
                       value={logisticsSettings.craneGroundFee}
@@ -1267,11 +1278,11 @@ export default function VendorPortalPage() {
                           craneGroundFee: Number(e.target.value) || 0,
                         })
                       }
-                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl font-mono text-white"
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-mono text-slate-900"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">Terrace 20T Crane (₹)</label>
+                    <label className="block text-[11px] text-slate-600 mb-1">Terrace 20T Crane (₹)</label>
                     <input
                       type="number"
                       value={logisticsSettings.craneTerraceFee}
@@ -1281,11 +1292,11 @@ export default function VendorPortalPage() {
                           craneTerraceFee: Number(e.target.value) || 0,
                         })
                       }
-                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl font-mono text-white"
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-mono text-slate-900"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">Flat-Pack Pickup (₹/km)</label>
+                    <label className="block text-[11px] text-slate-600 mb-1">Flat-Pack Pickup (₹/km)</label>
                     <input
                       type="number"
                       value={logisticsSettings.knockDownPerKm}
@@ -1295,11 +1306,11 @@ export default function VendorPortalPage() {
                           knockDownPerKm: Number(e.target.value) || 0,
                         })
                       }
-                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl font-mono text-white"
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-mono text-slate-900"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">On-Site Bolt Assembly (₹)</label>
+                    <label className="block text-[11px] text-slate-600 mb-1">On-Site Bolt Assembly (₹)</label>
                     <input
                       type="number"
                       value={logisticsSettings.knockDownAssemblyFee}
@@ -1309,27 +1320,27 @@ export default function VendorPortalPage() {
                           knockDownAssemblyFee: Number(e.target.value) || 0,
                         })
                       }
-                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl font-mono text-white"
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-mono text-slate-900"
                     />
                   </div>
                 </div>
               </div>
 
               {/* 2nd Hand / Refurbished Yard Stock */}
-              <div className="p-4 rounded-2xl bg-emerald-950/15 border border-emerald-500/30 space-y-4">
-                <div className="flex items-center justify-between border-b border-emerald-500/20 pb-2">
-                  <div className="flex items-center space-x-2 text-xs font-bold text-emerald-300">
+              <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 space-y-4">
+                <div className="flex items-center justify-between border-b border-emerald-300 pb-2">
+                  <div className="flex items-center space-x-2 text-xs font-bold text-emerald-800">
                     <Recycle className="w-4 h-4" />
                     <span>2nd Hand / Refurbished Yard Stock</span>
                   </div>
-                  <label className="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
+                  <label className="flex items-center space-x-2 text-xs text-slate-700 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={logisticsSettings.sellsRefurbished}
                       onChange={(e) =>
                         setLogisticsSettings({ ...logisticsSettings, sellsRefurbished: e.target.checked })
                       }
-                      className="rounded border-slate-700 bg-slate-900 text-emerald-500"
+                      className="rounded border-slate-300 bg-white text-emerald-500"
                     />
                     <span>Sells Refurbished / Used</span>
                   </label>
@@ -1337,7 +1348,7 @@ export default function VendorPortalPage() {
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">Refurbished Off (%)</label>
+                    <label className="block text-[11px] text-slate-600 mb-1">Refurbished Off (%)</label>
                     <input
                       type="number"
                       value={logisticsSettings.refurbDiscountPct}
@@ -1347,11 +1358,11 @@ export default function VendorPortalPage() {
                           refurbDiscountPct: Number(e.target.value) || 0,
                         })
                       }
-                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl font-mono text-emerald-300"
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-mono text-emerald-800"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">Used WWT Off (%)</label>
+                    <label className="block text-[11px] text-slate-600 mb-1">Used WWT Off (%)</label>
                     <input
                       type="number"
                       value={logisticsSettings.usedWwtDiscountPct}
@@ -1361,11 +1372,11 @@ export default function VendorPortalPage() {
                           usedWwtDiscountPct: Number(e.target.value) || 0,
                         })
                       }
-                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl font-mono text-emerald-300"
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-mono text-emerald-800"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">Used Yard Stock (Qty)</label>
+                    <label className="block text-[11px] text-slate-600 mb-1">Used Yard Stock (Qty)</label>
                     <input
                       type="number"
                       value={logisticsSettings.refurbStockCount}
@@ -1375,11 +1386,11 @@ export default function VendorPortalPage() {
                           refurbStockCount: Number(e.target.value) || 0,
                         })
                       }
-                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl font-mono text-white"
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-mono text-slate-900"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">Used Warranty (Yrs)</label>
+                    <label className="block text-[11px] text-slate-600 mb-1">Used Warranty (Yrs)</label>
                     <input
                       type="number"
                       value={logisticsSettings.refurbWarrantyYears}
@@ -1389,7 +1400,7 @@ export default function VendorPortalPage() {
                           refurbWarrantyYears: Number(e.target.value) || 0,
                         })
                       }
-                      className="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl font-mono text-white"
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl font-mono text-slate-900"
                     />
                   </div>
                 </div>
@@ -1409,8 +1420,8 @@ export default function VendorPortalPage() {
             </div>
 
             {/* Live Competitor Bid Leaderboard */}
-            <div className="p-6 rounded-3xl bg-slate-900 border border-slate-800 space-y-4">
-              <h3 className="text-sm font-bold text-white border-b border-slate-800 pb-3">
+            <div className="p-6 rounded-3xl bg-white border border-slate-200 space-y-4">
+              <h3 className="text-sm font-bold text-slate-900 border-b border-slate-200 pb-3">
                 Live Ad Rank Leaderboard
               </h3>
               <div className="space-y-2.5">
@@ -1422,24 +1433,24 @@ export default function VendorPortalPage() {
                     <div
                       key={v.id}
                       className={`p-3 rounded-2xl border flex items-center justify-between text-xs ${
-                        isMe ? "border-amber-400/60 bg-amber-500/10" : "border-slate-800 bg-slate-950/50"
+                        isMe ? "border-amber-400/60 bg-amber-50" : "border-slate-200 bg-slate-50"
                       }`}
                     >
                       <div>
-                        <div className="font-bold text-white flex items-center space-x-1.5">
-                          <span className="font-mono text-amber-400">#{idx + 1}</span>
+                        <div className="font-bold text-slate-900 flex items-center space-x-1.5">
+                          <span className="font-mono text-amber-800">#{idx + 1}</span>
                           <span>{v.companyName}</span>
                           {isMe && (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800">
                               YOU
                             </span>
                           )}
                         </div>
-                        <div className="text-[10px] text-slate-400 mt-0.5">
+                        <div className="text-[10px] text-slate-600 mt-0.5">
                           {sp ? "Featured Ad Active" : "Organic Listing"}
                         </div>
                       </div>
-                      <div className="font-mono font-bold text-amber-300">₹{bid}</div>
+                      <div className="font-mono font-bold text-amber-800">₹{bid}</div>
                     </div>
                   );
                 })}

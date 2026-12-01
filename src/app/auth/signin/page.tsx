@@ -58,20 +58,20 @@ export default function SignInPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       <SiteHeader />
       <main className="flex-1 flex flex-col justify-center items-center p-4">
-      <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl p-6 sm:p-8 space-y-6">
+      <div className="w-full max-w-md bg-white border border-slate-200 rounded-3xl shadow-2xl p-6 sm:p-8 space-y-6">
         <div>
           <Link
             href="/"
-            className="inline-flex items-center space-x-1.5 text-xs text-slate-400 hover:text-white mb-4 transition"
+            className="inline-flex items-center space-x-1.5 text-xs text-slate-600 hover:text-slate-900 mb-4 transition"
           >
-            <ArrowLeft className="w-3.5 h-3.5 text-emerald-400" />
+            <ArrowLeft className="w-3.5 h-3.5 text-emerald-800" />
             <span>Back to 3D Studio</span>
           </Link>
-          <h1 className="text-xl font-bold text-white tracking-tight">MyPrefabRoom Sign In</h1>
-          <p className="text-xs text-slate-400 mt-1">
+          <h1 className="text-xl font-bold text-slate-900 tracking-tight">MyPrefabRoom Sign In</h1>
+          <p className="text-xs text-slate-600 mt-1">
             Single Google account sign-in for Buyers, Verified Makers &amp; Platform Admin.
           </p>
         </div>
@@ -83,14 +83,14 @@ export default function SignInPage() {
         )}
 
         {currentUser ? (
-          <div className="p-4 rounded-2xl bg-slate-950 border border-emerald-500/30 space-y-3 text-xs">
+          <div className="p-4 rounded-2xl bg-slate-50 border border-emerald-300 space-y-3 text-xs">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <div className="font-bold text-white truncate">
+                <div className="font-bold text-slate-900 truncate">
                   {currentUser.name || currentUser.email}
                 </div>
-                <div className="text-[11px] text-slate-400 truncate">{currentUser.email}</div>
-                <div className="text-[11px] text-emerald-400 font-mono mt-0.5 flex items-center gap-1">
+                <div className="text-[11px] text-slate-600 truncate">{currentUser.email}</div>
+                <div className="text-[11px] text-emerald-800 font-mono mt-0.5 flex items-center gap-1">
                   <ShieldCheck className="w-3.5 h-3.5" />
                   <span>{currentUser.role}</span>
                 </div>
@@ -111,7 +111,7 @@ export default function SignInPage() {
               {currentUser.role === "BUYER" && callbackUrl !== "/vendor" && (
                 <Link
                   href="/vendor"
-                  className="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-semibold transition"
+                  className="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-500/30 border border-amber-300 text-amber-800 font-semibold transition"
                 >
                   Create Vendor Account
                 </Link>
@@ -119,7 +119,7 @@ export default function SignInPage() {
               <button
                 type="button"
                 onClick={() => signOut({ callbackUrl: "/auth/signin" })}
-                className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 inline-flex items-center gap-1.5 transition"
+                className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 inline-flex items-center gap-1.5 transition"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span>Sign Out</span>
@@ -159,13 +159,13 @@ export default function SignInPage() {
               <span>Continue with Google</span>
             </button>
 
-            <p className="text-[11px] text-center text-slate-500 leading-relaxed">
+            <p className="text-[11px] text-center text-slate-600 leading-relaxed">
               By signing in, you agree to our{" "}
-              <Link href="/terms" className="text-emerald-400 hover:underline">
+              <Link href="/terms" className="text-emerald-800 hover:underline">
                 Terms
               </Link>{" "}
               and{" "}
-              <Link href="/privacy" className="text-emerald-400 hover:underline">
+              <Link href="/privacy" className="text-emerald-800 hover:underline">
                 Privacy Policy
               </Link>
               .

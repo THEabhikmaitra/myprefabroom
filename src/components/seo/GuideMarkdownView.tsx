@@ -15,7 +15,7 @@ function renderInlineFormatting(text: string): React.ReactNode[] {
     const token = match[0];
     if (token.startsWith("**") && token.endsWith("**")) {
       parts.push(
-        <strong key={`b-${k++}`} className="font-semibold text-white">
+        <strong key={`b-${k++}`} className="font-semibold text-slate-900">
           {token.slice(2, -2)}
         </strong>
       );
@@ -24,7 +24,7 @@ function renderInlineFormatting(text: string): React.ReactNode[] {
       if (m) {
         const href = m[2].startsWith("/") || m[2].startsWith("https://") ? m[2] : "/";
         parts.push(
-          <Link key={`l-${k++}`} href={href} className="text-emerald-400 hover:text-emerald-300 underline underline-offset-4 font-medium">
+          <Link key={`l-${k++}`} href={href} className="text-emerald-800 hover:text-emerald-800 underline underline-offset-4 font-medium">
             {m[1]}
           </Link>
         );
@@ -66,21 +66,21 @@ export const GuideMarkdownView: React.FC<{ markdown: string }> = ({ markdown }) 
         i++;
       }
       blocks.push(
-        <div key={`tbl-${keyCounter++}`} className="my-5 rounded-2xl border border-slate-700/80 bg-slate-900 overflow-hidden">
+        <div key={`tbl-${keyCounter++}`} className="my-5 rounded-2xl border border-slate-300 bg-white overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs sm:text-sm">
-              <thead className="bg-slate-800 text-white">
+              <thead className="bg-slate-100 text-slate-900">
                 <tr>
                   {headerCells.map((h, hIdx) => (
-                    <th key={hIdx} className="px-4 py-3 font-bold border-b border-slate-700 whitespace-nowrap">
+                    <th key={hIdx} className="px-4 py-3 font-bold border-b border-slate-300 whitespace-nowrap">
                       {h.replace(/\*\*/g, "")}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800 text-slate-200">
+              <tbody className="divide-y divide-slate-800 text-slate-800">
                 {rows.map((row, rIdx) => (
-                  <tr key={rIdx} className="hover:bg-slate-800/40 transition">
+                  <tr key={rIdx} className="hover:bg-slate-100 transition">
                     {headerCells.map((_, cIdx) => (
                       <td key={cIdx} className="px-4 py-2.5 align-top">
                         {renderInlineFormatting(row[cIdx] || "-")}
@@ -99,7 +99,7 @@ export const GuideMarkdownView: React.FC<{ markdown: string }> = ({ markdown }) 
     // Headings
     if (line.startsWith("### ")) {
       blocks.push(
-        <h3 key={`h3-${keyCounter++}`} className="text-lg font-bold text-cyan-300 mt-6 mb-2.5">
+        <h3 key={`h3-${keyCounter++}`} className="text-lg font-bold text-cyan-800 mt-6 mb-2.5">
           {renderInlineFormatting(line.slice(4))}
         </h3>
       );
@@ -109,7 +109,7 @@ export const GuideMarkdownView: React.FC<{ markdown: string }> = ({ markdown }) 
 
     if (line.startsWith("#### ")) {
       blocks.push(
-        <h4 key={`h4-${keyCounter++}`} className="text-base font-bold text-white mt-4 mb-2">
+        <h4 key={`h4-${keyCounter++}`} className="text-base font-bold text-slate-900 mt-4 mb-2">
           {renderInlineFormatting(line.slice(5))}
         </h4>
       );
@@ -127,7 +127,7 @@ export const GuideMarkdownView: React.FC<{ markdown: string }> = ({ markdown }) 
       blocks.push(
         <blockquote
           key={`bq-${keyCounter++}`}
-          className="my-4 p-4 rounded-2xl border-l-4 border-emerald-500 bg-emerald-950/40 text-slate-200 text-sm leading-relaxed"
+          className="my-4 p-4 rounded-2xl border-l-4 border-emerald-500 bg-emerald-50 text-slate-800 text-sm leading-relaxed"
         >
           {renderInlineFormatting(quoteLines.join(" "))}
         </blockquote>
@@ -175,7 +175,7 @@ export const GuideMarkdownView: React.FC<{ markdown: string }> = ({ markdown }) 
 
     if (paraLines.length > 0) {
       blocks.push(
-        <p key={`p-${keyCounter++}`} className="my-3.5 text-slate-200 text-sm sm:text-base leading-7">
+        <p key={`p-${keyCounter++}`} className="my-3.5 text-slate-800 text-sm sm:text-base leading-7">
           {renderInlineFormatting(paraLines.join(" "))}
         </p>
       );

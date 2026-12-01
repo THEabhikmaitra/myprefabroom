@@ -176,8 +176,8 @@ export const StudioPortalClient: React.FC = () => {
 
       {/* Slow-Internet / Mobile Lite Helper Pill */}
       {slowNetBanner && !bannerDismissed && (
-        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3 py-2 rounded-2xl bg-slate-950/90 border border-amber-500/40 shadow-xl text-[11px] text-amber-200 max-w-[92vw]">
-          <Wifi className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3 py-2 rounded-2xl bg-slate-50 border border-amber-300 shadow-xl text-[11px] text-amber-800 max-w-[92vw]">
+          <Wifi className="w-3.5 h-3.5 text-amber-800 shrink-0" />
           <span className="truncate">{slowNetBanner}</span>
           <Link
             href="/guides"
@@ -190,7 +190,7 @@ export const StudioPortalClient: React.FC = () => {
             type="button"
             aria-label="Dismiss network notice"
             onClick={() => setBannerDismissed(true)}
-            className="p-1 rounded-lg hover:bg-slate-800 text-slate-400"
+            className="p-1 rounded-lg hover:bg-slate-100 text-slate-600"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -211,7 +211,7 @@ export const StudioPortalClient: React.FC = () => {
 
       {/* 6. Helpful Walk-Inside Exit Pill (only visible in Look Inside mode) */}
       {cameraMode === "firstperson" && (
-        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-30 flex items-center space-x-2 px-3 py-1.5 bg-slate-950/90 backdrop-blur-xl border border-cyan-500/40 rounded-full shadow-2xl text-xs text-white max-w-[95vw]">
+        <div className="fixed top-16 left-1/2 -translate-x-1/2 z-30 flex items-center space-x-2 px-3 py-1.5 bg-slate-50 backdrop-blur-xl border border-cyan-300 rounded-full shadow-2xl text-xs text-slate-900 max-w-[95vw]">
           <span className="hidden sm:inline whitespace-nowrap">
             Drag to look 360° • WASD / Arrows walk
           </span>
@@ -221,7 +221,7 @@ export const StudioPortalClient: React.FC = () => {
               onClick={() =>
                 window.dispatchEvent(new CustomEvent("myprefabroom:nudge-look", { detail: { dYaw: 0.7 } }))
               }
-              className="min-w-[34px] min-h-[34px] px-2 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold transition"
+              className="min-w-[34px] min-h-[34px] px-2 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold transition"
               title="Turn Left (Q)"
               aria-label="Turn Camera Left"
             >
@@ -232,7 +232,7 @@ export const StudioPortalClient: React.FC = () => {
               onClick={() =>
                 window.dispatchEvent(new CustomEvent("myprefabroom:nudge-look", { detail: { dYaw: -0.7 } }))
               }
-              className="min-w-[34px] min-h-[34px] px-2 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold transition"
+              className="min-w-[34px] min-h-[34px] px-2 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold transition"
               title="Turn Right (E)"
               aria-label="Turn Camera Right"
             >
@@ -243,7 +243,7 @@ export const StudioPortalClient: React.FC = () => {
               onClick={() =>
                 window.dispatchEvent(new CustomEvent("myprefabroom:nudge-look", { detail: { reset: true } }))
               }
-              className="min-h-[34px] px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-semibold transition"
+              className="min-h-[34px] px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition"
               title="Reset view center"
             >
               Center

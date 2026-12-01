@@ -237,13 +237,13 @@ export default function AdminPortalPage() {
 
   if (authError) {
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
-        <div className="max-w-md w-full p-6 rounded-3xl bg-slate-900 border border-slate-800 text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 flex items-center justify-center mx-auto">
+      <div className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center p-4">
+        <div className="max-w-md w-full p-6 rounded-3xl bg-white border border-slate-200 text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-cyan-50 border border-cyan-300 text-cyan-800 flex items-center justify-center mx-auto">
             <Lock className="w-6 h-6" />
           </div>
-          <h1 className="text-lg font-bold text-white">Platform Admin Control Center</h1>
-          <p className="text-xs text-slate-400">{authError}</p>
+          <h1 className="text-lg font-bold text-slate-900">Platform Admin Control Center</h1>
+          <p className="text-xs text-slate-600">{authError}</p>
           <div className="flex justify-center gap-2 pt-2">
             <Link
               href="/auth/signin?callbackUrl=/admin"
@@ -251,7 +251,7 @@ export default function AdminPortalPage() {
             >
               Sign In / Initialize Admin
             </Link>
-            <Link href="/" className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-200 text-xs font-semibold">
+            <Link href="/" className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-semibold">
               3D Studio
             </Link>
           </div>
@@ -264,22 +264,22 @@ export default function AdminPortalPage() {
   const ollama = overview?.ollama || {};
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans pb-16">
-      <header className="border-b border-slate-800 bg-slate-900/80 backdrop-blur-md sticky top-0 z-30">
+    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans pb-16">
+      <header className="border-b border-slate-200 bg-white backdrop-blur-md sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center space-x-3">
             <Link
               href="/"
-              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
+              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
               title="Back to 3D Studio"
             >
               <ArrowLeft className="w-4 h-4" />
             </Link>
             <div className="flex items-center space-x-2">
-              <Cpu className="w-5 h-5 text-cyan-400" />
+              <Cpu className="w-5 h-5 text-cyan-800" />
               <div>
-                <h1 className="text-sm sm:text-base font-bold text-white">Platform Admin E2E Console</h1>
-                <div className="text-[10px] text-slate-400 hidden sm:block">
+                <h1 className="text-sm sm:text-base font-bold text-slate-900">Platform Admin E2E Console</h1>
+                <div className="text-[10px] text-slate-600 hidden sm:block">
                   Vendors • Users • Ads • Dynamic 3D Modules • AI Generator • Zero Demo Data
                 </div>
               </div>
@@ -291,15 +291,15 @@ export default function AdminPortalPage() {
               <span
                 className={`hidden md:inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-slate-800 border text-[11px] font-mono ${
                   lastSyncInfo.ok
-                    ? "border-cyan-500/40 text-cyan-300"
-                    : "border-amber-500/40 text-amber-300"
+                    ? "border-cyan-300 text-cyan-800"
+                    : "border-amber-300 text-amber-800"
                 }`}
                 title={`Last checked at ${lastSyncInfo.time}`}
               >
                 <span>{lastSyncInfo.label}</span>
               </span>
             )}
-            <label className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-800 border border-slate-700 text-[11px] text-slate-300 cursor-pointer select-none">
+            <label className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-100 border border-slate-300 text-[11px] text-slate-700 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={autoRefresh}
@@ -311,7 +311,7 @@ export default function AdminPortalPage() {
               type="button"
               disabled={syncingLive}
               onClick={() => syncWithLiveOci({ manual: true })}
-              className="px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 text-xs font-bold inline-flex items-center gap-1.5 transition disabled:opacity-50"
+              className="px-3 py-1.5 rounded-xl bg-cyan-50 hover:bg-cyan-500/25 border border-cyan-300 text-cyan-800 text-xs font-bold inline-flex items-center gap-1.5 transition disabled:opacity-50"
               title="Pull live Users, Vendors & Quote Deals from OCI and refresh"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${syncingLive ? "animate-spin" : ""}`} />
@@ -319,7 +319,7 @@ export default function AdminPortalPage() {
             </button>
             <span
               className={`hidden sm:flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-slate-800 border text-[11px] font-mono ${
-                ollama.online ? "border-emerald-500/40 text-emerald-300" : "border-slate-700 text-slate-400"
+                ollama.online ? "border-emerald-300 text-emerald-800" : "border-slate-300 text-slate-600"
               }`}
             >
               <span className={`w-2 h-2 rounded-full ${ollama.online ? "bg-emerald-400" : "bg-amber-400"}`} />
@@ -328,7 +328,7 @@ export default function AdminPortalPage() {
             <button
               type="button"
               onClick={() => signOut({ callbackUrl: "/auth/signin" })}
-              className="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white transition"
+              className="p-2 rounded-xl bg-slate-100 text-slate-600 hover:text-slate-900 transition"
               title="Sign Out"
             >
               <LogOut className="w-4 h-4" />
@@ -339,9 +339,9 @@ export default function AdminPortalPage() {
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
         {statusMsg && (
-          <div className="p-3 rounded-2xl bg-slate-900 border border-emerald-500/50 text-xs text-emerald-300 flex items-center justify-between">
+          <div className="p-3 rounded-2xl bg-white border border-emerald-500/50 text-xs text-emerald-800 flex items-center justify-between">
             <span>{statusMsg}</span>
-            <button onClick={() => setStatusMsg(null)} className="px-2 text-slate-400 hover:text-white">
+            <button onClick={() => setStatusMsg(null)} className="px-2 text-slate-600 hover:text-slate-900">
               ×
             </button>
           </div>
@@ -368,7 +368,7 @@ export default function AdminPortalPage() {
               className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
                 activeTab === id
                   ? "bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 shadow-lg"
-                  : "bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800"
+                  : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -381,28 +381,28 @@ export default function AdminPortalPage() {
         {activeTab === "overview" && (
           <div className="space-y-6">
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
-              <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800">
-                <div className="text-slate-400">Vendors (Approved / Pending)</div>
-                <div className="text-2xl font-black font-mono text-white mt-1">
+              <div className="p-4 rounded-2xl bg-white border border-slate-200">
+                <div className="text-slate-600">Vendors (Approved / Pending)</div>
+                <div className="text-2xl font-black font-mono text-slate-900 mt-1">
                   {stats.vendorsApproved || 0}{" "}
-                  <span className="text-sm text-amber-400">/ {stats.vendorsPending || 0} pending</span>
+                  <span className="text-sm text-amber-800">/ {stats.vendorsPending || 0} pending</span>
                 </div>
               </div>
-              <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800">
-                <div className="text-slate-400">Active Catalog Items</div>
-                <div className="text-2xl font-black font-mono text-cyan-400 mt-1">
+              <div className="p-4 rounded-2xl bg-white border border-slate-200">
+                <div className="text-slate-600">Active Catalog Items</div>
+                <div className="text-2xl font-black font-mono text-cyan-800 mt-1">
                   {stats.elementsActive || 0} Modules • {stats.attributesActive || 0} Attrs
                 </div>
               </div>
-              <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800">
-                <div className="text-slate-400">Sponsored Ads Performance</div>
-                <div className="text-2xl font-black font-mono text-amber-400 mt-1">
+              <div className="p-4 rounded-2xl bg-white border border-slate-200">
+                <div className="text-slate-600">Sponsored Ads Performance</div>
+                <div className="text-2xl font-black font-mono text-amber-800 mt-1">
                   {stats.totalImpressions || 0} Impr / {stats.totalClicks || 0} Clicks ({stats.adCtrPct || 0}%)
                 </div>
               </div>
-              <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800">
-                <div className="text-slate-400">Quote Pipeline GMV</div>
-                <div className="text-2xl font-black font-mono text-emerald-400 mt-1">
+              <div className="p-4 rounded-2xl bg-white border border-slate-200">
+                <div className="text-slate-600">Quote Pipeline GMV</div>
+                <div className="text-2xl font-black font-mono text-emerald-800 mt-1">
                   ₹{((stats.quotesGmv || 0) / 100000).toFixed(2)}L ({quotes.length} deals)
                 </div>
               </div>
@@ -410,27 +410,27 @@ export default function AdminPortalPage() {
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
               {/* All Deals / Quotes Mediation */}
-              <div className="p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-3">
-                <h3 className="text-sm font-bold text-white flex items-center space-x-2">
-                  <MessageSquare className="w-4 h-4 text-emerald-400" />
+              <div className="p-5 rounded-3xl bg-white border border-slate-200 space-y-3">
+                <h3 className="text-sm font-bold text-slate-900 flex items-center space-x-2">
+                  <MessageSquare className="w-4 h-4 text-emerald-800" />
                   <span>Buyer ↔ Maker Quote Deals ({quotes.length})</span>
                 </h3>
                 {quotes.length === 0 ? (
-                  <p className="text-slate-400 py-8 text-center">No buyer quotes submitted yet.</p>
+                  <p className="text-slate-600 py-8 text-center">No buyer quotes submitted yet.</p>
                 ) : (
                   <div className="space-y-2 max-h-96 overflow-y-auto">
                     {quotes.map((q) => (
-                      <div key={q.id} className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                      <div key={q.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                         <div className="flex items-center justify-between">
-                          <div className="font-bold text-white">
+                          <div className="font-bold text-slate-900">
                             {q.design?.title || "Room Inquiry"} → {q.vendor?.companyName}
                           </div>
-                          <span className="font-mono font-bold text-emerald-400">
+                          <span className="font-mono font-bold text-emerald-800">
                             ₹{Number(q.negotiatedTotal || 0).toLocaleString("en-IN")}
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-400">
-                          Buyer: {q.buyer?.name} ({q.buyer?.email}) • Status: <strong className="text-white">{q.status}</strong>
+                        <div className="text-[11px] text-slate-600">
+                          Buyer: {q.buyer?.name} ({q.buyer?.email}) • Status: <strong className="text-slate-900">{q.status}</strong>
                         </div>
                         <div className="flex space-x-1.5">
                           {["PENDING", "NEGOTIATING", "ACCEPTED", "REJECTED"].map((st) => (
@@ -457,7 +457,7 @@ export default function AdminPortalPage() {
                                 }
                               }}
                               className={`px-2 py-1 rounded text-[10px] font-bold ${
-                                q.status === st ? "bg-emerald-500 text-slate-950" : "bg-slate-800 text-slate-300"
+                                q.status === st ? "bg-emerald-500 text-slate-950" : "bg-slate-100 text-slate-700"
                               }`}
                             >
                               {st}
@@ -471,19 +471,19 @@ export default function AdminPortalPage() {
               </div>
 
               {/* Admin Audit Log */}
-              <div className="p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-3">
-                <h3 className="text-sm font-bold text-white flex items-center space-x-2">
-                  <ShieldCheck className="w-4 h-4 text-cyan-400" />
+              <div className="p-5 rounded-3xl bg-white border border-slate-200 space-y-3">
+                <h3 className="text-sm font-bold text-slate-900 flex items-center space-x-2">
+                  <ShieldCheck className="w-4 h-4 text-cyan-800" />
                   <span>Admin Audit Trail</span>
                 </h3>
                 <div className="space-y-2 max-h-96 overflow-y-auto">
                   {(overview?.recentAuditLogs || []).map((log: any) => (
-                    <div key={log.id} className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-[11px]">
+                    <div key={log.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px]">
                       <div className="flex justify-between">
-                        <span className="font-mono font-bold text-cyan-300">{log.action}</span>
-                        <span className="text-slate-500">{new Date(log.createdAt).toLocaleString()}</span>
+                        <span className="font-mono font-bold text-cyan-800">{log.action}</span>
+                        <span className="text-slate-600">{new Date(log.createdAt).toLocaleString()}</span>
                       </div>
-                      <div className="text-slate-400 mt-0.5">
+                      <div className="text-slate-600 mt-0.5">
                         {log.actor?.email} • {log.targetType} {log.diffJson ? `• ${log.diffJson}` : ""}
                       </div>
                     </div>
@@ -497,30 +497,30 @@ export default function AdminPortalPage() {
         {/* TAB 2: VENDORS APPROVAL & ONBOARDING */}
         {activeTab === "vendors" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs">
-            <div className="lg:col-span-8 p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-3">
-              <h3 className="text-sm font-bold text-white">Registered Makers & KYC Approval ({vendors.length})</h3>
+            <div className="lg:col-span-8 p-5 rounded-3xl bg-white border border-slate-200 space-y-3">
+              <h3 className="text-sm font-bold text-slate-900">Registered Makers & KYC Approval ({vendors.length})</h3>
               {vendors.length === 0 ? (
-                <p className="text-slate-400 py-8 text-center">No makers onboarded yet. Create one on the right or wait for /auth/signin partner signups.</p>
+                <p className="text-slate-600 py-8 text-center">No makers onboarded yet. Create one on the right or wait for /auth/signin partner signups.</p>
               ) : (
                 <div className="space-y-3">
                   {vendors.map((v) => (
-                    <div key={v.id} className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-3">
+                    <div key={v.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                          <div className="text-sm font-bold text-white">{v.companyName}</div>
-                          <div className="text-slate-400">
+                          <div className="text-sm font-bold text-slate-900">{v.companyName}</div>
+                          <div className="text-slate-600">
                             {v.city} • {v.contactEmail} • {v.phone || "No phone"} {v.gstin ? `• GSTIN: ${v.gstin}` : ""}
                           </div>
-                          <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+                          <div className="text-[11px] font-mono text-slate-600 mt-0.5">
                             Lead: {v.leadDays}d • Warranty: {v.warrantyYears}y • Rating: ★{v.rating} • RateCards: {v.rateCards?.length || 0} • Quotes: {v._count?.quotesReceived || 0}
                           </div>
                         </div>
                         <span
                           className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
                             v.approvalStatus === "APPROVED"
-                              ? "bg-emerald-500/20 text-emerald-300"
+                              ? "bg-emerald-50 text-emerald-800"
                               : v.approvalStatus === "PENDING"
-                              ? "bg-amber-500/20 text-amber-300"
+                              ? "bg-amber-50 text-amber-800"
                               : "bg-red-500/20 text-red-300"
                           }`}
                         >
@@ -528,17 +528,17 @@ export default function AdminPortalPage() {
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800">
+                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200">
                         <button
                           onClick={() => patchVendor(v.id, { approvalStatus: "APPROVED" })}
-                          className="flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold"
+                          className="flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-800 font-bold"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           <span>Approve</span>
                         </button>
                         <button
                           onClick={() => patchVendor(v.id, { approvalStatus: "SUSPENDED" })}
-                          className="flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold"
+                          className="flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-800 font-bold"
                         >
                           <Ban className="w-3.5 h-3.5" />
                           <span>Suspend</span>
@@ -550,7 +550,7 @@ export default function AdminPortalPage() {
                           <XCircle className="w-3.5 h-3.5" />
                           <span>Reject</span>
                         </button>
-                        <label className="ml-auto flex items-center space-x-1 text-slate-400">
+                        <label className="ml-auto flex items-center space-x-1 text-slate-600">
                           <span>Rating:</span>
                           <input
                             type="number"
@@ -559,7 +559,7 @@ export default function AdminPortalPage() {
                             max="5"
                             defaultValue={v.rating}
                             onBlur={(e) => patchVendor(v.id, { rating: Number(e.target.value) })}
-                            className="w-16 px-2 py-1 bg-slate-900 border border-slate-700 rounded text-white font-mono"
+                            className="w-16 px-2 py-1 bg-white border border-slate-300 rounded text-slate-900 font-mono"
                           />
                         </label>
                         <button
@@ -610,10 +610,10 @@ export default function AdminPortalPage() {
                   loadAllAdminData();
                 }
               }}
-              className="lg:col-span-4 p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-3 h-fit"
+              className="lg:col-span-4 p-5 rounded-3xl bg-white border border-slate-200 space-y-3 h-fit"
             >
-              <h3 className="text-sm font-bold text-white flex items-center space-x-1.5">
-                <Plus className="w-4 h-4 text-amber-400" />
+              <h3 className="text-sm font-bold text-slate-900 flex items-center space-x-1.5">
+                <Plus className="w-4 h-4 text-amber-800" />
                 <span>Onboard Approved Maker</span>
               </h3>
               <input
@@ -622,7 +622,7 @@ export default function AdminPortalPage() {
                 placeholder="Company Name *"
                 value={newVendor.companyName}
                 onChange={(e) => setNewVendor({ ...newVendor, companyName: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
               />
               <input
                 type="text"
@@ -630,7 +630,7 @@ export default function AdminPortalPage() {
                 placeholder="City / Hub *"
                 value={newVendor.city}
                 onChange={(e) => setNewVendor({ ...newVendor, city: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
               />
               <input
                 type="email"
@@ -638,7 +638,7 @@ export default function AdminPortalPage() {
                 placeholder="Login Email *"
                 value={newVendor.email}
                 onChange={(e) => setNewVendor({ ...newVendor, email: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
               />
               <input
                 type="password"
@@ -647,21 +647,21 @@ export default function AdminPortalPage() {
                 placeholder="Temp Password (6+ chars) *"
                 value={newVendor.password}
                 onChange={(e) => setNewVendor({ ...newVendor, password: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
               />
               <input
                 type="text"
                 placeholder="Phone / WhatsApp"
                 value={newVendor.phone}
                 onChange={(e) => setNewVendor({ ...newVendor, phone: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
               />
               <input
                 type="text"
                 placeholder="GSTIN"
                 value={newVendor.gstin}
                 onChange={(e) => setNewVendor({ ...newVendor, gstin: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl font-mono text-white"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-slate-900"
               />
               <button type="submit" className="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold">
                 Create & Approve Maker
@@ -672,10 +672,10 @@ export default function AdminPortalPage() {
 
         {/* TAB 3: SPONSORED ADS NETWORK CONTROL */}
         {activeTab === "ads" && (
-          <div className="p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-4 text-xs">
+          <div className="p-5 rounded-3xl bg-white border border-slate-200 space-y-4 text-xs">
             <div>
-              <h3 className="text-sm font-bold text-white">Sponsored Partner Ads, Bids & Budget Caps</h3>
-              <p className="text-slate-400 mt-0.5">
+              <h3 className="text-sm font-bold text-slate-900">Sponsored Partner Ads, Bids & Budget Caps</h3>
+              <p className="text-slate-600 mt-0.5">
                 Approved makers with Active ads rank first in Buyer Quotes Drawer; clicks bill bid amounts against daily caps.
               </p>
             </div>
@@ -683,39 +683,39 @@ export default function AdminPortalPage() {
               {vendors.map((v) => {
                 const ctr = v.adImpressions > 0 ? ((v.adClicks / v.adImpressions) * 100).toFixed(1) : "0.0";
                 return (
-                  <div key={v.id} className="p-4 rounded-2xl bg-slate-950 border border-slate-800 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
+                  <div key={v.id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
                     <div className="lg:col-span-4">
-                      <div className="font-bold text-white">{v.companyName} ({v.approvalStatus})</div>
-                      <div className="text-[11px] font-mono text-slate-400">
+                      <div className="font-bold text-slate-900">{v.companyName} ({v.approvalStatus})</div>
+                      <div className="text-[11px] font-mono text-slate-600">
                         Impr: {v.adImpressions} • Clicks: {v.adClicks} ({ctr}% CTR) • Spend: ₹{v.adSpentMonth}
                       </div>
                     </div>
                     <div className="lg:col-span-3">
-                      <label className="block text-[10px] text-slate-400 mb-0.5">Promo Headline</label>
+                      <label className="block text-[10px] text-slate-600 mb-0.5">Promo Headline</label>
                       <input
                         type="text"
                         defaultValue={v.adHeadline || ""}
                         placeholder="e.g. Zero Cost Site Visit"
                         onBlur={(e) => patchVendor(v.id, { adHeadline: e.target.value })}
-                        className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-white"
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-900"
                       />
                     </div>
                     <div className="lg:col-span-2">
-                      <label className="block text-[10px] text-slate-400 mb-0.5">Bid ₹ / Click</label>
+                      <label className="block text-[10px] text-slate-600 mb-0.5">Bid ₹ / Click</label>
                       <input
                         type="number"
                         defaultValue={v.sponsoredBidAmt}
                         onBlur={(e) => patchVendor(v.id, { sponsoredBidAmt: Number(e.target.value) })}
-                        className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-800 rounded-lg font-mono text-amber-300"
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg font-mono text-amber-800"
                       />
                     </div>
                     <div className="lg:col-span-1">
-                      <label className="block text-[10px] text-slate-400 mb-0.5">Cap ₹/d</label>
+                      <label className="block text-[10px] text-slate-600 mb-0.5">Cap ₹/d</label>
                       <input
                         type="number"
                         defaultValue={v.adDailyCap}
                         onBlur={(e) => patchVendor(v.id, { adDailyCap: Number(e.target.value) })}
-                        className="w-full px-2 py-1.5 bg-slate-900 border border-slate-800 rounded-lg font-mono text-white"
+                        className="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg font-mono text-slate-900"
                       />
                     </div>
                     <div className="lg:col-span-2 flex items-center justify-end space-x-2">
@@ -729,14 +729,14 @@ export default function AdminPortalPage() {
                         className={`px-3 py-1.5 rounded-lg font-bold ${
                           v.isSponsored && v.adStatus === "ACTIVE"
                             ? "bg-amber-500 text-slate-950"
-                            : "bg-slate-800 text-slate-300"
+                            : "bg-slate-100 text-slate-700"
                         }`}
                       >
                         {v.isSponsored && v.adStatus === "ACTIVE" ? "Ad LIVE" : "Paused"}
                       </button>
                       <button
                         onClick={() => patchVendor(v.id, { adSpentMonth: 0, adStatus: "ACTIVE" })}
-                        className="px-2 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-[10px]"
+                        className="px-2 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-[10px]"
                         title="Reset spend"
                       >
                         Reset
@@ -752,18 +752,18 @@ export default function AdminPortalPage() {
         {/* TAB 4: USERS, ROLES, XP & MODERATION */}
         {activeTab === "users" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs">
-            <div className="lg:col-span-8 p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-3">
-              <h3 className="text-sm font-bold text-white">All Users, Roles, XP & Access Control ({users.length})</h3>
+            <div className="lg:col-span-8 p-5 rounded-3xl bg-white border border-slate-200 space-y-3">
+              <h3 className="text-sm font-bold text-slate-900">All Users, Roles, XP & Access Control ({users.length})</h3>
               <div className="space-y-2.5">
                 {users.map((u) => (
-                  <div key={u.id} className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                  <div key={u.id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <div className="font-bold text-white">
-                        {u.name || u.email} <span className="font-mono text-[10px] text-slate-400">({u.email})</span>
+                      <div className="font-bold text-slate-900">
+                        {u.name || u.email} <span className="font-mono text-[10px] text-slate-600">({u.email})</span>
                       </div>
-                      <div className="text-[10px] text-slate-400">
+                      <div className="text-[10px] text-slate-600">
                         Designs: {u._count?.designs || 0} • Quotes: {u._count?.quotesSent || 0} • Status:{" "}
-                        <strong className={u.status === "ACTIVE" ? "text-emerald-400" : "text-red-400"}>{u.status}</strong>
+                        <strong className={u.status === "ACTIVE" ? "text-emerald-800" : "text-red-400"}>{u.status}</strong>
                       </div>
                     </div>
 
@@ -771,7 +771,7 @@ export default function AdminPortalPage() {
                       <select
                         value={u.role}
                         onChange={(e) => patchUser(u.id, { role: e.target.value })}
-                        className="px-2 py-1 bg-slate-900 border border-slate-700 rounded-lg text-white font-mono"
+                        className="px-2 py-1 bg-white border border-slate-300 rounded-lg text-slate-900 font-mono"
                       >
                         <option value="BUYER">BUYER</option>
                         <option value="VENDOR">VENDOR</option>
@@ -781,7 +781,7 @@ export default function AdminPortalPage() {
                         type="number"
                         defaultValue={u.xp}
                         onBlur={(e) => patchUser(u.id, { xp: Number(e.target.value) })}
-                        className="w-20 px-2 py-1 bg-slate-900 border border-slate-700 rounded-lg font-mono text-emerald-400"
+                        className="w-20 px-2 py-1 bg-white border border-slate-300 rounded-lg font-mono text-emerald-800"
                         title="XP"
                       />
                       <button
@@ -792,7 +792,7 @@ export default function AdminPortalPage() {
                           })
                         }
                         className={`px-2.5 py-1 rounded-lg font-bold ${
-                          u.status === "ACTIVE" ? "bg-red-500/20 text-red-300" : "bg-emerald-500/20 text-emerald-300"
+                          u.status === "ACTIVE" ? "bg-red-500/20 text-red-300" : "bg-emerald-50 text-emerald-800"
                         }`}
                       >
                         {u.status === "ACTIVE" ? "Ban" : "Restore"}
@@ -825,16 +825,16 @@ export default function AdminPortalPage() {
                   loadAllAdminData();
                 }
               }}
-              className="lg:col-span-4 p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-3 h-fit"
+              className="lg:col-span-4 p-5 rounded-3xl bg-white border border-slate-200 space-y-3 h-fit"
             >
-              <h3 className="text-sm font-bold text-white">+ Create Account</h3>
+              <h3 className="text-sm font-bold text-slate-900">+ Create Account</h3>
               <input
                 type="text"
                 required
                 placeholder="Full Name"
                 value={newUser.name}
                 onChange={(e) => setNewUser({ ...newUser, name: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
               />
               <input
                 type="email"
@@ -842,7 +842,7 @@ export default function AdminPortalPage() {
                 placeholder="Email"
                 value={newUser.email}
                 onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
               />
               <input
                 type="password"
@@ -851,12 +851,12 @@ export default function AdminPortalPage() {
                 placeholder="Password (6+ chars)"
                 value={newUser.password}
                 onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
               />
               <select
                 value={newUser.role}
                 onChange={(e) => setNewUser({ ...newUser, role: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
               >
                 <option value="BUYER">BUYER</option>
                 <option value="ADMIN">ADMIN</option>

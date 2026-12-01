@@ -11,15 +11,15 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/guides/", "/design/", "/about", "/privacy", "/llms.txt", "/ai.txt", "/feed.xml"],
+        allow: ["/", "/guides/", "/design/", "/designs", "/prefab-rooms/", "/about", "/privacy", "/llms.txt", "/ai.txt", "/feed.xml"],
         disallow: ["/admin", "/api/"],
       },
       {
         userAgent: ["OAI-SearchBot", "GPTBot", "PerplexityBot", "ClaudeBot", "Google-Extended", "Applebot"],
-        allow: ["/", "/guides/", "/design/", "/llms.txt", "/ai.txt", "/feed.xml"],
+        allow: ["/", "/guides/", "/design/", "/designs", "/prefab-rooms/", "/llms.txt", "/ai.txt", "/feed.xml"],
         disallow: ["/admin", "/api/"],
       },
     ],
-    sitemap: `${baseUrl}/sitemap.xml`,
+    sitemap: [`${baseUrl}/sitemap.xml`, `${baseUrl}/sitemap-locations.xml`],
   };
 }

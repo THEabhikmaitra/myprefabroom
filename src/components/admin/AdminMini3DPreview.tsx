@@ -121,7 +121,7 @@ export const AdminMini3DPreview: React.FC<AdminMini3DPreviewProps> = ({
   textureUrl,
 }) => {
   return (
-    <div className="w-full h-44 rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 relative">
+    <div className="w-full h-44 rounded-2xl overflow-hidden bg-slate-50 border border-slate-200 relative">
       <Canvas camera={{ position: [2.1, 1.6, 2.3], fov: 42 }}>
         <Suspense fallback={null}>
           <ambientLight intensity={0.9} />
@@ -136,7 +136,7 @@ export const AdminMini3DPreview: React.FC<AdminMini3DPreviewProps> = ({
           <OrbitControls enableZoom autoRotate autoRotateSpeed={1.6} />
         </Suspense>
       </Canvas>
-      <div className="absolute bottom-1.5 right-2 text-[9px] font-mono text-slate-400 pointer-events-none">
+      <div className="absolute bottom-1.5 right-2 text-[9px] font-mono text-slate-600 pointer-events-none">
         Live 3D Preview
       </div>
     </div>

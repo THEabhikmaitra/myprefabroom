@@ -87,20 +87,20 @@ export const ChallengesDrawer: React.FC = () => {
   if (activeDrawer !== "challenges") return null;
 
   return (
-    <div className="fixed inset-y-0 right-0 z-40 w-full sm:w-96 bg-slate-900/95 backdrop-blur-xl border-l border-slate-700/80 shadow-2xl flex flex-col animate-in slide-in-from-right duration-300">
-      <div className="flex items-center justify-between p-5 border-b border-slate-800 bg-slate-900/60">
+    <div className="fixed inset-y-0 right-0 z-40 w-full sm:w-96 bg-white backdrop-blur-xl border-l border-slate-300 shadow-2xl flex flex-col animate-in slide-in-from-right duration-300">
+      <div className="flex items-center justify-between p-5 border-b border-slate-200 bg-white">
         <div className="flex items-center space-x-2.5">
-          <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400">
+          <div className="p-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-800">
             <Trophy className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-white">Design Challenges</h2>
-            <div className="text-xs text-slate-400">Dynamic missions managed by Admin</div>
+            <h2 className="text-base font-bold text-slate-900">Design Challenges</h2>
+            <div className="text-xs text-slate-600">Dynamic missions managed by Admin</div>
           </div>
         </div>
         <button
           onClick={() => setActiveDrawer(null)}
-          className="text-slate-400 hover:text-white p-2 rounded-xl hover:bg-slate-800 transition"
+          className="text-slate-600 hover:text-slate-900 p-2 rounded-xl hover:bg-slate-100 transition"
         >
           <X className="w-5 h-5" />
         </button>
@@ -108,7 +108,7 @@ export const ChallengesDrawer: React.FC = () => {
 
       <div className="flex-1 overflow-y-auto p-5 space-y-4">
         {catalogChallenges.length === 0 ? (
-          <div className="p-6 rounded-2xl border border-slate-800 bg-slate-950/60 text-center text-xs text-slate-400">
+          <div className="p-6 rounded-2xl border border-slate-200 bg-slate-50 text-center text-xs text-slate-600">
             No active challenges configured in Catalog Admin yet.
           </div>
         ) : (
@@ -132,8 +132,8 @@ export const ChallengesDrawer: React.FC = () => {
                 key={ch.code}
                 className={`p-4 rounded-2xl border transition-all ${
                   isUnlocked
-                    ? "border-emerald-500/60 bg-emerald-950/20 shadow-lg"
-                    : "border-slate-800 bg-slate-950/50"
+                    ? "border-emerald-500/60 bg-emerald-50 shadow-lg"
+                    : "border-slate-200 bg-slate-50"
                 }`}
               >
                 <div className="flex items-start justify-between">
@@ -144,38 +144,38 @@ export const ChallengesDrawer: React.FC = () => {
                       ) : (
                         <span className="text-lg">{ch.badgeIcon}</span>
                       )}
-                      <h3 className="text-sm font-bold text-white">{ch.title}</h3>
+                      <h3 className="text-sm font-bold text-slate-900">{ch.title}</h3>
                     </div>
-                    <p className="text-xs text-slate-400 mt-1">{ch.description}</p>
+                    <p className="text-xs text-slate-600 mt-1">{ch.description}</p>
                   </div>
                   {isUnlocked && (
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-[10px] font-semibold text-emerald-300">
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-300 text-[10px] font-semibold text-emerald-800">
                       CLAIMED
                     </span>
                   )}
                 </div>
 
-                <div className="mt-3.5 space-y-2 border-t border-slate-800/80 pt-3">
+                <div className="mt-3.5 space-y-2 border-t border-slate-200 pt-3">
                   {objectives.map((obj, idx) => (
                     <div key={idx} className="flex items-center space-x-2 text-xs">
                       {obj.done ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                        <CheckCircle2 className="w-4 h-4 text-emerald-800 shrink-0" />
                       ) : (
                         <Circle className="w-4 h-4 text-slate-600 shrink-0" />
                       )}
-                      <span className={obj.done ? "text-slate-200 line-through opacity-80" : "text-slate-400"}>
+                      <span className={obj.done ? "text-slate-800 line-through opacity-80" : "text-slate-600"}>
                         {obj.label}
                       </span>
                     </div>
                   ))}
                 </div>
 
-                <div className="mt-3.5 pt-2.5 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                  <span className="flex items-center space-x-1.5 text-amber-400 font-medium">
+                <div className="mt-3.5 pt-2.5 border-t border-slate-200 flex items-center justify-between text-xs">
+                  <span className="flex items-center space-x-1.5 text-amber-800 font-medium">
                     <Award className="w-4 h-4" />
                     <span>Badge: {ch.badgeName}</span>
                   </span>
-                  <span className="font-mono text-emerald-400 font-bold">+{ch.rewardXp} XP</span>
+                  <span className="font-mono text-emerald-800 font-bold">+{ch.rewardXp} XP</span>
                 </div>
               </div>
             );

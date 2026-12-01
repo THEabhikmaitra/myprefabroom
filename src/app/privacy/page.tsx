@@ -55,34 +55,34 @@ const privacySchema = {
 
 export default function PrivacyPage() {
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-200 font-sans">
+    <div className="min-h-screen bg-slate-50 text-slate-800 font-sans">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(privacySchema) }}
       />
       <SiteHeader />
       <main className="max-w-3xl mx-auto px-4 sm:px-6 py-12 space-y-6">
-        <h1 className="text-3xl font-extrabold text-white">Privacy Policy &amp; Disclaimers</h1>
-        <div className="flex flex-wrap gap-3 text-[11px] font-mono text-slate-400">
+        <h1 className="text-3xl font-extrabold text-slate-900">Privacy Policy &amp; Disclaimers</h1>
+        <div className="flex flex-wrap gap-3 text-[11px] font-mono text-slate-600">
           <span>Published: <time dateTime={DATE_CREATED}>{DATE_CREATED}</time></span>
           <span>·</span>
           <span>Updated: <time dateTime={DATE_MODIFIED}>{DATE_MODIFIED}</time></span>
           <span>·</span>
-          <span>Author: <strong className="text-slate-200">Arjun Mehta</strong></span>
+          <span>Author: <strong className="text-slate-800">Arjun Mehta</strong></span>
         </div>
-        <p className="text-xs sm:text-sm leading-7 text-slate-300">
+        <p className="text-xs sm:text-sm leading-7 text-slate-700">
           Contact details, delivery addresses, and optional GPS coordinates submitted through our Quote Request form are shared solely with the manufacturer you explicitly select so they can compute accurate transport and crane pricing.
         </p>
 
         <section className="space-y-2">
-          <h2 className="text-base font-bold text-white">Google AdSense &amp; Third-Party Cookies</h2>
-          <p className="text-xs sm:text-sm leading-7 text-slate-300">
+          <h2 className="text-base font-bold text-slate-900">Google AdSense &amp; Third-Party Cookies</h2>
+          <p className="text-xs sm:text-sm leading-7 text-slate-700">
             Editorial guide pages may display contextual or personalized advertisements via Google AdSense. Third-party vendors, including Google, use cookies (such as the DART cookie) to serve ads based on a user&apos;s prior visits to this site or other websites. You may opt out of personalized advertising by visiting{" "}
             <a
               href="https://adssettings.google.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-emerald-400 hover:underline"
+              className="text-emerald-800 hover:underline"
             >
               Google Ads Settings
             </a>{" "}
@@ -91,7 +91,7 @@ export default function PrivacyPage() {
               href="https://www.aboutads.info/choices/"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-emerald-400 hover:underline"
+              className="text-emerald-800 hover:underline"
             >
               aboutads.info
             </a>
@@ -100,21 +100,21 @@ export default function PrivacyPage() {
         </section>
 
         <section className="space-y-2">
-          <h2 className="text-base font-bold text-white">Google Sign-In (OAuth) Data</h2>
-          <p className="text-xs sm:text-sm leading-7 text-slate-300">
+          <h2 className="text-base font-bold text-slate-900">Google Sign-In (OAuth) Data</h2>
+          <p className="text-xs sm:text-sm leading-7 text-slate-700">
             When you sign in with Google, we receive only your basic profile name and email address to create and authenticate your MyPrefabRoom account. We do not request access to your Google Drive, Contacts, or Calendar.
           </p>
         </section>
 
         <section className="space-y-2">
-          <h2 className="text-base font-bold text-white">Your Privacy Rights (GDPR / CCPA) &amp; Disclaimers</h2>
-          <p className="text-xs sm:text-sm leading-7 text-slate-300">
+          <h2 className="text-base font-bold text-slate-900">Your Privacy Rights (GDPR / CCPA) &amp; Disclaimers</h2>
+          <p className="text-xs sm:text-sm leading-7 text-slate-700">
             You may request access to, correction of, or deletion of your account and quote data at any time by emailing{" "}
-            <a href="mailto:privacy@myprefabroom.com" className="text-emerald-400 hover:underline">
+            <a href="mailto:privacy@myprefabroom.com" className="text-emerald-800 hover:underline">
               privacy@myprefabroom.com
             </a>{" "}
             or visiting our{" "}
-            <Link href="/contact" className="text-emerald-400 hover:underline">
+            <Link href="/contact" className="text-emerald-800 hover:underline">
               Contact page
             </Link>
             . Cost tables and regional permit summaries are educational benchmarks and do not substitute formal engineering or legal advice.

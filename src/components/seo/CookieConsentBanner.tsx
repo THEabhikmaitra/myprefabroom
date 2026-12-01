@@ -29,15 +29,15 @@ export function CookieConsentBanner() {
   return (
     <aside
       aria-label="Cookie consent"
-      className="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:max-w-md z-50 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-slate-700 p-4 shadow-2xl text-xs text-slate-300 space-y-3"
+      className="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:max-w-md z-50 rounded-2xl bg-white backdrop-blur-md border border-slate-300 p-4 shadow-2xl text-xs text-slate-700 space-y-3"
     >
       <p className="leading-relaxed">
         We use essential cookies for sign-in and optional cookies (including Google AdSense on guide pages) to fund free 3D tools. See our{" "}
-        <Link href="/privacy" className="text-emerald-400 hover:underline">
+        <Link href="/privacy" className="text-emerald-800 hover:underline">
           Privacy Policy
         </Link>{" "}
         and{" "}
-        <Link href="/terms" className="text-emerald-400 hover:underline">
+        <Link href="/terms" className="text-emerald-800 hover:underline">
           Terms
         </Link>
         .
@@ -46,7 +46,7 @@ export function CookieConsentBanner() {
         <button
           type="button"
           onClick={() => choose("essential")}
-          className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium transition"
+          className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium transition"
         >
           Essential Only
         </button>

@@ -278,13 +278,13 @@ export const AdminElementsPanel: React.FC<{
   return (
     <div className="space-y-6">
       {/* AI Generator Card */}
-      <div className="p-5 rounded-3xl bg-slate-900 border border-cyan-500/30 space-y-4">
+      <div className="p-5 rounded-3xl bg-white border border-cyan-300 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center space-x-2">
-            <Sparkles className="w-5 h-5 text-cyan-400" />
+            <Sparkles className="w-5 h-5 text-cyan-800" />
             <div>
-              <h2 className="text-sm font-bold text-white">AI Module & Catalog Generator (Local Ollama)</h2>
-              <p className="text-[11px] text-slate-400">
+              <h2 className="text-sm font-bold text-slate-900">AI Module & Catalog Generator (Local Ollama)</h2>
+              <p className="text-[11px] text-slate-600">
                 Describe new furniture, solar gear, kitchens, partitions or pods — AI generates specs, INR prices & 3D meshes
               </p>
             </div>
@@ -293,8 +293,8 @@ export const AdminElementsPanel: React.FC<{
             <span
               className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-bold border ${
                 ollamaOnline
-                  ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
-                  : "bg-amber-500/15 border-amber-500/30 text-amber-300"
+                  ? "bg-emerald-50 border-emerald-300 text-emerald-800"
+                  : "bg-amber-50 border-amber-300 text-amber-800"
               }`}
             >
               {ollamaOnline ? "Ollama Online" : "Ollama Offline"}
@@ -302,7 +302,7 @@ export const AdminElementsPanel: React.FC<{
             <button
               type="button"
               onClick={() => setShowBulk(!showBulk)}
-              className="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-slate-200 hover:bg-slate-700"
+              className="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-300 text-xs text-slate-800 hover:bg-slate-200"
             >
               {showBulk ? "Hide CSV Bulk" : "CSV / Text Import"}
             </button>
@@ -313,7 +313,7 @@ export const AdminElementsPanel: React.FC<{
           <select
             value={aiCategory}
             onChange={(e) => setAiCategory(e.target.value)}
-            className="px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
+            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900"
           >
             {["EQUIPMENT", "POD", "STAIRS", "CABIN", "DOOR", "WINDOW"].map((c) => (
               <option key={c} value={c}>
@@ -324,7 +324,7 @@ export const AdminElementsPanel: React.FC<{
           <select
             value={aiCount}
             onChange={(e) => setAiCount(Number(e.target.value))}
-            className="px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
+            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900"
           >
             {[1, 2, 3, 5].map((n) => (
               <option key={n} value={n}>
@@ -337,7 +337,7 @@ export const AdminElementsPanel: React.FC<{
             value={aiPrompt}
             onChange={(e) => setAiPrompt(e.target.value)}
             placeholder="Describe modules to generate (e.g. Modular kitchen counter, bunk bed, inverter battery rack)..."
-            className="flex-1 px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500"
+            className="flex-1 px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-500"
           />
           <button
             type="button"
@@ -351,8 +351,8 @@ export const AdminElementsPanel: React.FC<{
         </div>
 
         {showBulk && (
-          <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
-            <div className="text-[11px] font-semibold text-slate-300">
+          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+            <div className="text-[11px] font-semibold text-slate-700">
               CSV / Line Import (Format: CATEGORY, Name, INR Price, Brand)
             </div>
             <textarea
@@ -360,7 +360,7 @@ export const AdminElementsPanel: React.FC<{
               value={bulkRaw}
               onChange={(e) => setBulkRaw(e.target.value)}
               placeholder="EQUIPMENT, 2kW Lithium Inverter Wall Unit, 45000, Luminous"
-              className="w-full p-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs font-mono text-white"
+              className="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs font-mono text-slate-900"
             />
             <button
               type="button"
@@ -374,9 +374,9 @@ export const AdminElementsPanel: React.FC<{
         )}
 
         {aiStaging.length > 0 && (
-          <div className="p-4 rounded-2xl bg-slate-950 border border-emerald-500/40 space-y-3">
+          <div className="p-4 rounded-2xl bg-slate-50 border border-emerald-300 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-emerald-300">
+              <span className="text-xs font-bold text-emerald-800">
                 Staging Queue ({aiStaging.length} generated candidates)
               </span>
               <button
@@ -391,12 +391,12 @@ export const AdminElementsPanel: React.FC<{
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {aiStaging.map((item, idx) => (
-                <div key={idx} className="p-3 rounded-xl bg-slate-900 border border-slate-800 space-y-2 text-xs">
+                <div key={idx} className="p-3 rounded-xl bg-white border border-slate-200 space-y-2 text-xs">
                   <AdminMini3DPreview mode="element" primitives={item.threeConfig?.primitives || []} />
-                  <div className="font-bold text-white truncate">{item.friendlyName || item.name}</div>
-                  <div className="text-[10px] font-mono text-cyan-400">{item.code} • {item.mountZone}</div>
+                  <div className="font-bold text-slate-900 truncate">{item.friendlyName || item.name}</div>
+                  <div className="text-[10px] font-mono text-cyan-800">{item.code} • {item.mountZone}</div>
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-emerald-400 font-bold">₹{Number(item.baseCost || 0).toLocaleString("en-IN")}</span>
+                    <span className="font-mono text-emerald-800 font-bold">₹{Number(item.baseCost || 0).toLocaleString("en-IN")}</span>
                     <button
                       type="button"
                       onClick={() => setAiStaging((prev) => prev.filter((_, i) => i !== idx))}
@@ -415,10 +415,10 @@ export const AdminElementsPanel: React.FC<{
       {/* Main Split: Elements List + Full Form Editor w/ 3D Preview */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left List */}
-        <div className="lg:col-span-7 p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-4">
+        <div className="lg:col-span-7 p-5 rounded-3xl bg-white border border-slate-200 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-white flex items-center space-x-2">
-              <Box className="w-4 h-4 text-emerald-400" />
+            <h3 className="text-sm font-bold text-slate-900 flex items-center space-x-2">
+              <Box className="w-4 h-4 text-emerald-800" />
               <span>Catalog Elements & Modules ({visible.length})</span>
             </h3>
             <div className="flex flex-wrap gap-1">
@@ -428,7 +428,7 @@ export const AdminElementsPanel: React.FC<{
                   type="button"
                   onClick={() => setFilterCat(c)}
                   className={`px-2 py-1 rounded-lg text-[10px] font-bold transition ${
-                    filterCat === c ? "bg-emerald-500 text-slate-950" : "bg-slate-800 text-slate-300"
+                    filterCat === c ? "bg-emerald-500 text-slate-950" : "bg-slate-100 text-slate-700"
                   }`}
                 >
                   {c}
@@ -443,8 +443,8 @@ export const AdminElementsPanel: React.FC<{
                 key={el.id}
                 className={`p-3 rounded-2xl border flex items-center justify-between gap-3 text-xs transition ${
                   editingId === el.id
-                    ? "border-cyan-400 bg-cyan-950/20"
-                    : "border-slate-800 bg-slate-950/60 hover:border-slate-700"
+                    ? "border-cyan-400 bg-cyan-50"
+                    : "border-slate-200 bg-slate-50 hover:border-slate-300"
                 }`}
               >
                 <div className="flex items-center space-x-3 overflow-hidden">
@@ -452,19 +452,19 @@ export const AdminElementsPanel: React.FC<{
                     <img
                       src={el.imageUrl || el.iconUrl}
                       alt={el.name}
-                      className="w-10 h-10 rounded-xl object-cover border border-slate-700 shrink-0"
+                      className="w-10 h-10 rounded-xl object-cover border border-slate-300 shrink-0"
                     />
                   ) : (
-                    <div className="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-slate-400 shrink-0 font-mono text-[10px]">
+                    <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600 shrink-0 font-mono text-[10px]">
                       {el.category.slice(0, 3)}
                     </div>
                   )}
                   <div className="overflow-hidden">
-                    <div className="font-bold text-white truncate">
+                    <div className="font-bold text-slate-900 truncate">
                       {el.friendlyName || el.name}
                       {!el.isActive && <span className="ml-2 text-[10px] text-red-400">(Hidden)</span>}
                     </div>
-                    <div className="text-[10px] font-mono text-slate-400 truncate">
+                    <div className="text-[10px] font-mono text-slate-600 truncate">
                       {el.code} • {el.mountZone} • ₹{Number(el.baseCost).toLocaleString("en-IN")}
                     </div>
                   </div>
@@ -474,15 +474,15 @@ export const AdminElementsPanel: React.FC<{
                   <button
                     type="button"
                     onClick={() => toggleActive(el)}
-                    className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300"
+                    className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700"
                     title={el.isActive ? "Hide from Studio" : "Show in Studio"}
                   >
-                    {el.isActive ? <Eye className="w-3.5 h-3.5 text-emerald-400" /> : <EyeOff className="w-3.5 h-3.5 text-slate-500" />}
+                    {el.isActive ? <Eye className="w-3.5 h-3.5 text-emerald-800" /> : <EyeOff className="w-3.5 h-3.5 text-slate-600" />}
                   </button>
                   <button
                     type="button"
                     onClick={() => loadIntoForm(el)}
-                    className="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 font-semibold"
+                    className="px-2.5 py-1.5 rounded-lg bg-cyan-50 border border-cyan-300 text-cyan-800 font-semibold"
                   >
                     Edit
                   </button>
@@ -502,17 +502,17 @@ export const AdminElementsPanel: React.FC<{
         {/* Right CRUD Form */}
         <form
           onSubmit={handleSaveElement}
-          className="lg:col-span-5 p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-3.5 text-xs"
+          className="lg:col-span-5 p-5 rounded-3xl bg-white border border-slate-200 space-y-3.5 text-xs"
         >
-          <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-            <h3 className="text-sm font-bold text-white">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+            <h3 className="text-sm font-bold text-slate-900">
               {editingId ? `Edit Module (${code})` : "+ Create New Module"}
             </h3>
             {editingId && (
               <button
                 type="button"
                 onClick={resetForm}
-                className="text-[11px] text-cyan-400 hover:underline"
+                className="text-[11px] text-cyan-800 hover:underline"
               >
                 + New Instead
               </button>
@@ -523,57 +523,57 @@ export const AdminElementsPanel: React.FC<{
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[10px] text-slate-400 mb-1">Unique Code *</label>
+              <label className="block text-[10px] text-slate-600 mb-1">Unique Code *</label>
               <input
                 type="text"
                 required
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
                 placeholder="MINI_KITCHEN_POD"
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl font-mono text-white"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-slate-900"
               />
             </div>
             <div>
-              <label className="block text-[10px] text-slate-400 mb-1">Base Cost (₹) *</label>
+              <label className="block text-[10px] text-slate-600 mb-1">Base Cost (₹) *</label>
               <input
                 type="number"
                 required
                 value={baseCost}
                 onChange={(e) => setBaseCost(Number(e.target.value) || 0)}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl font-mono text-emerald-400"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-emerald-800"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[10px] text-slate-400 mb-1">Technical Name *</label>
+              <label className="block text-[10px] text-slate-600 mb-1">Technical Name *</label>
               <input
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
               />
             </div>
             <div>
-              <label className="block text-[10px] text-slate-400 mb-1">Customer Label</label>
+              <label className="block text-[10px] text-slate-600 mb-1">Customer Label</label>
               <input
                 type="text"
                 value={friendlyName}
                 onChange={(e) => setFriendlyName(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <label className="block text-[10px] text-slate-400 mb-1">Category</label>
+              <label className="block text-[10px] text-slate-600 mb-1">Category</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-2.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+                className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
               >
                 {["EQUIPMENT", "POD", "STAIRS", "CABIN", "DOOR", "WINDOW"].map((c) => (
                   <option key={c}>{c}</option>
@@ -581,11 +581,11 @@ export const AdminElementsPanel: React.FC<{
               </select>
             </div>
             <div>
-              <label className="block text-[10px] text-slate-400 mb-1">Sub-Category</label>
+              <label className="block text-[10px] text-slate-600 mb-1">Sub-Category</label>
               <select
                 value={subCategory}
                 onChange={(e) => setSubCategory(e.target.value)}
-                className="w-full px-2.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+                className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
               >
                 {["INTERIOR", "HVAC", "SOLAR", "PLUMBING", "LIGHTING", "SECURITY", "ACCESS", "STRUCTURE", "GLAZING"].map((c) => (
                   <option key={c}>{c}</option>
@@ -593,11 +593,11 @@ export const AdminElementsPanel: React.FC<{
               </select>
             </div>
             <div>
-              <label className="block text-[10px] text-slate-400 mb-1">3D Mount Zone</label>
+              <label className="block text-[10px] text-slate-600 mb-1">3D Mount Zone</label>
               <select
                 value={mountZone}
                 onChange={(e) => setMountZone(e.target.value)}
-                className="w-full px-2.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+                className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
               >
                 {["FLOOR_INTERIOR", "WALL_INTERIOR", "WALL_EXTERIOR", "ROOF_TOP", "PERIMETER_EDGE"].map((z) => (
                   <option key={z}>{z}</option>
@@ -609,19 +609,19 @@ export const AdminElementsPanel: React.FC<{
           <div className="grid grid-cols-4 gap-2">
             {(["width", "height", "depth", "length"] as const).map((k) => (
               <div key={k}>
-                <label className="block text-[10px] text-slate-400 mb-1 capitalize">{k} (m)</label>
+                <label className="block text-[10px] text-slate-600 mb-1 capitalize">{k} (m)</label>
                 <input
                   type="number"
                   step="0.05"
                   value={dims[k] ?? 1}
                   onChange={(e) => setDims({ ...dims, [k]: Number(e.target.value) || 0 })}
-                  className="w-full px-2 py-1.5 bg-slate-950 border border-slate-800 rounded-lg font-mono text-white"
+                  className="w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg font-mono text-slate-900"
                 />
               </div>
             ))}
           </div>
 
-          <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-slate-950 border border-slate-800">
+          <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
             <AdminAssetUploader label="Card Icon" bucket="icons" value={iconUrl} onChange={setIconUrl} />
             <AdminAssetUploader label="Photo / 3D Decal" bucket="photos" value={imageUrl} onChange={setImageUrl} />
           </div>
@@ -629,8 +629,8 @@ export const AdminElementsPanel: React.FC<{
           {/* 3D Primitives JSON + Quick Add */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-[10px] text-slate-400 flex items-center space-x-1">
-                <FileCode2 className="w-3 h-3 text-cyan-400" />
+              <label className="text-[10px] text-slate-600 flex items-center space-x-1">
+                <FileCode2 className="w-3 h-3 text-cyan-800" />
                 <span>3D Geometry Primitives (Live WebGL)</span>
               </label>
               <div className="flex space-x-1">
@@ -642,7 +642,7 @@ export const AdminElementsPanel: React.FC<{
                       { shape: "box", args: [0.8, 0.5, 0.5], position: [0, 0.25, 0], color: "#94a3b8", roughness: 0.4, metalness: 0.3 },
                     ])
                   }
-                  className="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-cyan-300"
+                  className="px-2 py-0.5 rounded bg-slate-100 text-[10px] text-cyan-800"
                 >
                   + Box
                 </button>
@@ -654,7 +654,7 @@ export const AdminElementsPanel: React.FC<{
                       { shape: "cylinder", args: [0.3, 0.3, 0.8, 20], position: [0, 0.4, 0], color: "#475569", roughness: 0.3, metalness: 0.6 },
                     ])
                   }
-                  className="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-cyan-300"
+                  className="px-2 py-0.5 rounded bg-slate-100 text-[10px] text-cyan-800"
                 >
                   + Cyl
                 </button>
@@ -669,17 +669,17 @@ export const AdminElementsPanel: React.FC<{
                   if (Array.isArray(arr)) setPrimitives(arr);
                 } catch {}
               }}
-              className="w-full p-2 bg-slate-950 border border-slate-800 rounded-xl text-[10px] font-mono text-cyan-200"
+              className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl text-[10px] font-mono text-cyan-800"
             />
           </div>
 
           <div>
-            <label className="block text-[10px] text-slate-400 mb-1">Options JSON (Brands, Capacities, Finishes)</label>
+            <label className="block text-[10px] text-slate-600 mb-1">Options JSON (Brands, Capacities, Finishes)</label>
             <textarea
               rows={3}
               value={optionsJson}
               onChange={(e) => setOptionsJson(e.target.value)}
-              className="w-full p-2 bg-slate-950 border border-slate-800 rounded-xl text-[10px] font-mono text-slate-200"
+              className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl text-[10px] font-mono text-slate-800"
             />
           </div>
 
@@ -827,10 +827,10 @@ export const AdminAttributesPanel: React.FC<{
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      <div className="lg:col-span-7 p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-4">
+      <div className="lg:col-span-7 p-5 rounded-3xl bg-white border border-slate-200 space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-white flex items-center space-x-2">
-            <Layers className="w-4 h-4 text-cyan-400" />
+          <h3 className="text-sm font-bold text-slate-900 flex items-center space-x-2">
+            <Layers className="w-4 h-4 text-cyan-800" />
             <span>Design Attributes, Paint, Glass & Frames ({attributes.length})</span>
           </h3>
         </div>
@@ -841,7 +841,7 @@ export const AdminAttributesPanel: React.FC<{
             value={aiPrompt}
             onChange={(e) => setAiPrompt(e.target.value)}
             placeholder="AI generate attributes (e.g. 3 coastal terracotta & teak finishes)..."
-            className="flex-1 px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white"
+            className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900"
           />
           <button
             type="button"
@@ -860,7 +860,7 @@ export const AdminAttributesPanel: React.FC<{
             return (
               <div
                 key={a.id}
-                className="p-3 rounded-2xl border border-slate-800 bg-slate-950/60 flex items-center justify-between gap-3 text-xs"
+                className="p-3 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-3 text-xs"
               >
                 <div className="flex items-center space-x-3 overflow-hidden">
                   {a.iconUrl ? (
@@ -872,8 +872,8 @@ export const AdminAttributesPanel: React.FC<{
                     />
                   )}
                   <div className="overflow-hidden">
-                    <div className="font-bold text-white truncate">{a.friendlyName || a.name}</div>
-                    <div className="text-[10px] font-mono text-slate-400 truncate">
+                    <div className="font-bold text-slate-900 truncate">{a.friendlyName || a.name}</div>
+                    <div className="text-[10px] font-mono text-slate-600 truncate">
                       {a.category} • {a.code} • +₹{a.costModifier}
                     </div>
                   </div>
@@ -882,7 +882,7 @@ export const AdminAttributesPanel: React.FC<{
                   <button
                     type="button"
                     onClick={() => loadAttr(a)}
-                    className="px-2.5 py-1 rounded-lg bg-cyan-500/15 text-cyan-300 font-semibold"
+                    className="px-2.5 py-1 rounded-lg bg-cyan-50 text-cyan-800 font-semibold"
                   >
                     Edit
                   </button>
@@ -903,11 +903,11 @@ export const AdminAttributesPanel: React.FC<{
         </div>
       </div>
 
-      <form onSubmit={handleSave} className="lg:col-span-5 p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-3 text-xs">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-          <h3 className="text-sm font-bold text-white">{editingId ? `Edit ${code}` : "+ Create Attribute / Shader"}</h3>
+      <form onSubmit={handleSave} className="lg:col-span-5 p-5 rounded-3xl bg-white border border-slate-200 space-y-3 text-xs">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+          <h3 className="text-sm font-bold text-slate-900">{editingId ? `Edit ${code}` : "+ Create Attribute / Shader"}</h3>
           {editingId && (
-            <button type="button" onClick={resetAttr} className="text-cyan-400 text-[11px] hover:underline">
+            <button type="button" onClick={resetAttr} className="text-cyan-800 text-[11px] hover:underline">
               + New
             </button>
           )}
@@ -919,7 +919,7 @@ export const AdminAttributesPanel: React.FC<{
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
           >
             {["WALL_FINISH", "GLASS_TYPE", "FRAME_MATERIAL", "BRAND", "INSULATION"].map((c) => (
               <option key={c}>{c}</option>
@@ -931,7 +931,7 @@ export const AdminAttributesPanel: React.FC<{
             placeholder="CODE_UPPERCASE"
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
-            className="px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl font-mono text-white"
+            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-slate-900"
           />
         </div>
 
@@ -942,14 +942,14 @@ export const AdminAttributesPanel: React.FC<{
             placeholder="Technical Name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
           />
           <input
             type="text"
             placeholder="Friendly Label"
             value={friendlyName}
             onChange={(e) => setFriendlyName(e.target.value)}
-            className="px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
           />
         </div>
 
@@ -959,21 +959,21 @@ export const AdminAttributesPanel: React.FC<{
             placeholder="Brand (e.g. Asian Paints)"
             value={brand}
             onChange={(e) => setBrand(e.target.value)}
-            className="px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
           />
           <input
             type="number"
             placeholder="Cost +/- INR"
             value={costModifier}
             onChange={(e) => setCostModifier(Number(e.target.value) || 0)}
-            className="px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl font-mono text-emerald-400"
+            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-emerald-800"
           />
         </div>
 
         {/* Live PBR Shader Controls */}
-        <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
+        <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-300">Three.js PBR Color & Shader</span>
+            <span className="text-[11px] font-bold text-slate-700">Three.js PBR Color & Shader</span>
             <input
               type="color"
               value={shader.color}
@@ -990,7 +990,7 @@ export const AdminAttributesPanel: React.FC<{
             ] as const
           ).map(([key, min, max]) => (
             <div key={key} className="flex items-center space-x-2 text-[10px]">
-              <span className="w-20 text-slate-400 capitalize">{key}</span>
+              <span className="w-20 text-slate-600 capitalize">{key}</span>
               <input
                 type="range"
                 min={min}
@@ -1000,12 +1000,12 @@ export const AdminAttributesPanel: React.FC<{
                 onChange={(e) => setShader({ ...shader, [key]: Number(e.target.value) })}
                 className="flex-1 accent-cyan-400"
               />
-              <span className="w-8 text-right font-mono text-slate-300">{((shader as any)[key] ?? 0).toFixed(2)}</span>
+              <span className="w-8 text-right font-mono text-slate-700">{((shader as any)[key] ?? 0).toFixed(2)}</span>
             </div>
           ))}
         </div>
 
-        <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-slate-950 border border-slate-800">
+        <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
           <AdminAssetUploader label="Swatch Icon" bucket="icons" value={iconUrl} onChange={setIconUrl} />
           <AdminAssetUploader label="3D Surface Texture" bucket="textures" value={textureUrl} onChange={setTextureUrl} />
         </div>
@@ -1173,11 +1173,11 @@ export const AdminPresetsAndRatesPanel: React.FC<{
   return (
     <div className="space-y-6 text-xs">
       {/* Global Platform Rates */}
-      <div className="p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+      <div className="p-5 rounded-3xl bg-white border border-slate-200 space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
           <div className="flex items-center space-x-2">
-            <Truck className="w-4 h-4 text-cyan-400" />
-            <h3 className="text-sm font-bold text-white">Global GST, Logistics & Ad Bid Guardrails</h3>
+            <Truck className="w-4 h-4 text-cyan-800" />
+            <h3 className="text-sm font-bold text-slate-900">Global GST, Logistics & Ad Bid Guardrails</h3>
           </div>
           <button
             type="button"
@@ -1205,12 +1205,12 @@ export const AdminPresetsAndRatesPanel: React.FC<{
             ["minBidAmount", "Min Ad Bid ₹"],
           ].map(([key, label]) => (
             <div key={key}>
-              <label className="block text-[10px] text-slate-400 mb-1">{label}</label>
+              <label className="block text-[10px] text-slate-600 mb-1">{label}</label>
               <input
                 type="number"
                 value={defaults[key] ?? 0}
                 onChange={(e) => setDefaults({ ...defaults, [key]: Number(e.target.value) || 0 })}
-                className="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-800 rounded-xl font-mono text-white"
+                className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl font-mono text-slate-900"
               />
             </div>
           ))}
@@ -1220,13 +1220,13 @@ export const AdminPresetsAndRatesPanel: React.FC<{
       {/* Presets & Challenges Side by Side */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Room Presets (Opening Image Boxes) */}
-        <div className="p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-4">
-          <h3 className="text-sm font-bold text-white">Opening Models / Room Presets ({presets.length})</h3>
+        <div className="p-5 rounded-3xl bg-white border border-slate-200 space-y-4">
+          <h3 className="text-sm font-bold text-slate-900">Opening Models / Room Presets ({presets.length})</h3>
           <div className="space-y-2 max-h-64 overflow-y-auto">
             {presets.map((p) => (
-              <div key={p.id} className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2">
+              <div key={p.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
                 <div className="flex items-center space-x-2.5 overflow-hidden">
-                  <div className="w-20 h-12 rounded-lg border border-slate-700 bg-slate-900 flex items-center justify-center overflow-hidden shrink-0">
+                  <div className="w-20 h-12 rounded-lg border border-slate-300 bg-white flex items-center justify-center overflow-hidden shrink-0">
                     {p.thumbUrl ? (
                       <img src={p.thumbUrl} alt={p.title} className="w-full h-full object-cover" />
                     ) : (
@@ -1234,12 +1234,12 @@ export const AdminPresetsAndRatesPanel: React.FC<{
                     )}
                   </div>
                   <div className="overflow-hidden">
-                    <div className="font-bold text-white truncate">{p.title} • {p.approxPriceLabel}</div>
-                    <div className="text-[10px] text-slate-400 truncate">{p.thumbUrl ? "Photo active" : "No image uploaded"}</div>
+                    <div className="font-bold text-slate-900 truncate">{p.title} • {p.approxPriceLabel}</div>
+                    <div className="text-[10px] text-slate-600 truncate">{p.thumbUrl ? "Photo active" : "No image uploaded"}</div>
                   </div>
                 </div>
                 <div className="flex items-center space-x-1 shrink-0">
-                  <label className="px-2 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-[10px] font-semibold cursor-pointer inline-flex items-center space-x-1">
+                  <label className="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-500/25 text-emerald-800 text-[10px] font-semibold cursor-pointer inline-flex items-center space-x-1">
                     {uploadingPresetId === p.id ? (
                       <Loader2 className="w-3 h-3 animate-spin" />
                     ) : (
@@ -1270,7 +1270,7 @@ export const AdminPresetsAndRatesPanel: React.FC<{
                       setPresetBudget(p.targetBudget);
                       setPresetSceneJson(p.sceneJson);
                     }}
-                    className="px-2 py-1 rounded bg-cyan-500/15 text-cyan-300"
+                    className="px-2 py-1 rounded bg-cyan-50 text-cyan-800"
                   >
                     Edit
                   </button>
@@ -1289,8 +1289,8 @@ export const AdminPresetsAndRatesPanel: React.FC<{
             ))}
           </div>
 
-          <form onSubmit={savePreset} className="space-y-2.5 pt-2 border-t border-slate-800">
-            <div className="font-bold text-white">Upsert Room Preset</div>
+          <form onSubmit={savePreset} className="space-y-2.5 pt-2 border-t border-slate-200">
+            <div className="font-bold text-slate-900">Upsert Room Preset</div>
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="text"
@@ -1298,14 +1298,14 @@ export const AdminPresetsAndRatesPanel: React.FC<{
                 placeholder="Title (e.g. Terrace Room)"
                 value={presetTitle}
                 onChange={(e) => setPresetTitle(e.target.value)}
-                className="px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
               />
               <input
                 type="text"
                 placeholder="Slug Code (e.g. terrace-room)"
                 value={presetCode}
                 onChange={(e) => setPresetCode(e.target.value)}
-                className="px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl font-mono text-white"
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-slate-900"
               />
             </div>
             <input
@@ -1313,7 +1313,7 @@ export const AdminPresetsAndRatesPanel: React.FC<{
               placeholder="Short Subtitle"
               value={presetSubtitle}
               onChange={(e) => setPresetSubtitle(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
             />
             <div className="grid grid-cols-3 gap-2">
               <input
@@ -1321,19 +1321,19 @@ export const AdminPresetsAndRatesPanel: React.FC<{
                 placeholder="Size Label"
                 value={presetSize}
                 onChange={(e) => setPresetSize(e.target.value)}
-                className="px-2.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+                className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
               />
               <input
                 type="text"
                 placeholder="~₹3.5L"
                 value={presetPriceLabel}
                 onChange={(e) => setPresetPriceLabel(e.target.value)}
-                className="px-2.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+                className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
               />
               <select
                 value={presetEnv}
                 onChange={(e) => setPresetEnv(e.target.value)}
-                className="px-2.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+                className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
               >
                 {["forest", "urban", "beach", "desert"].map((e) => (
                   <option key={e}>{e}</option>
@@ -1346,7 +1346,7 @@ export const AdminPresetsAndRatesPanel: React.FC<{
               value={presetSceneJson}
               onChange={(e) => setPresetSceneJson(e.target.value)}
               placeholder='{"cabins": [...], "equipment": [...]}'
-              className="w-full p-2 bg-slate-950 border border-slate-800 rounded-xl font-mono text-[10px] text-white"
+              className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-[10px] text-slate-900"
             />
             <button type="submit" disabled={saving} className="w-full py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold">
               Save Room Preset
@@ -1355,14 +1355,14 @@ export const AdminPresetsAndRatesPanel: React.FC<{
         </div>
 
         {/* Design Challenges */}
-        <div className="p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-4">
-          <h3 className="text-sm font-bold text-white flex items-center space-x-2">
-            <Trophy className="w-4 h-4 text-amber-400" />
+        <div className="p-5 rounded-3xl bg-white border border-slate-200 space-y-4">
+          <h3 className="text-sm font-bold text-slate-900 flex items-center space-x-2">
+            <Trophy className="w-4 h-4 text-amber-800" />
             <span>Dynamic Missions / Challenges ({challenges.length})</span>
           </h3>
           <div className="space-y-2 max-h-56 overflow-y-auto">
             {challenges.map((ch) => (
-              <div key={ch.id} className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2">
+              <div key={ch.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
                 <div className="flex items-center space-x-2.5 overflow-hidden">
                   {ch.badgeIconUrl ? (
                     <img src={ch.badgeIconUrl} alt={ch.badgeName} className="w-8 h-8 rounded object-cover" />
@@ -1370,8 +1370,8 @@ export const AdminPresetsAndRatesPanel: React.FC<{
                     <span className="text-lg">{ch.badgeIcon}</span>
                   )}
                   <div className="overflow-hidden">
-                    <div className="font-bold text-white truncate">{ch.title} (+{ch.rewardXp} XP)</div>
-                    <div className="text-[10px] text-slate-400 truncate">{ch.code}</div>
+                    <div className="font-bold text-slate-900 truncate">{ch.title} (+{ch.rewardXp} XP)</div>
+                    <div className="text-[10px] text-slate-600 truncate">{ch.code}</div>
                   </div>
                 </div>
                 <button
@@ -1388,8 +1388,8 @@ export const AdminPresetsAndRatesPanel: React.FC<{
             ))}
           </div>
 
-          <form onSubmit={saveChallenge} className="space-y-2.5 pt-2 border-t border-slate-800">
-            <div className="font-bold text-white">+ Create Mission</div>
+          <form onSubmit={saveChallenge} className="space-y-2.5 pt-2 border-t border-slate-200">
+            <div className="font-bold text-slate-900">+ Create Mission</div>
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="text"
@@ -1397,14 +1397,14 @@ export const AdminPresetsAndRatesPanel: React.FC<{
                 placeholder="Mission Title"
                 value={chTitle}
                 onChange={(e) => setChTitle(e.target.value)}
-                className="px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
               />
               <input
                 type="text"
                 placeholder="CODE_UPPERCASE"
                 value={chCode}
                 onChange={(e) => setChCode(e.target.value.toUpperCase())}
-                className="px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl font-mono text-white"
+                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-slate-900"
               />
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -1413,21 +1413,21 @@ export const AdminPresetsAndRatesPanel: React.FC<{
                 placeholder="Badge Name"
                 value={chBadgeName}
                 onChange={(e) => setChBadgeName(e.target.value)}
-                className="px-2.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+                className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
               />
               <input
                 type="text"
                 placeholder="Emoji 🏆"
                 value={chBadgeIcon}
                 onChange={(e) => setChBadgeIcon(e.target.value)}
-                className="px-2.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white"
+                className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900"
               />
               <input
                 type="number"
                 placeholder="XP Reward"
                 value={chXp}
                 onChange={(e) => setChXp(Number(e.target.value) || 0)}
-                className="px-2.5 py-2 bg-slate-950 border border-slate-800 rounded-xl font-mono text-white"
+                className="px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-slate-900"
               />
             </div>
             <AdminAssetUploader label="Badge Icon Image (Optional)" bucket="badges" value={chBadgeIconUrl} onChange={setChBadgeIconUrl} />
@@ -1435,7 +1435,7 @@ export const AdminPresetsAndRatesPanel: React.FC<{
             {/* Declarative Rule Builder */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] text-slate-400">Evaluation Rules</span>
+                <span className="text-[10px] text-slate-600">Evaluation Rules</span>
                 <button
                   type="button"
                   onClick={() =>
@@ -1444,7 +1444,7 @@ export const AdminPresetsAndRatesPanel: React.FC<{
                       { label: "Target Check", type: "HAS_ELEMENT", value: "SOLAR_ARRAY_ROOF" },
                     ])
                   }
-                  className="px-2 py-0.5 rounded bg-slate-800 text-[10px] text-cyan-300"
+                  className="px-2 py-0.5 rounded bg-slate-100 text-[10px] text-cyan-800"
                 >
                   + Rule
                 </button>
@@ -1458,7 +1458,7 @@ export const AdminPresetsAndRatesPanel: React.FC<{
                         prev.map((r, i) => (i === idx ? { ...r, type: e.target.value as any } : r))
                       )
                     }
-                    className="col-span-4 px-2 py-1 bg-slate-950 border border-slate-800 rounded-lg text-[10px] text-white"
+                    className="col-span-4 px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-[10px] text-slate-900"
                   >
                     {[
                       "HAS_ELEMENT",
@@ -1482,7 +1482,7 @@ export const AdminPresetsAndRatesPanel: React.FC<{
                       )
                     }
                     placeholder="Value"
-                    className="col-span-3 px-2 py-1 bg-slate-950 border border-slate-800 rounded-lg text-[10px] font-mono text-white"
+                    className="col-span-3 px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-[10px] font-mono text-slate-900"
                   />
                   <input
                     type="text"
@@ -1493,7 +1493,7 @@ export const AdminPresetsAndRatesPanel: React.FC<{
                       )
                     }
                     placeholder="Display text"
-                    className="col-span-4 px-2 py-1 bg-slate-950 border border-slate-800 rounded-lg text-[10px] text-white"
+                    className="col-span-4 px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-[10px] text-slate-900"
                   />
                   <button
                     type="button"
