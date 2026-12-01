@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
-import { listPublishedGuideSummaries } from "@/lib/seoEngine/guideReader";
+import { listPublishedGuides } from "@/lib/seoEngine/guideReader";
 import { getPublicSiteSeoConfig } from "@/lib/seoEngine/siteConfigReader";
 import { GLOBAL_CITY_HUBS } from "@/lib/seoEngine/regionalHubs";
 
@@ -32,7 +32,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   }));
 
-  const guides = await listPublishedGuideSummaries();
+  const guides = await listPublishedGuides();
   const guideRoutes: MetadataRoute.Sitemap = guides.map((g) => ({
     url: `${baseUrl}/guides/${g.slug}`,
     lastModified: new Date(g.pushedLiveAt || g.reviewedAt || now),
