@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { buildProductReviewFields } from "@/lib/seoEngine/productReviewSchema";
-import { TOP_CITY_HUBS, resolveHubForVendor, toPostalAddress } from "@/lib/seoEngine/regionalHubs";
+import {
+  TOP_CITY_HUBS,
+  GLOBAL_CITY_HUBS,
+  groupHubsByCountry,
+  resolveHubForVendor,
+  toPostalAddress,
+} from "@/lib/seoEngine/regionalHubs";
 import { buildSchemaJsonLd } from "@/lib/seoEngine/guideReader";
 
 describe("SEO & Structured Schema Helpers", () => {
@@ -36,6 +42,16 @@ describe("SEO & Structured Schema Helpers", () => {
     const addr = toPostalAddress(puneHub);
     expect(addr.postalCode).toBe("411019");
     expect(addr.addressCountry).toBe("IN");
+
+    // Global hierarchy: Countries -> States -> Cities -> Neighborhoods -> Localities
+    expect(GLOBAL_CITY_HUBS.length).toBe(22);
+    expect(new Set(GLOBAL_CITY_HUBS.map((h) => h.postalCode)).size).toBe(22);
+    expect(new Set(GLOBAL_CITY_HUBS.map((h) => h.telephone)).size).toBe(22);
+    const countries = groupHubsByCountry();
+    expect(countries.length).toBe(8);
+    expect(resolveHubForVendor("Whitefield, Karnataka").slug).toBe("bengaluru");
+    expect(resolveHubForVendor("Al Quoz, Dubai").slug).toBe("dubai");
+    expect(resolveHubForVendor("Venice, Los Angeles").slug).toBe("los-angeles");
   });
 
   it("emits compliant guide JSON-LD without Carousel ItemList conflicts", () => {

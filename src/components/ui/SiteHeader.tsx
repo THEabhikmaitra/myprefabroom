@@ -20,6 +20,9 @@ export const SiteHeader: React.FC = () => {
             <Link href="/designs" className="hover:text-white transition">
               3D Gallery
             </Link>
+            <Link href="/prefab-rooms" className="hover:text-white transition">
+              Locations
+            </Link>
             <Link href="/guides" className="hover:text-white transition">
               Guides
             </Link>

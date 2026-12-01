@@ -53,6 +53,7 @@ const PREFAB_RELEVANCE_TERMS = [
   "portacabin",
   "porta cabin",
   "modular home",
+  "modular house",
   "modular room",
   "modular office",
   "modular cabin",
@@ -85,14 +86,25 @@ const PREFAB_RELEVANCE_TERMS = [
   "portable cabin",
   "portable room",
   "portable office",
+  "barndominium",
+  "kit home",
+  "home kit",
+  "a-frame",
+  "a frame",
+  "quonset",
+  "geodesic dome",
 ];
 
 const IRRELEVANT_BLOCKLIST_RE =
-  /\b(pizza|frozen|urban pie|raos|rao's|di fara|fl studio|portamento|synthesizer|porta dock|boat dock|porta potty|portable toilet|toilet truck|toilet seat|septic|interior door|porta doors|porta nigra|wine|restaurant|recipe)\b/i;
+  /\b(pizza|frozen|urban pie|raos|rao's|di fara|fl studio|portamento|synthesizer|porta dock|boat dock|porta potty|portable toilet|toilet truck|toilet seat|septic|interior door|porta doors|porta nigra|wine|restaurant|recipe|pokopia|pokemon|minecraft|roblox|sims\s*4?|fortnite|starfield|subnautica|valheim|no\s*man'?s\s*sky|animal\s*crossing|countertops?|bathtubs?|showers?|fireplaces?|stairs|staircase|chimney|garage\s+door)\b/i;
 
 export function isValidPrefabTopicKeyword(rawKeyword: string): boolean {
   const kw = String(rawKeyword || "").toLowerCase().trim();
   if (!kw || IRRELEVANT_BLOCKLIST_RE.test(kw)) return false;
+  // Require housing/building/room noun if keyword starts/contains generic "prefab" without clear dwelling/pod term
+  if (kw.includes("prefab") && !/\b(home|homes|house|houses|housing|room|rooms|cabin|cabins|pod|pods|adu|adus|office|studio|cottage|villa|bungalow|chalet|barndominium|barndo|duplex|ranch|tiny|modular|container|kit|kits|builder|builders|shell|garage|shed|dome|quonset|a-frame|farmhouse|manufactured)\b/i.test(kw)) {
+    return false;
+  }
   return PREFAB_RELEVANCE_TERMS.some((term) => kw.includes(term));
 }
 
@@ -125,7 +137,7 @@ export function inferSeoIntent(keyword: string, preferred?: SeoIntentType | "AUT
 function inferClusterRole(keyword: string, intent: SeoIntentType): SeoClusterRole {
   const kw = keyword.toLowerCase();
   if (intent === "COMPARISON") return "SPOKE_VS";
-  if (/\b(india|mumbai|delhi|pune|bangalore|hyderabad|chennai|uk|london|usa|texas|california|australia|sydney|melbourne)\b/.test(kw)) {
+  if (/\b(india|mumbai|delhi|pune|bangalore|bengaluru|hyderabad|chennai|kolkata|ahmedabad|uk|london|manchester|usa|texas|austin|california|los angeles|seattle|washington|miami|florida|new york|brooklyn|australia|sydney|melbourne|canada|toronto|vancouver|uae|dubai|singapore|germany|berlin|whitefield|indiranagar|bandra|gurugram|noida|venice|stratford)\b/.test(kw)) {
     return "SPOKE_LOCAL";
   }
   const wordCount = kw.split(/\s+/).filter(Boolean).length;
