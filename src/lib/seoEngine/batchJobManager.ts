@@ -52,9 +52,24 @@ export interface LastQualityCheckSummary {
   reviewerDetail: string;
 }
 
+export interface BatchJobOptionsSnapshot {
+  minWords?: number;
+  provider?: LlmRuntimeConfig["provider"];
+  model?: string;
+  authorName?: string;
+  authorRole?: string;
+  reviewerName?: string;
+  reviewerCreds?: string;
+  webhookUrl?: string;
+  gitPush?: boolean;
+  pingIndexers?: boolean;
+  pingGoogle?: boolean;
+}
+
 export interface BatchJobSnapshot {
   jobId: string | null;
-  status: "IDLE" | "RUNNING" | "STOPPING" | "COMPLETED" | "STOPPED";
+  status: "IDLE" | "RUNNING" | "PAUSING" | "PAUSED" | "CANCELLING" | "CANCELLED" | "COMPLETED" | "STOPPED";
+  pausedReason: string | null;
   workerCount: number;
   startedAt: string | null;
   finishedAt: string | null;
@@ -510,7 +525,8 @@ export async function executeAutoPipelineForTopic(opts: ExecutePipelineOneOption
 interface InternalBatchState {
   jobId: string | null;
   status: BatchJobSnapshot["status"];
-  stopRequested: boolean;
+  pausedReason: string | null;
+  stopMode: "NONE" | "PAUSE" | "CANCEL";
   workerCount: number;
   startedAtMs: number | null;
   finishedAtMs: number | null;
@@ -519,9 +535,49 @@ interface InternalBatchState {
   failedCount: number;
   activeWorkers: Map<number, BatchWorkerStatus>;
   lastCompleted: LastQualityCheckSummary | null;
+  lastOptions: BatchJobOptionsSnapshot | null;
   logs: BatchConsoleEvent[];
   recentUpdates: BatchJobSnapshot["recentUpdates"];
   nextEventId: number;
+}
+
+const CHECKPOINT_PATH = path.join(process.cwd(), "logs", "seo-batch-state.json");
+
+function writeCheckpoint(st: InternalBatchState) {
+  try {
+    const dir = path.dirname(CHECKPOINT_PATH);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    const payload = {
+      jobId: st.jobId,
+      status: st.status,
+      pausedReason: st.pausedReason,
+      workerCount: st.workerCount,
+      startedAtMs: st.startedAtMs,
+      finishedAtMs: st.finishedAtMs,
+      totalTargets: st.totalTargets,
+      doneCount: st.doneCount,
+      failedCount: st.failedCount,
+      lastCompleted: st.lastCompleted,
+      lastOptions: st.lastOptions,
+      logs: st.logs.slice(0, 80),
+      nextEventId: st.nextEventId,
+    };
+    const tmp = `${CHECKPOINT_PATH}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(payload, null, 2), "utf8");
+    fs.renameSync(tmp, CHECKPOINT_PATH);
+  } catch {
+    // Non-fatal on read-only FS
+  }
+}
+
+function loadCheckpoint(): Partial<InternalBatchState> | null {
+  try {
+    if (!fs.existsSync(CHECKPOINT_PATH)) return null;
+    const raw = fs.readFileSync(CHECKPOINT_PATH, "utf8");
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
 }
 
 const globalForBatch = globalThis as unknown as {
@@ -530,24 +586,62 @@ const globalForBatch = globalThis as unknown as {
 
 function getState(): InternalBatchState {
   if (!globalForBatch.__seoBatchJobState) {
-    globalForBatch.__seoBatchJobState = {
-      jobId: null,
-      status: "IDLE",
-      stopRequested: false,
-      workerCount: 1,
-      startedAtMs: null,
-      finishedAtMs: null,
-      totalTargets: 0,
-      doneCount: 0,
-      failedCount: 0,
+    const saved = loadCheckpoint();
+    const wasInterrupted =
+      saved?.status === "RUNNING" || saved?.status === "PAUSING" || saved?.status === "CANCELLING";
+
+    const st: InternalBatchState = {
+      jobId: saved?.jobId || null,
+      status: wasInterrupted
+        ? saved?.status === "CANCELLING"
+          ? "CANCELLED"
+          : "PAUSED"
+        : (saved?.status as BatchJobSnapshot["status"]) || "IDLE",
+      pausedReason: wasInterrupted
+        ? "Server restarted mid-batch — progress held safely. Click Resume Remaining or Cancel."
+        : saved?.pausedReason || null,
+      stopMode: "NONE",
+      workerCount: saved?.workerCount || 1,
+      startedAtMs: saved?.startedAtMs || null,
+      finishedAtMs: wasInterrupted ? Date.now() : saved?.finishedAtMs || null,
+      totalTargets: saved?.totalTargets || 0,
+      doneCount: saved?.doneCount || 0,
+      failedCount: saved?.failedCount || 0,
       activeWorkers: new Map(),
-      lastCompleted: null,
-      logs: [],
+      lastCompleted: saved?.lastCompleted || null,
+      lastOptions: saved?.lastOptions || null,
+      logs: Array.isArray(saved?.logs) ? saved!.logs! : [],
       recentUpdates: [],
-      nextEventId: 1,
+      nextEventId: saved?.nextEventId || 1,
     };
+
+    if (wasInterrupted) {
+      const nowTs = new Date().toTimeString().slice(0, 8);
+      st.logs.unshift({
+        id: st.nextEventId++,
+        ts: nowTs,
+        level: "WARN",
+        message: `Server restarted — held at ${st.doneCount}/${st.totalTargets} live. Click Resume Remaining to continue.`,
+      });
+      writeCheckpoint(st);
+    }
+
+    globalForBatch.__seoBatchJobState = st;
   }
   return globalForBatch.__seoBatchJobState;
+}
+
+/** Immediately unlocks any topics left in GENERATING if no live workers are executing them. */
+export async function recoverOrphanedGeneratingTopics() {
+  const st = getState();
+  if (st.status === "RUNNING" || st.status === "PAUSING" || st.status === "CANCELLING") {
+    return 0;
+  }
+  const res = await prisma.seoTopicQueue.updateMany({
+    where: { status: "GENERATING" },
+    data: { status: "QUEUED", errorMsg: "Held safely — ready to resume" },
+  });
+  return res.count;
 }
 
 function pushLog(
@@ -590,6 +684,7 @@ export function getBatchJobSnapshot(): BatchJobSnapshot {
   return {
     jobId: st.jobId,
     status: st.status,
+    pausedReason: st.pausedReason,
     workerCount: st.workerCount,
     startedAt: st.startedAtMs ? new Date(st.startedAtMs).toISOString() : null,
     finishedAt: st.finishedAtMs ? new Date(st.finishedAtMs).toISOString() : null,
@@ -606,30 +701,69 @@ export function getBatchJobSnapshot(): BatchJobSnapshot {
   };
 }
 
-export function stopServerBatchJob(): BatchJobSnapshot {
+export function pauseServerBatchJob(): BatchJobSnapshot {
   const st = getState();
   if (st.status === "RUNNING") {
-    st.stopRequested = true;
-    st.status = "STOPPING";
-    pushLog("WARN", "Stop requested — finishing active worker step safely before halting.");
+    st.stopMode = "PAUSE";
+    st.status = "PAUSING";
+    st.pausedReason = "Pausing — waiting for active guide(s) to save cleanly...";
+    pushLog("WARN", "Pause requested — holding remaining queue safely once active item finishes.");
+    writeCheckpoint(st);
   }
+  return getBatchJobSnapshot();
+}
+
+export function stopServerBatchJob(): BatchJobSnapshot {
+  return pauseServerBatchJob();
+}
+
+export async function cancelServerBatchJob(clearRemainingQueue = false): Promise<BatchJobSnapshot> {
+  const st = getState();
+  if (st.status === "RUNNING" || st.status === "PAUSING") {
+    st.stopMode = "CANCEL";
+    st.status = "CANCELLING";
+    st.pausedReason = "Cancelling — halting after active worker step...";
+    pushLog("WARN", "Cancel requested — stopping remaining batch items.");
+    writeCheckpoint(st);
+    return getBatchJobSnapshot();
+  }
+
+  await prisma.seoTopicQueue.updateMany({
+    where: { status: "GENERATING" },
+    data: { status: "QUEUED", errorMsg: null },
+  });
+  if (clearRemainingQueue) {
+    await prisma.seoTopicQueue.deleteMany({ where: { status: "QUEUED" } });
+  }
+  st.stopMode = "NONE";
+  st.status = "CANCELLED";
+  st.finishedAtMs = Date.now();
+  st.pausedReason = clearRemainingQueue
+    ? "Cancelled by admin (remaining queue cleared)."
+    : "Cancelled by admin (remaining topics held safely in QUEUED).";
+  pushLog("WARN", st.pausedReason);
+  writeCheckpoint(st);
   return getBatchJobSnapshot();
 }
 
 export function clearBatchJobConsole(): BatchJobSnapshot {
   const st = getState();
-  if (st.status !== "RUNNING" && st.status !== "STOPPING") {
+  if (st.status !== "RUNNING" && st.status !== "PAUSING" && st.status !== "CANCELLING") {
     st.status = "IDLE";
     st.jobId = null;
+    st.pausedReason = null;
+    st.stopMode = "NONE";
     st.totalTargets = 0;
     st.doneCount = 0;
     st.failedCount = 0;
     st.startedAtMs = null;
     st.finishedAtMs = null;
     st.lastCompleted = null;
+    st.lastOptions = null;
   }
   st.logs = [];
   st.recentUpdates = [];
+  writeCheckpoint(st);
   return getBatchJobSnapshot();
 }
 
@@ -645,11 +779,27 @@ export async function startServerBatchJob(params: {
   pingIndexers?: boolean;
   pingGoogle?: boolean;
   topicIds?: string[];
+  resumeFromCheckpoint?: boolean;
 }): Promise<BatchJobSnapshot> {
   const st = getState();
-  if (st.status === "RUNNING" || st.status === "STOPPING") {
+  if (st.status === "RUNNING" || st.status === "PAUSING" || st.status === "CANCELLING") {
     return getBatchJobSnapshot();
   }
+
+  // Merge stored safe options on Resume so interrupted jobs keep original config cleanly
+  const effectiveOpts = params.resumeFromCheckpoint && st.lastOptions ? st.lastOptions : null;
+  const effectiveMinWords = params.minWords ?? effectiveOpts?.minWords ?? 8500;
+  const effectiveLlmConfig: LlmRuntimeConfig | undefined =
+    params.llmConfig ||
+    (effectiveOpts?.provider
+      ? { provider: effectiveOpts.provider, model: effectiveOpts.model }
+      : undefined);
+  const effectiveReviewer = params.reviewerName ?? effectiveOpts?.reviewerName;
+  const effectiveReviewerCreds = params.reviewerCreds ?? effectiveOpts?.reviewerCreds;
+  const effectiveWebhook = params.webhookUrl ?? effectiveOpts?.webhookUrl;
+  const effectiveGitPush = params.gitPush ?? effectiveOpts?.gitPush ?? false;
+  const effectivePingIndexers = params.pingIndexers ?? effectiveOpts?.pingIndexers ?? false;
+  const effectivePingGoogle = params.pingGoogle ?? effectiveOpts?.pingGoogle ?? false;
 
   // Recover stale GENERATING entries cleanly
   await prisma.seoTopicQueue.updateMany({
@@ -671,31 +821,53 @@ export async function startServerBatchJob(params: {
     throw new Error("No QUEUED topics found to start.");
   }
 
-  const isDet = params.llmConfig?.provider === "deterministic";
+  const isDet = effectiveLlmConfig?.provider === "deterministic";
   const workerCount = isDet ? Math.min(3, targets.length) : 1;
+  const isResuming = Boolean(params.resumeFromCheckpoint && st.status === "PAUSED" && st.totalTargets > 0);
 
-  st.jobId = `batch-${Date.now()}`;
+  st.jobId = isResuming && st.jobId ? st.jobId : `batch-${Date.now()}`;
   st.status = "RUNNING";
-  st.stopRequested = false;
+  st.pausedReason = null;
+  st.stopMode = "NONE";
   st.workerCount = workerCount;
-  st.startedAtMs = Date.now();
+  st.startedAtMs = isResuming && st.startedAtMs ? st.startedAtMs : Date.now();
   st.finishedAtMs = null;
-  st.totalTargets = targets.length;
-  st.doneCount = 0;
-  st.failedCount = 0;
+  if (isResuming) {
+    st.totalTargets = st.doneCount + st.failedCount + targets.length;
+  } else {
+    st.totalTargets = targets.length;
+    st.doneCount = 0;
+    st.failedCount = 0;
+    st.recentUpdates = [];
+    st.logs = [];
+  }
   st.activeWorkers.clear();
-  st.recentUpdates = [];
-  st.logs = [];
+  st.lastOptions = {
+    minWords: effectiveMinWords,
+    provider: effectiveLlmConfig?.provider,
+    model: effectiveLlmConfig?.model,
+    authorName: params.authorName ?? effectiveOpts?.authorName,
+    authorRole: params.authorRole ?? effectiveOpts?.authorRole,
+    reviewerName: effectiveReviewer,
+    reviewerCreds: effectiveReviewerCreds,
+    webhookUrl: effectiveWebhook,
+    gitPush: effectiveGitPush,
+    pingIndexers: effectivePingIndexers,
+    pingGoogle: effectivePingGoogle,
+  };
 
   pushLog(
     "INFO",
-    `Started persistent background job (${targets.length} topics, ${workerCount}x workers, Gate A >=92% + Humanizer Enforced). Continues safely across browser/tab changes.`
+    isResuming
+      ? `Resumed held background job (${targets.length} remaining topics, ${workerCount}x workers).`
+      : `Started persistent background job (${targets.length} topics, ${workerCount}x workers, Gate A >=92% + Humanizer Enforced).`
   );
+  writeCheckpoint(st);
 
   let cursor = 0;
 
   const runWorker = async (workerId: number) => {
-    while (!st.stopRequested) {
+    while (st.stopMode === "NONE") {
       const idx = cursor++;
       if (idx >= targets.length) break;
       const topic = targets[idx];
@@ -721,16 +893,16 @@ export async function startServerBatchJob(params: {
         try {
           res = await executeAutoPipelineForTopic({
             topicRow: topic,
-            minWords: params.minWords,
-            llmConfig: params.llmConfig,
-            authorName: params.authorName,
-            authorRole: params.authorRole,
-            reviewerName: params.reviewerName,
-            reviewerCreds: params.reviewerCreds,
-            webhookUrl: params.webhookUrl,
-            gitPush: params.gitPush,
-            pingIndexers: params.pingIndexers,
-            pingGoogle: params.pingGoogle,
+            minWords: effectiveMinWords,
+            llmConfig: effectiveLlmConfig,
+            authorName: st.lastOptions?.authorName,
+            authorRole: st.lastOptions?.authorRole,
+            reviewerName: effectiveReviewer,
+            reviewerCreds: effectiveReviewerCreds,
+            webhookUrl: effectiveWebhook,
+            gitPush: effectiveGitPush,
+            pingIndexers: effectivePingIndexers,
+            pingGoogle: effectivePingGoogle,
             onStep: (step, label, details) => {
               st.activeWorkers.set(workerId, {
                 workerId,
@@ -747,8 +919,7 @@ export async function startServerBatchJob(params: {
           break;
         } catch (err: any) {
           lastErr = err;
-          if (st.stopRequested) break;
-          // Do NOT retry deterministic Quality Gate rejections, only transient network/IO errors
+          if (st.stopMode !== "NONE") break;
           if (
             attempt === 0 &&
             !/Quality & Humanization Gate/i.test(String(err?.message || ""))
@@ -796,30 +967,57 @@ export async function startServerBatchJob(params: {
       }
 
       st.activeWorkers.delete(workerId);
+      writeCheckpoint(st);
     }
   };
 
-  // Fire and detach cleanly on server event loop
   Promise.all(Array.from({ length: workerCount }, (_, idx) => runWorker(idx + 1)))
-    .then(() => {
+    .then(async () => {
       st.finishedAtMs = Date.now();
       st.activeWorkers.clear();
-      st.status = st.stopRequested ? "STOPPED" : "COMPLETED";
-      pushLog(
-        st.stopRequested ? "WARN" : "PASS",
-        st.stopRequested
-          ? `Job paused cleanly: ${st.doneCount}/${st.totalTargets} live, ${st.failedCount} failed.`
-          : `Batch complete: ${st.doneCount}/${st.totalTargets} live (Grade A >=92% + Humanizer passed)${
-              st.failedCount > 0 ? `, ${st.failedCount} failed` : ""
-            }.`
-      );
+      if (st.stopMode === "CANCEL") {
+        await prisma.seoTopicQueue.updateMany({
+          where: { status: "GENERATING" },
+          data: { status: "QUEUED", errorMsg: null },
+        });
+        st.status = "CANCELLED";
+        st.pausedReason = `Cancelled by admin (${st.doneCount}/${st.totalTargets} completed before cancel).`;
+        pushLog("WARN", st.pausedReason);
+      } else if (st.stopMode === "PAUSE") {
+        st.status = "PAUSED";
+        st.pausedReason = `Paused by admin (${st.doneCount}/${st.totalTargets} live — remaining held safely in queue).`;
+        pushLog("WARN", st.pausedReason);
+      } else {
+        st.status = "COMPLETED";
+        st.pausedReason = null;
+        pushLog(
+          "PASS",
+          `Batch complete: ${st.doneCount}/${st.totalTargets} live (Grade A >=92% + Humanizer passed)${
+            st.failedCount > 0 ? `, ${st.failedCount} failed` : ""
+          }.`
+        );
+      }
+      st.stopMode = "NONE";
+      writeCheckpoint(st);
     })
     .catch((err: any) => {
       st.finishedAtMs = Date.now();
       st.activeWorkers.clear();
-      st.status = "STOPPED";
-      pushLog("FAIL", `Batch runner error: ${err?.message || err}`);
+      st.stopMode = "NONE";
+      st.status = "PAUSED";
+      st.pausedReason = `Paused after error: ${err?.message || err}`;
+      pushLog("FAIL", st.pausedReason);
+      writeCheckpoint(st);
     });
 
   return getBatchJobSnapshot();
+}
+
+export async function resumeServerBatchJob(params?: {
+  llmConfig?: LlmRuntimeConfig;
+}): Promise<BatchJobSnapshot> {
+  return startServerBatchJob({
+    resumeFromCheckpoint: true,
+    llmConfig: params?.llmConfig,
+  });
 }

@@ -40,6 +40,7 @@ export const AdminSeoEnginePanel: React.FC<{
   const [auditingQuality, setAuditingQuality] = useState(false);
   const [localSingleRunning, setLocalSingleRunning] = useState(false);
   const [serverJob, setServerJob] = useState<any>(null);
+  const [serverDisconnected, setServerDisconnected] = useState(false);
   const [turboCpuAuto, setTurboCpuAuto] = useState(true);
   const [pingGoogleBatch, setPingGoogleBatch] = useState(false);
   const [autoPipelineStatus, setAutoPipelineStatus] = useState<{
@@ -56,9 +57,13 @@ export const AdminSeoEnginePanel: React.FC<{
   const autoStopRequestedRef = useRef(false);
   const autoAbortsRef = useRef<Set<AbortController>>(new Set());
   const prevJobStatusRef = useRef<string>("IDLE");
+  const pollFailuresRef = useRef<number>(0);
 
   const isBatchJobActive =
-    serverJob?.status === "RUNNING" || serverJob?.status === "STOPPING";
+    serverJob?.status === "RUNNING" ||
+    serverJob?.status === "PAUSING" ||
+    serverJob?.status === "CANCELLING" ||
+    serverJob?.status === "STOPPING";
   const autoPipelineRunning = localSingleRunning || isBatchJobActive;
 
   // Bulk CSV Importer & Filter Controls (for 1,100+ keyword scale)
@@ -208,17 +213,27 @@ export const AdminSeoEnginePanel: React.FC<{
     loadData();
   }, [loadData]);
 
-  // Live background job polling (keeps console, %, steps & checklist live across tab/route switches)
+  // Live background job polling + automatic server-down hold detection & tab-return sync
   useEffect(() => {
-    const active = serverJob?.status === "RUNNING" || serverJob?.status === "STOPPING";
-    if (!active) return;
+    const active =
+      serverJob?.status === "RUNNING" ||
+      serverJob?.status === "PAUSING" ||
+      serverJob?.status === "CANCELLING" ||
+      serverJob?.status === "STOPPING";
+    if (!active && !serverDisconnected) return;
 
     let cancelled = false;
     const poll = async () => {
       try {
         const res = await fetch("/api/admin/seo?jobStatus=1", { cache: "no-store" });
         const data = await res.json();
-        if (!res.ok || cancelled || !data?.job) return;
+        if (!res.ok || cancelled || !data?.job) {
+          throw new Error("Server unreachable");
+        }
+
+        const wasDisconnected = pollFailuresRef.current >= 2;
+        pollFailuresRef.current = 0;
+        if (wasDisconnected) setServerDisconnected(false);
 
         const nextJob = data.job;
         setServerJob(nextJob);
@@ -252,25 +267,40 @@ export const AdminSeoEnginePanel: React.FC<{
         }
 
         const wasActive =
-          prevJobStatusRef.current === "RUNNING" || prevJobStatusRef.current === "STOPPING";
+          prevJobStatusRef.current === "RUNNING" ||
+          prevJobStatusRef.current === "PAUSING" ||
+          prevJobStatusRef.current === "CANCELLING" ||
+          prevJobStatusRef.current === "STOPPING";
         prevJobStatusRef.current = nextJob.status;
-        if (wasActive && nextJob.status !== "RUNNING" && nextJob.status !== "STOPPING") {
+        if (wasActive && !["RUNNING", "PAUSING", "CANCELLING", "STOPPING"].includes(nextJob.status)) {
           onNotify(
             `Background Batch ${nextJob.status}: ${nextJob.doneCount}/${nextJob.totalTargets} Live (${nextJob.failedCount} failed).`
           );
           loadData(true);
+        } else if (wasDisconnected) {
+          onNotify(`Server reconnected — Batch status: ${nextJob.status}`);
+          loadData(true);
         }
       } catch {
-        // Resilient silent retry on next interval
+        if (cancelled) return;
+        pollFailuresRef.current += 1;
+        if (pollFailuresRef.current >= 2) {
+          setServerDisconnected(true);
+        }
       }
     };
 
-    const timer = setInterval(poll, 1200);
+    const timer = setInterval(poll, serverDisconnected ? 2000 : 1200);
+    const onVis = () => {
+      if (document.visibilityState === "visible") poll();
+    };
+    document.addEventListener("visibilitychange", onVis);
     return () => {
       cancelled = true;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVis);
     };
-  }, [serverJob?.status, loadData, onNotify]);
+  }, [serverJob?.status, serverDisconnected, loadData, onNotify]);
 
   const hasCloudProvider = Boolean(
     runtimeApiKey.trim() ||
@@ -958,24 +988,69 @@ export const AdminSeoEnginePanel: React.FC<{
     }
   };
 
-  const handleStopAutoPipeline = async () => {
+  const handlePauseBatch = async () => {
+    try {
+      const res = await fetch("/api/admin/seo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "PAUSE_BATCH" }),
+      });
+      const data = await res.json();
+      if (data?.job) setServerJob(data.job);
+      onNotify("Pausing batch safely — active guide will finish and hold remaining queue.");
+    } catch (err: any) {
+      onNotify(`Pause failed: ${err.message}`);
+    }
+  };
+
+  const handleResumeBatch = async () => {
+    try {
+      const res = await fetch("/api/admin/seo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "RESUME_BATCH", llmConfig: autoLlmConfigPayload }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "Failed to resume batch");
+      prevJobStatusRef.current = data.job?.status || "RUNNING";
+      setServerJob(data.job);
+      onNotify(`Resumed held batch (${data.job?.totalTargets - data.job?.doneCount || 0} remaining).`);
+    } catch (err: any) {
+      onNotify(`Resume failed: ${err.message}`);
+    }
+  };
+
+  const handleCancelBatch = async (clearRemainingQueue = false) => {
+    if (
+      clearRemainingQueue &&
+      !confirm("Cancel batch AND remove all remaining QUEUED topics from queue?")
+    ) {
+      return;
+    }
     autoStopRequestedRef.current = true;
     autoAbortsRef.current.forEach((c) => c.abort());
     autoAbortsRef.current.clear();
-    if (isBatchJobActive) {
-      try {
-        const res = await fetch("/api/admin/seo", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "STOP_BATCH" }),
-        });
-        const data = await res.json();
-        if (data?.job) setServerJob(data.job);
-      } catch {
-        // Ignore network error on stop
-      }
+    try {
+      const res = await fetch("/api/admin/seo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "CANCEL_BATCH", clearRemainingQueue }),
+      });
+      const data = await res.json();
+      if (data?.job) setServerJob(data.job);
+      await loadData(true);
+      onNotify(
+        clearRemainingQueue
+          ? "Batch cancelled & remaining queued items cleared."
+          : "Batch cancelled cleanly — completed guides kept live, unstarted topics held in QUEUED."
+      );
+    } catch (err: any) {
+      onNotify(`Cancel error: ${err.message}`);
     }
-    onNotify("Stopping background pipeline after current item...");
+  };
+
+  const handleStopAutoPipeline = async () => {
+    await handlePauseBatch();
   };
 
   const handleClearBatchConsole = async () => {
@@ -1159,15 +1234,57 @@ export const AdminSeoEnginePanel: React.FC<{
               {generating && !autoPipelineRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
               <span>{generating && !autoPipelineRunning ? "Writing 8.5k+..." : "Generate Next Queued"}</span>
             </button>
-            {autoPipelineRunning ? (
+            {isBatchJobActive ? (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={serverJob?.status === "PAUSING" || serverJob?.status === "CANCELLING"}
+                  onClick={handlePauseBatch}
+                  className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold flex items-center space-x-1.5 shadow disabled:opacity-50"
+                  title="Pause after active guide finishes and hold progress"
+                >
+                  <Square className="w-3 h-3 fill-current" />
+                  <span>{serverJob?.status === "PAUSING" ? "Pausing..." : "Pause"}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={serverJob?.status === "CANCELLING"}
+                  onClick={() => handleCancelBatch(false)}
+                  className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-extrabold flex items-center space-x-1.5 shadow disabled:opacity-50"
+                  title="Cancel batch job (completed stays live; remaining resets cleanly to QUEUED)"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{serverJob?.status === "CANCELLING" ? "Cancelling..." : "Cancel"}</span>
+                </button>
+              </div>
+            ) : localSingleRunning ? (
               <button
                 type="button"
                 onClick={handleStopAutoPipeline}
                 className="px-4 py-2 rounded-xl bg-red-500 hover:bg-red-400 text-slate-950 font-extrabold flex items-center space-x-1.5 shadow-lg"
               >
                 <Square className="w-3.5 h-3.5 fill-current" />
-                <span>Stop Auto-Run</span>
+                <span>Stop</span>
               </button>
+            ) : serverJob?.status === "PAUSED" && queue.some((t) => t.status === "QUEUED") ? (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleResumeBatch}
+                  disabled={generating || loading}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold flex items-center space-x-1.5 shadow-lg disabled:opacity-50"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  <span>Resume Held ({queue.filter((t) => t.status === "QUEUED").length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleCancelBatch(false)}
+                  className="px-3 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-extrabold flex items-center space-x-1 shadow"
+                >
+                  <span>Cancel</span>
+                </button>
+              </div>
             ) : (
               <button
                 type="button"
@@ -1246,19 +1363,28 @@ export const AdminSeoEnginePanel: React.FC<{
                 <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold font-mono inline-flex items-center gap-1.5 ${
-                      serverJob.status === "RUNNING"
+                      serverDisconnected
+                        ? "bg-red-600 text-white"
+                        : serverJob.status === "RUNNING"
                         ? "bg-emerald-600 text-white"
-                        : serverJob.status === "STOPPING"
+                        : serverJob.status === "PAUSING" || serverJob.status === "PAUSED"
                         ? "bg-amber-500 text-slate-950"
+                        : serverJob.status === "CANCELLING" || serverJob.status === "CANCELLED"
+                        ? "bg-rose-600 text-white"
                         : serverJob.status === "COMPLETED"
                         ? "bg-cyan-600 text-white"
                         : "bg-slate-600 text-white"
                     }`}
                   >
-                    {(serverJob.status === "RUNNING" || serverJob.status === "STOPPING") && (
-                      <Loader2 className="w-3 h-3 animate-spin" />
-                    )}
-                    <span>{serverJob.status} ({serverJob.workerCount || 1}x BG)</span>
+                    {(serverJob.status === "RUNNING" ||
+                      serverJob.status === "PAUSING" ||
+                      serverJob.status === "CANCELLING" ||
+                      serverDisconnected) && <Loader2 className="w-3 h-3 animate-spin" />}
+                    <span>
+                      {serverDisconnected
+                        ? "SERVER DOWN (RECONNECTING)"
+                        : `${serverJob.status} (${serverJob.workerCount || 1}x BG)`}
+                    </span>
                   </span>
                   <span className="font-mono font-black text-slate-900 text-sm">
                     {pct}% ({serverJob.doneCount || 0}/{total} Live
@@ -1270,11 +1396,54 @@ export const AdminSeoEnginePanel: React.FC<{
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                    Server BG — Safe to switch tabs
+                    Disk Checkpoint + Safe Tab/Reload
                   </span>
-                  {serverJob.status !== "RUNNING" && serverJob.status !== "STOPPING" && (
+                  {isBatchJobActive && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handlePauseBatch}
+                        className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] font-extrabold"
+                      >
+                        Pause
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleCancelBatch(false)}
+                        className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[10px] font-extrabold"
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  )}
+                  {serverJob.status === "PAUSED" && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleResumeBatch}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-extrabold"
+                      >
+                        Resume Remaining
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleCancelBatch(false)}
+                        className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[10px] font-extrabold"
+                      >
+                        Cancel Job
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleCancelBatch(true)}
+                        className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-300 hover:bg-rose-100 text-rose-800 text-[10px] font-bold"
+                      >
+                        Cancel &amp; Clear Queued
+                      </button>
+                    </>
+                  )}
+                  {!isBatchJobActive && (
                     <button
                       type="button"
                       onClick={handleClearBatchConsole}
@@ -1285,6 +1454,22 @@ export const AdminSeoEnginePanel: React.FC<{
                   )}
                 </div>
               </div>
+
+              {serverDisconnected && (
+                <div className="p-2.5 rounded-xl bg-red-50 border border-red-300 text-red-900 text-[11px] font-semibold flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+                  <span>
+                    Local server unreachable / restarting — queue checkpoint is held safely on disk (`logs/seo-batch-state.json`). Auto-reconnecting every 2s...
+                  </span>
+                </div>
+              )}
+
+              {!serverDisconnected && serverJob.pausedReason && (
+                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-[11px] font-semibold flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
+                  <span>{serverJob.pausedReason}</span>
+                </div>
+              )}
 
               {/* Overall Percentage Progress Bar */}
               <div className="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">

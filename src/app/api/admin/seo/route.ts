@@ -12,10 +12,14 @@ import {
 } from "@/lib/seoEngine/pipelineOrchestrator";
 import { parseAndClusterKeywordCsv, parseTopicNotesMetadata } from "@/lib/seoEngine/csvKeywordImporter";
 import {
+  cancelServerBatchJob,
   clearBatchJobConsole,
   executeAutoPipelineForTopic,
   getBatchJobSnapshot,
   humanizeAndUpgradePostRow,
+  pauseServerBatchJob,
+  recoverOrphanedGeneratingTopics,
+  resumeServerBatchJob,
   startServerBatchJob,
   stopServerBatchJob,
   syncPublishedGuideFileAndCache,
@@ -103,6 +107,7 @@ export async function GET(req: NextRequest) {
 
     const url = new URL(req.url);
     if (url.searchParams.get("jobStatus") === "1") {
+      await recoverOrphanedGeneratingTopics();
       const [queued, generating, done, failed, postsTotal, publishedCount] = await Promise.all([
         prisma.seoTopicQueue.count({ where: { status: "QUEUED" } }),
         prisma.seoTopicQueue.count({ where: { status: "GENERATING" } }),
@@ -116,6 +121,8 @@ export async function GET(req: NextRequest) {
         counts: { queued, generating, done, failed, postsTotal, publishedCount },
       });
     }
+
+    await recoverOrphanedGeneratingTopics();
 
     const singlePostId = url.searchParams.get("postId");
     if (singlePostId) {
@@ -549,8 +556,25 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    if (action === "STOP_BATCH") {
-      const job = stopServerBatchJob();
+    if (action === "PAUSE_BATCH" || action === "STOP_BATCH") {
+      const job = action === "PAUSE_BATCH" ? pauseServerBatchJob() : stopServerBatchJob();
+      return NextResponse.json({ success: true, job });
+    }
+
+    if (action === "CANCEL_BATCH") {
+      const job = await cancelServerBatchJob(Boolean(body.clearRemainingQueue));
+      await logAdminAction(auth.actor.id, "SEO_CANCEL_BATCH", "SeoTopicQueue", job.jobId || undefined, {
+        clearRemainingQueue: Boolean(body.clearRemainingQueue),
+        doneCount: job.doneCount,
+      });
+      return NextResponse.json({ success: true, job });
+    }
+
+    if (action === "RESUME_BATCH") {
+      const job = await resumeServerBatchJob({ llmConfig: body.llmConfig });
+      await logAdminAction(auth.actor.id, "SEO_RESUME_BATCH", "SeoTopicQueue", job.jobId || undefined, {
+        totalTargets: job.totalTargets,
+      });
       return NextResponse.json({ success: true, job });
     }
 
