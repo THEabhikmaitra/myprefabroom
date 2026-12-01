@@ -63,7 +63,7 @@ export default function SignInPage() {
       <main className="flex-1 flex flex-col justify-center items-center p-4">
       <div className="w-full max-w-md bg-white border border-slate-200 rounded-3xl shadow-2xl p-6 sm:p-8 space-y-6">
         <div>
-          <Link
+          <Link title="Back to 3D Prefab Studio"
             href="/"
             className="inline-flex items-center space-x-1.5 text-xs text-slate-600 hover:text-slate-900 mb-4 transition"
           >
@@ -109,7 +109,7 @@ export default function SignInPage() {
                     : "Open Portal"}
               </button>
               {currentUser.role === "BUYER" && callbackUrl !== "/vendor" && (
-                <Link
+                <Link title="Create Maker / Vendor Account"
                   href="/vendor"
                   className="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-500/30 border border-amber-300 text-amber-800 font-semibold transition"
                 >
@@ -161,11 +161,11 @@ export default function SignInPage() {
 
             <p className="text-[11px] text-center text-slate-600 leading-relaxed">
               By signing in, you agree to our{" "}
-              <Link href="/terms" className="text-emerald-800 hover:underline">
+              <Link title="Read Terms & Conditions" href="/terms" className="text-emerald-800 underline underline-offset-2 hover:text-emerald-950 font-semibold">
                 Terms
               </Link>{" "}
               and{" "}
-              <Link href="/privacy" className="text-emerald-800 hover:underline">
+              <Link title="Read Privacy Policy" href="/privacy" className="text-emerald-800 underline underline-offset-2 hover:text-emerald-950 font-semibold">
                 Privacy Policy
               </Link>
               .

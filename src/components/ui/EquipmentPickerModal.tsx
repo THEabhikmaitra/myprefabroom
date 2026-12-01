@@ -87,7 +87,7 @@ export const EquipmentPickerModal: React.FC<EquipmentPickerModalProps> = ({
                 >
                   <div className="flex items-center space-x-3 overflow-hidden">
                     {displayImg ? (
-                      <img
+                      <img title={el.friendlyName || el.name} loading="eager"
                         src={displayImg}
                         alt={el.friendlyName || el.name}
                         className="w-10 h-10 rounded-xl object-cover border border-slate-200 shrink-0 bg-white"

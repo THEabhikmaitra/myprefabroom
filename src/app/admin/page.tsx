@@ -241,7 +241,7 @@ export default function AdminPortalPage() {
 
   if (authError) {
     return (
-      <div className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center p-4">
+      <main className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center p-4">
         <div className="max-w-md w-full p-6 rounded-3xl bg-white border border-slate-200 text-center space-y-4">
           <div className="w-12 h-12 rounded-2xl bg-cyan-50 border border-cyan-300 text-cyan-800 flex items-center justify-center mx-auto">
             <Lock className="w-6 h-6" />
@@ -249,18 +249,18 @@ export default function AdminPortalPage() {
           <h1 className="text-lg font-bold text-slate-900">Platform Admin Control Center</h1>
           <p className="text-xs text-slate-600">{authError}</p>
           <div className="flex justify-center gap-2 pt-2">
-            <Link
+            <Link title="Sign In or Initialize Admin Access"
               href="/auth/signin?callbackUrl=/admin"
               className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 font-bold text-xs"
             >
               Sign In / Initialize Admin
             </Link>
-            <Link href="/" className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-semibold">
+            <Link title="Return to 3D Studio" href="/" className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-semibold">
               3D Studio
             </Link>
           </div>
         </div>
-      </div>
+      </main>
     );
   }
 

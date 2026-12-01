@@ -451,7 +451,7 @@ export const AdminElementsPanel: React.FC<{
               >
                 <div className="flex items-center space-x-3 overflow-hidden">
                   {el.imageUrl || el.iconUrl ? (
-                    <img
+                    <img title={el.name} loading="eager"
                       src={el.imageUrl || el.iconUrl}
                       alt={el.name}
                       className="w-10 h-10 rounded-xl object-cover border border-slate-300 shrink-0"
@@ -866,7 +866,7 @@ export const AdminAttributesPanel: React.FC<{
               >
                 <div className="flex items-center space-x-3 overflow-hidden">
                   {a.iconUrl ? (
-                    <img src={a.iconUrl} alt={a.name} className="w-8 h-8 rounded-full object-cover shrink-0" />
+                    <img title={a.name} loading="eager" src={a.iconUrl} alt={a.name} className="w-8 h-8 rounded-full object-cover shrink-0" />
                   ) : (
                     <span
                       className="w-8 h-8 rounded-full border border-white/25 shrink-0"
@@ -1244,7 +1244,7 @@ export const AdminPresetsAndRatesPanel: React.FC<{
                 <div className="flex items-center space-x-2.5 overflow-hidden">
                   <div className="w-20 h-12 rounded-lg border border-slate-300 bg-white flex items-center justify-center overflow-hidden shrink-0">
                     {p.thumbUrl ? (
-                      <img src={p.thumbUrl} alt={p.title} className="w-full h-full object-cover" />
+                      <img title={p.title} loading="lazy" src={p.thumbUrl} alt={p.title} className="w-full h-full object-cover" />
                     ) : (
                       <ImageIcon className="w-4 h-4 text-slate-600" />
                     )}
@@ -1381,7 +1381,7 @@ export const AdminPresetsAndRatesPanel: React.FC<{
               <div key={ch.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
                 <div className="flex items-center space-x-2.5 overflow-hidden">
                   {ch.badgeIconUrl ? (
-                    <img src={ch.badgeIconUrl} alt={ch.badgeName} className="w-8 h-8 rounded object-cover" />
+                    <img title={ch.badgeName} loading="eager" src={ch.badgeIconUrl} alt={ch.badgeName} className="w-8 h-8 rounded object-cover" />
                   ) : (
                     <span className="text-lg">{ch.badgeIcon}</span>
                   )}

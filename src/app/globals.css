@@ -114,10 +114,17 @@ html.light .text-rose-400 { color: #9f1239 !important; }
 html.light .text-indigo-200,
 html.light .text-indigo-300 { color: #3730a3 !important; }
 
-/* Skip layout/paint for offscreen long-form chapters and FAQ clusters */
+/* Keep full-height guide sections naturally sized so interactive targets never overlap */
 .guide-lazy-section {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 480px;
+  contain: style;
+}
+
+.lazy-card-item {
+  contain: layout style;
+}
+
+.lazy-grid-item {
+  contain: layout style;
 }
 
 /* Custom Scrollbars */

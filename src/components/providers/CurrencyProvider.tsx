@@ -15,10 +15,13 @@ import {
   STATIC_FX_PER_INR,
 } from "@/lib/currency/fxEngine";
 import { currencySymbolFor } from "@/lib/geo/worldGeo";
+import { resolveHreflangCodeForLocation } from "@/lib/seoEngine/hreflang";
 
 const LS_KEY_CUR = "myprefab_pref_currency";
 const LS_KEY_CC = "myprefab_pref_country";
 const LS_KEY_MANUAL = "myprefab_pref_manual";
+const SS_KEY_FX_CACHE = "myprefab_fx_cache_v1";
+const FX_CACHE_TTL_MS = 5 * 60 * 1000;
 
 interface CurrencyContextValue {
   currency: string;
@@ -53,16 +56,26 @@ export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [ratesPerInr, setRatesPerInr] = useState<Record<string, number>>(STATIC_FX_PER_INR);
   const [fxSource, setFxSource] = useState<string>("static-fallback");
   const [isManual, setIsManual] = useState<boolean>(false);
-  const [countryCurrencies, setCountryCurrencies] = useState<
-    Array<{ code: string; name: string; flag: string; currency: string }>
-  >([]);
+
+  const countryCurrencies = useMemo(
+    () =>
+      ALL_WORLD_COUNTRY_CURRENCIES().map((c) => ({
+        code: c.countryCode,
+        name: c.countryName,
+        flag: c.flag,
+        currency: c.currency,
+      })),
+    []
+  );
 
   useEffect(() => {
     let savedManual = false;
+    let hasGpsCc = false;
     try {
       savedManual = window.localStorage.getItem(LS_KEY_MANUAL) === "1";
       const savedCur = window.localStorage.getItem(LS_KEY_CUR);
       const savedCc = window.localStorage.getItem(LS_KEY_CC);
+      hasGpsCc = Boolean(savedCc);
       if (savedManual && savedCur) {
         setCurrency(normalizeCurrencyCode(savedCur, "USD"));
         if (savedCc) setCountryCode(savedCc.toUpperCase());
@@ -76,35 +89,65 @@ export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
 
     let cancelled = false;
-    fetch("/api/geo/fx", { cache: "default" })
-      .then((r) => r.json())
-      .then((data) => {
-        if (cancelled || !data) return;
-        if (data.ratesPerInr) setRatesPerInr(data.ratesPerInr);
-        if (data.source) setFxSource(String(data.source));
-        if (Array.isArray(data.countryCurrencies)) setCountryCurrencies(data.countryCurrencies);
+    const applyFxPayload = (data: any) => {
+      if (cancelled || !data) return;
+      if (data.ratesPerInr) setRatesPerInr(data.ratesPerInr);
+      if (data.source && data.source !== "static-fallback") setFxSource(String(data.source));
 
-        const detCc = String(data.detectedCountry || "US").toUpperCase();
-        const detCur = normalizeCurrencyCode(data.detectedCurrency, "USD");
-        setIpCountry(detCc);
-        setIpCurrency(detCur);
+      const detCc = String(data.detectedCountry || "US").toUpperCase();
+      const detCur = normalizeCurrencyCode(data.detectedCurrency, "USD");
+      if (detCc !== "US") setIpCountry(detCc);
+      if (detCur !== "USD") setIpCurrency(detCur);
 
-        // Priority: Manual localStorage > GPS location > Cloudflare IP > USD fallback
-        if (!savedManual) {
-          let hasGpsCc = false;
-          try {
-            hasGpsCc = Boolean(window.localStorage.getItem(LS_KEY_CC));
-          } catch {}
-          if (!hasGpsCc) {
-            setCountryCode(detCc);
-            setCurrency(detCur);
-          }
+      // Priority: Manual localStorage > GPS location > Cloudflare IP > USD fallback
+      if (!savedManual && !hasGpsCc) {
+        if (detCc !== "US") setCountryCode(detCc);
+        if (detCur !== "USD") setCurrency(detCur);
+      }
+    };
+
+    try {
+      const cachedRaw = window.sessionStorage.getItem(SS_KEY_FX_CACHE);
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        if (cached && typeof cached.ts === "number" && Date.now() - cached.ts < FX_CACHE_TTL_MS) {
+          applyFxPayload(cached.data);
+          return () => {
+            cancelled = true;
+          };
         }
-      })
-      .catch(() => {});
+      }
+    } catch {}
 
+    const runFetch = () => {
+      if (cancelled) return;
+      fetch("/api/geo/fx?compact=1", { cache: "default" })
+        .then((r) => r.json())
+        .then((data) => {
+          try {
+            window.sessionStorage.setItem(SS_KEY_FX_CACHE, JSON.stringify({ ts: Date.now(), data }));
+          } catch {}
+          applyFxPayload(data);
+        })
+        .catch(() => {});
+    };
+
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === "function") {
+      const idleId = win.requestIdleCallback(runFetch, { timeout: 2500 });
+      return () => {
+        cancelled = true;
+        win.cancelIdleCallback?.(idleId);
+      };
+    }
+
+    const timer = window.setTimeout(runFetch, 900);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
   }, []);
 
@@ -182,6 +225,25 @@ export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     (km: number) => formatDistanceValue(km, countryCode, currency),
     [countryCode, currency]
   );
+
+  // Keep DOM <link rel="alternate" hreflang="..."> dynamically synced with detected/selected user location
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const dynamicLocale = resolveHreflangCodeForLocation(countryCode, navigator?.language);
+    const canonicalHref =
+      document.querySelector('link[rel="canonical"]')?.getAttribute("href") ||
+      `${window.location.origin}${window.location.pathname === "/" ? "" : window.location.pathname}`;
+
+    document.querySelectorAll('link[data-dynamic-hreflang="1"]').forEach((el) => el.remove());
+    if (!document.querySelector(`link[rel="alternate"][hreflang="${dynamicLocale}"]`)) {
+      const link = document.createElement("link");
+      link.rel = "alternate";
+      link.hreflang = dynamicLocale;
+      link.href = canonicalHref;
+      link.setAttribute("data-dynamic-hreflang", "1");
+      document.head.appendChild(link);
+    }
+  }, [countryCode]);
 
   const value = useMemo<CurrencyContextValue>(
     () => ({

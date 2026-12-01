@@ -264,6 +264,7 @@ export function GlobalLocationSelect({
       {/* Cascading Dropdowns */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <select
+          aria-label="Select Country"
           value={countryCode}
           onChange={(e) => setCountryCode(e.target.value)}
           className="px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-900 text-xs"
@@ -277,6 +278,7 @@ export function GlobalLocationSelect({
         </select>
 
         <select
+          aria-label="Select State or Region"
           value={stateCode}
           onChange={(e) => setStateCode(e.target.value)}
           disabled={states.length === 0}
@@ -291,6 +293,7 @@ export function GlobalLocationSelect({
         </select>
 
         <select
+          aria-label="Select City or Town"
           value={citySlug}
           onChange={(e) => setCitySlug(e.target.value)}
           disabled={cities.length === 0}

@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useStudioStore } from "@/store/useStudioStore";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
+import { CatalogPresetItem } from "@/types";
 import {
   Home,
   Trees,
@@ -48,7 +49,9 @@ function parseApproxTotal(bomJson: string | undefined, formatFromInr: (amt: numb
   }
 }
 
-export const PurposePickerOverlay: React.FC = () => {
+export const PurposePickerOverlay: React.FC<{ initialPresets?: CatalogPresetItem[] }> = ({
+  initialPresets = [],
+}) => {
   const showPurposePicker = useStudioStore((state) => state.showPurposePicker);
   const setShowPurposePicker = useStudioStore((state) => state.setShowPurposePicker);
   const applyPreset = useStudioStore((state) => state.applyPreset);
@@ -62,31 +65,56 @@ export const PurposePickerOverlay: React.FC = () => {
   const [publicDesigns, setPublicDesigns] = useState<PublicDesignRow[]>([]);
   const [loadingPublic, setLoadingPublic] = useState(false);
 
+  const effectivePresets = catalogPresets.length > 0 ? catalogPresets : initialPresets;
+  const presetsReady = catalogLoaded || effectivePresets.length > 0;
+
   useEffect(() => {
-    if (showPurposePicker && !catalogLoaded) {
-      loadCatalog();
-    }
-    if (showPurposePicker) {
+    if (!showPurposePicker) return;
+    let active = true;
+    const fetchCommunity = () => {
+      if (!active) return;
       setLoadingPublic(true);
-      fetch("/api/designs?public=true", { cache: "no-store" })
+      fetch("/api/designs?public=true", { cache: "default" })
         .then((r) => (r.ok ? r.json() : { designs: [] }))
-        .then((d) => setPublicDesigns(d.designs || []))
+        .then((d) => {
+          if (active) setPublicDesigns(d.designs || []);
+        })
         .catch(() => {})
-        .finally(() => setLoadingPublic(false));
+        .finally(() => {
+          if (active) setLoadingPublic(false);
+        });
+    };
+
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === "function") {
+      const idleId = win.requestIdleCallback(fetchCommunity, { timeout: 2800 });
+      return () => {
+        active = false;
+        win.cancelIdleCallback?.(idleId);
+      };
     }
-  }, [showPurposePicker, catalogLoaded, loadCatalog]);
+
+    const timer = window.setTimeout(fetchCommunity, 1500);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [showPurposePicker]);
 
   const q = searchQuery.trim().toLowerCase();
 
   const filteredPresets = useMemo(() => {
-    if (!q) return catalogPresets;
-    return catalogPresets.filter(
+    if (!q) return effectivePresets;
+    return effectivePresets.filter(
       (p) =>
         p.title.toLowerCase().includes(q) ||
         (p.subtitle || "").toLowerCase().includes(q) ||
         p.code.toLowerCase().includes(q)
     );
-  }, [catalogPresets, q]);
+  }, [effectivePresets, q]);
 
   const filteredPublic = useMemo(() => {
     if (!q) return publicDesigns;
@@ -121,10 +149,17 @@ export const PurposePickerOverlay: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center p-3 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="w-full max-w-2xl bg-slate-50 border border-slate-200 rounded-2xl shadow-2xl p-4 sm:p-5 text-slate-900 max-h-[88vh] overflow-y-auto space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-slate-900 tracking-tight">Pick a Model</h2>
+    <div className="fixed inset-0 z-30 flex items-start justify-center pt-5 sm:pt-10 p-3 bg-slate-950/60 backdrop-blur-sm">
+      <div className="w-full max-w-2xl h-[min(640px,88vh)] bg-slate-50 border border-slate-200 rounded-2xl shadow-2xl p-4 sm:p-5 text-slate-900 overflow-y-auto space-y-4">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h2 className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">
+              Design Your Prefab Room in 3D — Pick a Starter Model
+            </h2>
+            <p className="text-xs text-slate-600 mt-0.5">
+              Customize steel modules, glass, solar &amp; compare instant turnkey maker quotes in your currency.
+            </p>
+          </div>
           <div className="flex items-center space-x-1.5">
             <button
               type="button"
@@ -161,7 +196,7 @@ export const PurposePickerOverlay: React.FC = () => {
           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
             Starter Models ({filteredPresets.length})
           </div>
-          {!catalogLoaded ? (
+          {!presetsReady ? (
             <div className="py-8 flex items-center justify-center text-slate-600">
               <Loader2 className="w-5 h-5 animate-spin text-emerald-800" />
             </div>
@@ -181,7 +216,7 @@ export const PurposePickerOverlay: React.FC = () => {
                     className="group relative aspect-[16/10] w-full rounded-xl overflow-hidden border border-slate-200 hover:border-emerald-500 bg-white text-left shadow-sm hover:shadow-md transition-all active:scale-[0.98]"
                   >
                     {preset.thumbUrl ? (
-                      <img
+                      <img title={preset.title} loading="lazy"
                         src={preset.thumbUrl}
                         alt={preset.title}
                         className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
@@ -236,7 +271,7 @@ export const PurposePickerOverlay: React.FC = () => {
                   >
                     <div className="relative h-28 w-full bg-slate-50 flex items-center justify-center overflow-hidden">
                       {design.previewImage ? (
-                        <img
+                        <img title={design.title} loading="lazy"
                           src={design.previewImage}
                           alt={design.title}
                           className="w-full h-full object-cover group-hover:scale-105 transition duration-300"

@@ -2169,7 +2169,7 @@ export const AdminSeoEnginePanel: React.FC<{
                   </span>
                 )}
               </h3>
-              <Link
+              <Link title="Open Public Guides Directory"
                 href="/guides"
                 target="_blank"
                 className="text-[11px] text-emerald-800 hover:underline inline-flex items-center space-x-1"
@@ -2500,7 +2500,7 @@ export const AdminSeoEnginePanel: React.FC<{
                     <div className="flex flex-wrap gap-2 pt-1">
                       {editImages.map((img, idx) => (
                         <div key={idx} className="flex items-center space-x-2 p-1.5 rounded-lg bg-white border border-slate-300 text-[10px]">
-                          <img src={img.url} alt={img.alt} className="w-10 h-8 rounded object-cover" />
+                          <img title={img.alt} loading="eager" src={img.url} alt={img.alt} className="w-10 h-8 rounded object-cover" />
                           <span className="max-w-[140px] truncate text-slate-700">{img.caption || img.alt}</span>
                           <button
                             type="button"
@@ -2653,7 +2653,7 @@ export const AdminSeoEnginePanel: React.FC<{
                       <span>Save HITL Changes</span>
                     </button>
                     {selectedPost.status === "PUBLISHED" && (
-                      <Link
+                      <Link title={`View live guide: ${selectedPost.title}`}
                         href={`/guides/${selectedPost.slug}`}
                         target="_blank"
                         className="px-3 py-2 rounded-xl bg-slate-100 text-emerald-800 font-semibold inline-flex items-center space-x-1"

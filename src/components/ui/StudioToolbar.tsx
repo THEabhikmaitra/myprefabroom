@@ -186,7 +186,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>Ready Room Ideas</span>
                 </button>
-                <a
+                <a title="Read Cost & Permit Guides"
                   href="/guides"
                   onClick={() => setOpenMenu(null)}
                   className="w-full flex items-center space-x-2 px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-100 transition"
@@ -294,7 +294,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
                     className="w-full flex items-center space-x-2 px-3 py-2 rounded-xl hover:bg-slate-100 transition text-left font-medium"
                   >
                     {cab.iconUrl ? (
-                      <img src={cab.iconUrl} alt={cab.friendlyName || cab.code} className="w-4 h-4 rounded object-cover" />
+                      <img title={cab.friendlyName || cab.code} loading="eager" src={cab.iconUrl} alt={cab.friendlyName || cab.code} className="w-4 h-4 rounded object-cover" />
                     ) : (
                       <Box className={`w-3.5 h-3.5 ${idx % 2 === 0 ? "text-emerald-600" : "text-cyan-600"}`} />
                     )}
@@ -494,7 +494,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
           >
             <PiggyBank className="w-4 h-4" />
             {bom.items.length > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-emerald-600 text-white text-[9px] font-bold flex items-center justify-center shadow-sm">
+              <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-emerald-700 text-white text-[9px] font-bold flex items-center justify-center shadow-sm">
                 {bom.items.length}
               </span>
             )}
@@ -717,7 +717,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
             className="w-10 h-10 flex items-center justify-center rounded-xl hover:bg-slate-100 transition"
           >
             {authUser?.image ? (
-              <img
+              <img title={authUser.name || "Profile"} loading="eager"
                 src={authUser.image}
                 alt={authUser.name || "Profile"}
                 referrerPolicy="no-referrer"
@@ -740,7 +740,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
                   <>
                     <div className="px-3 py-2 flex items-center gap-2.5 border-b border-slate-200 mb-1">
                       {authUser.image ? (
-                        <img
+                        <img title={authUser.name || "Profile"} loading="eager"
                           src={authUser.image}
                           alt={authUser.name || "Profile"}
                           referrerPolicy="no-referrer"
@@ -756,7 +756,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
                         <div className="text-[10px] font-mono text-emerald-700">{authUser.role}</div>
                       </div>
                     </div>
-                    <a
+                    <a title="Open My Profile & Saved Designs"
                       href="/profile"
                       onClick={() => setOpenMenu(null)}
                       className="w-full flex items-center space-x-2 px-3 py-2 rounded-xl text-emerald-700 hover:bg-emerald-50 transition font-semibold"
@@ -764,7 +764,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
                       <UserIcon className="w-3.5 h-3.5" />
                       <span>My Profile</span>
                     </a>
-                    <a
+                    <a title="Open Maker / Vendor Portal"
                       href="/vendor"
                       onClick={() => setOpenMenu(null)}
                       className="w-full flex items-center space-x-2 px-3 py-2 rounded-xl hover:bg-slate-100 transition"
@@ -773,7 +773,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
                       <span>Maker / Vendor Portal</span>
                     </a>
                     {authUser.role === "ADMIN" && (
-                      <a
+                      <a title="Open Admin Console"
                         href="/admin"
                         onClick={() => setOpenMenu(null)}
                         className="w-full flex items-center space-x-2 px-3 py-2 rounded-xl text-cyan-700 hover:bg-slate-100 transition"
@@ -796,7 +796,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
                   </>
                 ) : (
                   <>
-                    <a
+                    <a title="Open My Profile & Saved Designs"
                       href="/profile"
                       onClick={() => setOpenMenu(null)}
                       className="w-full flex items-center space-x-2 px-3 py-2 rounded-xl text-emerald-700 hover:bg-emerald-50 transition font-semibold"
@@ -804,7 +804,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
                       <UserIcon className="w-3.5 h-3.5" />
                       <span>My Profile</span>
                     </a>
-                    <a
+                    <a title="Open Maker / Vendor Portal"
                       href="/vendor"
                       onClick={() => setOpenMenu(null)}
                       className="w-full flex items-center space-x-2 px-3 py-2 rounded-xl hover:bg-slate-100 transition"
@@ -812,7 +812,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
                       <Building2 className="w-3.5 h-3.5 text-amber-600" />
                       <span>Maker / Vendor Portal</span>
                     </a>
-                    <a
+                    <a title="Sign In or Register"
                       href="/auth/signin"
                       onClick={() => setOpenMenu(null)}
                       className="w-full flex items-center space-x-2 px-3 py-2 rounded-xl text-emerald-700 hover:bg-emerald-50 transition font-semibold"

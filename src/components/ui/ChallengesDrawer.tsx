@@ -140,7 +140,7 @@ export const ChallengesDrawer: React.FC = () => {
                   <div>
                     <div className="flex items-center space-x-2">
                       {ch.badgeIconUrl ? (
-                        <img src={ch.badgeIconUrl} alt={ch.badgeName} className="w-6 h-6 rounded object-cover" />
+                        <img title={ch.badgeName} loading="eager" src={ch.badgeIconUrl} alt={ch.badgeName} className="w-6 h-6 rounded object-cover" />
                       ) : (
                         <span className="text-lg">{ch.badgeIcon}</span>
                       )}

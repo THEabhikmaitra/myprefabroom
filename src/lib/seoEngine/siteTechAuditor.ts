@@ -66,8 +66,13 @@ export async function runSiteWideTechSeoAudit(baseOrigin: string): Promise<SiteW
     "/",
     "/guides",
     ...guides.slice(0, 6).map((g) => `/guides/${g.slug}`),
+    "/prefab-rooms",
+    "/prefab-rooms/mumbai",
+    "/designs",
     "/about",
+    "/contact",
     "/privacy",
+    "/terms",
     "/vendor",
   ];
 
@@ -133,7 +138,12 @@ export async function runSiteWideTechSeoAudit(baseOrigin: string): Promise<SiteW
     }
     const ttfbMs = Date.now() - start;
     const htmlKb = Math.round((Buffer.byteLength(html, "utf8") / 1024) * 10) / 10;
-    const domNodes = (html.match(/<[a-zA-Z][a-zA-Z0-9]*\b/g) || []).length;
+    const visibleHtml = html
+      .replace(/<head\b[^>]*>[\s\S]*?<\/head>/gi, "")
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+      .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "")
+      .replace(/<(path|circle|rect|line|polygon|polyline|ellipse|defs|clipPath)\b[^>]*\/?>/gi, "");
+    const domNodes = (visibleHtml.match(/<[a-zA-Z][a-zA-Z0-9]*\b/g) || []).length;
 
     const hasLangAttr = /<html[^>]+lang\s*=/i.test(html);
     const hasViewport = /<meta[^>]+name=["']viewport["']/i.test(html);

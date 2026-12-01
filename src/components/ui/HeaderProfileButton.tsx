@@ -52,7 +52,7 @@ export const HeaderProfileButton: React.FC = () => {
         className="px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 font-semibold text-xs inline-flex items-center space-x-2 transition"
       >
         {user.image ? (
-          <img
+          <img title={user.name || "Profile"} loading="eager"
             src={user.image}
             alt={user.name || "Profile"}
             referrerPolicy="no-referrer"
@@ -73,7 +73,7 @@ export const HeaderProfileButton: React.FC = () => {
           <div className="w-60 bg-white border border-slate-300 rounded-2xl shadow-2xl p-2 space-y-1 text-xs text-slate-800">
             <div className="px-2.5 py-2 flex items-center gap-2.5 border-b border-slate-200 mb-1">
               {user.image ? (
-                <img
+                <img title={user.name || "Profile"} loading="eager"
                   src={user.image}
                   alt={user.name || "Profile"}
                   referrerPolicy="no-referrer"
@@ -93,6 +93,7 @@ export const HeaderProfileButton: React.FC = () => {
 
             <Link
               href="/profile"
+              title="Open My Saved Designs & Profile"
               onClick={() => setOpen(false)}
               className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-xl hover:bg-slate-100 text-emerald-800 font-semibold transition"
             >
@@ -102,6 +103,7 @@ export const HeaderProfileButton: React.FC = () => {
 
             <Link
               href="/"
+              title="Open 3D Prefab Studio Portal"
               onClick={() => setOpen(false)}
               className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-xl hover:bg-slate-100 transition"
             >
@@ -112,6 +114,7 @@ export const HeaderProfileButton: React.FC = () => {
             {(user.role === "VENDOR" || user.role === "ADMIN") && (
               <Link
                 href="/vendor"
+                title="Open Maker / Vendor Quote Portal"
                 onClick={() => setOpen(false)}
                 className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-xl hover:bg-slate-100 transition"
               >
@@ -123,6 +126,7 @@ export const HeaderProfileButton: React.FC = () => {
             {user.role === "ADMIN" && (
               <Link
                 href="/admin"
+                title="Open Admin Console"
                 onClick={() => setOpen(false)}
                 className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-xl hover:bg-slate-100 transition"
               >

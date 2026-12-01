@@ -40,15 +40,15 @@ export const CurrencySwitcher: React.FC<{ compact?: boolean; align?: "left" | "r
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label="Select Currency & Country"
-        title={`Active Currency: ${currency} (${countryCode})`}
+        title={`Select Currency & Region (${currency} / ${countryCode})`}
         className={`inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold transition ${
           compact ? "px-2 py-1.5 text-[11px]" : "px-2.5 py-2 text-xs"
         }`}
       >
         <Globe className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+        <span className="sr-only">Currency: </span>
         <span className="font-mono">{currency}</span>
-        <span className="text-slate-500 font-normal hidden sm:inline">({symbol.trim()})</span>
+        <span className="text-slate-600 font-normal hidden sm:inline">({symbol.trim()})</span>
       </button>
 
       {open && (

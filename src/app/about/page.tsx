@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
+import { buildHreflangLanguages } from "@/lib/seoEngine/hreflang";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://myprefabroom.com";
 const PAGE_URL = `${SITE_URL}/about`;
@@ -12,7 +13,7 @@ const DATE_MODIFIED = new Date().toISOString().split("T")[0];
 export const metadata: Metadata = {
   title: "About MyPrefabRoom & Editorial Standards",
   description: "How MyPrefabRoom builds 3D cost estimates, delivery & crane guidance, insulation comparisons, and engineer-reviewed buyer guides.",
-  alternates: { canonical: "/about" },
+  alternates: { canonical: "/about", languages: buildHreflangLanguages("/about") },
   authors: [{ name: "Arjun Mehta", url: PAGE_URL }],
   openGraph: {
     title: "About & E-E-A-T Verification Methodology | MyPrefabRoom",
@@ -114,6 +115,8 @@ export default function AboutPage() {
               <img
                 src="/authors/arjun-mehta.svg"
                 alt="Arjun Mehta"
+                title="Arjun Mehta — Lead Modular Architect"
+                loading="lazy"
                 width={40}
                 height={40}
                 className="w-10 h-10 rounded-full border border-emerald-300 object-cover shrink-0"
@@ -128,6 +131,8 @@ export default function AboutPage() {
               <img
                 src="/authors/priya-nair.svg"
                 alt="Dr. Priya Nair, PE"
+                title="Dr. Priya Nair, PE — Structural & Thermal Engineering"
+                loading="lazy"
                 width={40}
                 height={40}
                 className="w-10 h-10 rounded-full border border-cyan-300 object-cover shrink-0"

@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
 import { TOP_CITY_HUBS } from "@/lib/seoEngine/regionalHubs";
+import { buildHreflangLanguages } from "@/lib/seoEngine/hreflang";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://myprefabroom.com";
 const PAGE_URL = `${SITE_URL}/contact`;
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
   title: "Contact & Support",
   description:
     "Contact MyPrefabRoom for 3D configurator support, editorial corrections, verified manufacturer onboarding, or privacy and data deletion requests.",
-  alternates: { canonical: "/contact" },
+  alternates: { canonical: "/contact", languages: buildHreflangLanguages("/contact") },
   authors: [{ name: "Arjun Mehta", url: `${SITE_URL}/about` }],
   openGraph: {
     title: "Contact & Support | MyPrefabRoom",
@@ -75,7 +76,7 @@ export default function ContactPage() {
           <section className="p-5 rounded-2xl bg-white border border-slate-200 space-y-1.5">
             <h2 className="text-sm font-bold text-slate-900">General &amp; 3D Studio Support</h2>
             <p className="text-xs text-slate-600">Account help, saved 3D layouts, and quote tracking.</p>
-            <a href="mailto:support@myprefabroom.com" className="text-xs font-mono text-emerald-800 hover:underline block pt-1">
+            <a title="Email support@myprefabroom.com" href="mailto:support@myprefabroom.com" className="text-xs font-mono text-emerald-800 hover:underline block pt-1">
               support@myprefabroom.com
             </a>
           </section>
@@ -83,7 +84,7 @@ export default function ContactPage() {
           <section className="p-5 rounded-2xl bg-white border border-slate-200 space-y-1.5">
             <h2 className="text-sm font-bold text-slate-900">Editorial &amp; Fact-Check Desk</h2>
             <p className="text-xs text-slate-600">Report municipal bylaw updates or BIS/code corrections.</p>
-            <a href="mailto:editorial@myprefabroom.com" className="text-xs font-mono text-emerald-800 hover:underline block pt-1">
+            <a title="Email editorial@myprefabroom.com" href="mailto:editorial@myprefabroom.com" className="text-xs font-mono text-emerald-800 hover:underline block pt-1">
               editorial@myprefabroom.com
             </a>
           </section>
@@ -91,7 +92,7 @@ export default function ContactPage() {
           <section className="p-5 rounded-2xl bg-white border border-slate-200 space-y-1.5">
             <h2 className="text-sm font-bold text-slate-900">Privacy &amp; Data Deletion (GDPR/CCPA)</h2>
             <p className="text-xs text-slate-600">Export or delete your account and Google OAuth profile data.</p>
-            <a href="mailto:privacy@myprefabroom.com" className="text-xs font-mono text-emerald-800 hover:underline block pt-1">
+            <a title="Email privacy@myprefabroom.com" href="mailto:privacy@myprefabroom.com" className="text-xs font-mono text-emerald-800 hover:underline block pt-1">
               privacy@myprefabroom.com
             </a>
           </section>
@@ -99,7 +100,7 @@ export default function ContactPage() {
           <section className="p-5 rounded-2xl bg-white border border-slate-200 space-y-1.5">
             <h2 className="text-sm font-bold text-slate-900">Verified Maker Onboarding</h2>
             <p className="text-xs text-slate-600">Apply as a prefab manufacturer or update factory rate cards.</p>
-            <Link href="/auth/signin?tab=vendor" className="text-xs font-mono text-cyan-800 hover:underline block pt-1">
+            <Link title="Open Maker Registration" href="/auth/signin?tab=vendor" className="text-xs font-mono text-cyan-800 hover:underline block pt-1">
               Open Maker Registration →
             </Link>
           </section>

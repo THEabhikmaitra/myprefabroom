@@ -1,29 +1,37 @@
 import React from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { Box, Eye, GitFork, Share2, Sparkles, ArrowRight } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
 import { ConvertedPrice } from "@/components/ui/ConvertedPrice";
+import { buildHreflangLanguages, extractGeoFromHeaders } from "@/lib/seoEngine/hreflang";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Public 3D Prefab Room Designs & Floorplan Showcase",
-  description:
-    "Browse community and architect-designed 3D modular prefab rooms, inspect itemized BOM specs, and remix any layout in one click.",
-  alternates: { canonical: "/designs" },
-  openGraph: {
-    title: "Public 3D Prefab Room Designs Gallery | MyPrefabRoom",
+export async function generateMetadata(): Promise<Metadata> {
+  const { detectedCountry, acceptLanguage } = extractGeoFromHeaders(headers());
+  return {
+    title: "Public 3D Prefab Room Designs & Floorplans",
     description:
-      "Browse 3D modular cabins, backyard offices, and rooftop rooms with itemized BOM pricing and 1-click remix.",
-    type: "website",
-    url: "/designs",
-    siteName: "MyPrefabRoom",
-    images: [{ url: "/og-prefab-studio.png", width: 1200, height: 630, alt: "MyPrefabRoom 3D Designs" }],
-  },
-};
+      "Browse community and architect-designed 3D modular prefab rooms, inspect itemized BOM specs, and remix any layout in one click.",
+    alternates: {
+      canonical: "/designs",
+      languages: buildHreflangLanguages("/designs", { detectedCountry, acceptLanguage }),
+    },
+    openGraph: {
+      title: "Public 3D Prefab Room Designs Gallery | MyPrefabRoom",
+      description:
+        "Browse 3D modular cabins, backyard offices, and rooftop rooms with itemized BOM pricing and 1-click remix.",
+      type: "website",
+      url: "/designs",
+      siteName: "MyPrefabRoom",
+      images: [{ url: "/og-prefab-studio.png", width: 1200, height: 630, alt: "MyPrefabRoom 3D Designs" }],
+    },
+  };
+}
 
 export default async function PublicDesignsGalleryPage({
   searchParams,
@@ -128,9 +136,10 @@ export default async function PublicDesignsGalleryPage({
               { id: "remixed", label: "Most Remixed" },
               { id: "newest", label: "Newest" },
             ].map((s) => (
-              <Link
+              <Link title={`Sort community designs by ${s.label}`}
                 key={s.id}
                 href={`/designs?sort=${s.id}`}
+                prefetch={false}
                 className={`px-3.5 py-2 rounded-xl font-semibold border transition ${
                   sort === s.id
                     ? "bg-emerald-50 border-emerald-400 text-emerald-800"
@@ -150,7 +159,7 @@ export default async function PublicDesignsGalleryPage({
             <div className="p-8 rounded-3xl bg-white border border-slate-200 text-center space-y-3">
               <Box className="w-8 h-8 text-emerald-800 mx-auto" />
               <p className="text-sm text-slate-700">No public user designs shared yet. Start from a template below or build from scratch!</p>
-              <Link
+              <Link title="Design & Share First 3D Room"
                 href="/"
                 className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs"
               >
@@ -168,12 +177,12 @@ export default async function PublicDesignsGalleryPage({
                 return (
                   <article
                     key={d.id}
-                    className="rounded-2xl bg-white border border-slate-200 overflow-hidden flex flex-col justify-between"
+                    className="lazy-card-item rounded-2xl bg-white border border-slate-200 overflow-hidden flex flex-col justify-between"
                   >
                     <div>
                       <div className="h-44 bg-slate-50 border-b border-slate-200 flex items-center justify-center overflow-hidden">
                         {d.previewImage ? (
-                          <img
+                          <img title={d.title}
                             src={d.previewImage}
                             alt={d.title}
                             loading="lazy"
@@ -208,14 +217,16 @@ export default async function PublicDesignsGalleryPage({
                       </div>
                     </div>
                     <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 text-xs">
-                      <Link
+                      <Link title={`Inspect specification & BOM for ${d.title}`}
                         href={`/design/${encodeURIComponent(d.slug)}`}
+                        prefetch={false}
                         className="font-semibold text-cyan-800 hover:underline"
                       >
                         View Spec &amp; BOM →
                       </Link>
-                      <Link
+                      <Link title={`Open ${d.title} in 3D Configurator`}
                         href={`/?design=${encodeURIComponent(d.slug)}`}
+                        prefetch={false}
                         className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold"
                       >
                         Open in 3D
@@ -242,7 +253,7 @@ export default async function PublicDesignsGalleryPage({
                   </div>
                   <div className="flex items-center justify-between pt-2 border-t border-slate-200 text-xs">
                     <span className="font-mono font-bold text-emerald-800">{p.approxPriceLabel}</span>
-                    <Link
+                    <Link title={`Load ${p.title} preset in 3D Configurator`}
                       href={`/?preset=${encodeURIComponent(p.code)}`}
                       className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 font-semibold"
                     >

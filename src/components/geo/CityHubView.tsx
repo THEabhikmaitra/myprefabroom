@@ -147,15 +147,15 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-10 space-y-10">
         {/* Breadcrumb */}
         <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
-          <Link href="/prefab-rooms" className="hover:text-emerald-700 font-semibold">
+          <Link title="Global Prefab Locations" href="/prefab-rooms" className="hover:text-emerald-700 font-semibold">
             Global Locations
           </Link>
           <span>/</span>
-          <Link href={`/prefab-rooms/${model.countryCode.toLowerCase()}`} className="hover:text-emerald-700 font-semibold">
+          <Link title={`Prefab Rooms in ${model.countryName}`} href={`/prefab-rooms/${model.countryCode.toLowerCase()}`} className="hover:text-emerald-700 font-semibold">
             {model.countryName}
           </Link>
           <span>/</span>
-          <Link
+          <Link title={`Prefab Rooms in ${model.stateName}`}
             href={`/prefab-rooms/${model.countryCode.toLowerCase()}/${model.stateSlug}`}
             className="hover:text-emerald-700 font-semibold"
           >
@@ -180,7 +180,7 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
         {/* Hero & Relatable Opening */}
         <header className="space-y-4">
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <Link
+            <Link title={`Browse all cities in ${model.countryName}`}
               href={`/prefab-rooms/${model.countryCode.toLowerCase()}`}
               className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-white border border-slate-300 text-slate-800 font-semibold hover:border-emerald-600"
             >
@@ -216,14 +216,14 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
             </p>
             <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">{content.localStory}</p>
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Link
+              <Link title={`Design & Price a Prefab Room in 3D for ${focusPlace}`}
                 href={studioLaunchHref}
-                className="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm transition"
+                className="py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm transition"
               >
                 <Box className="w-3.5 h-3.5" />
                 <span>Design &amp; Price in 3D for {focusPlace}</span>
               </Link>
-              <Link
+              <Link title={`List Your Prefab Business in ${model.cityName}`}
                 href={vendorEnrollHref}
                 className="py-2.5 px-4 rounded-xl bg-white hover:bg-emerald-50 border border-emerald-600 text-emerald-800 font-bold text-xs inline-flex items-center gap-1.5 transition"
               >
@@ -325,7 +325,7 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
                 Compare workshop address, build times, and warranties before requesting custom pricing.
               </p>
             </div>
-            <Link
+            <Link title={`Add Your Prefab Business in ${model.cityName} Free`}
               href={vendorEnrollHref}
               className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 font-bold text-xs inline-flex items-center gap-1.5 transition"
             >
@@ -388,13 +388,15 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
 
                   <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200">
                     <Link
+                      title={`Get Quote from ${v.companyName} in 3D Studio`}
                       href={`/?vendor=${encodeURIComponent(v.id)}&location=${encodeURIComponent(focusPlace)}`}
-                      className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-center transition"
+                      className="flex-1 py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-center transition"
                     >
                       Get Quote in 3D Studio
                     </Link>
                     {v.phone && (
                       <a
+                        title={`Call ${v.companyName}`}
                         href={`tel:${v.phone.replace(/\s+/g, "")}`}
                         className="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-900 font-semibold inline-flex items-center gap-1"
                       >
@@ -404,6 +406,7 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
                     )}
                     {v.websiteUrl && (
                       <a
+                        title={`Visit ${v.companyName} Website`}
                         href={v.websiteUrl}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -425,9 +428,9 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
               <p className="text-xs text-slate-600 max-w-xl mx-auto">
                 Regional manufacturers ship flat-pack kits across {model.stateName}. Are you a local prefab builder or cabin workshop near {model.cityName}?
               </p>
-              <Link
+              <Link title={`List Your Prefab Workshop in ${model.cityName} Free`}
                 href={vendorEnrollHref}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs"
               >
                 <PlusCircle className="w-3.5 h-3.5" />
                 <span>List Your Workshop in {model.cityName} Free</span>
@@ -517,7 +520,7 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
               <span>{model.cityName} Neighborhoods &amp; Localities Covered</span>
             </h2>
             {(activeZone || activeLocality) && (
-              <Link href={model.canonicalPath} className="text-xs text-emerald-700 hover:text-emerald-900 font-bold">
+              <Link title={`Show all neighborhoods in ${model.cityName}`} href={model.canonicalPath} className="text-xs text-emerald-700 hover:text-emerald-900 font-bold">
                 Show All Neighborhoods
               </Link>
             )}
@@ -533,7 +536,7 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
                     isZoneActive ? "bg-emerald-50 border-emerald-500 shadow-sm" : "bg-white border-slate-200"
                   }`}
                 >
-                  <Link
+                  <Link title={`Prefab Pricing & Builders in ${z.name}, ${model.cityName}`}
                     href={`${model.canonicalPath}?neighborhood=${encodeURIComponent(z.slug)}`}
                     className="font-extrabold text-sm text-slate-900 hover:text-emerald-700 block"
                   >
@@ -543,7 +546,7 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
                     {z.localities.map((loc) => {
                       const isLocActive = activeLocality?.toLowerCase() === loc.toLowerCase();
                       return (
-                        <Link
+                        <Link title={`Prefab Room Quotes in ${loc}, ${model.cityName}`}
                           key={loc}
                           href={`${model.canonicalPath}?neighborhood=${encodeURIComponent(z.slug)}&locality=${encodeURIComponent(loc)}`}
                           className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition ${
@@ -595,7 +598,7 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               {model.guides.slice(0, 4).map((g) => (
-                <Link
+                <Link title={g.title}
                   key={g.slug}
                   href={`/guides/${g.slug}`}
                   className="p-4 rounded-2xl bg-white border border-slate-200 hover:border-emerald-500 flex items-center justify-between gap-2 transition shadow-sm"
@@ -614,7 +617,7 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
             <div className="text-slate-700 font-bold">Other Cities in {model.stateName}</div>
             <div className="flex flex-wrap gap-2">
               {model.nearbyCities.map((nc) => (
-                <Link
+                <Link title={`Prefab Rooms in ${nc.name}, ${model.stateName}`}
                   key={nc.slug}
                   href={`/prefab-rooms/${model.countryCode.toLowerCase()}/${model.stateSlug}/${nc.slug}`}
                   className="px-3 py-1 rounded-full bg-white border border-slate-300 text-slate-800 hover:border-emerald-600 font-medium transition"
@@ -629,19 +632,19 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
         <section className="space-y-3 pt-4 border-t border-slate-200 text-xs">
           <div className="flex items-center justify-between">
             <span className="text-slate-700 font-bold">Featured Global Hubs</span>
-            <Link href="/prefab-rooms" className="text-emerald-700 hover:text-emerald-900 font-bold">
+            <Link title="Browse All Countries, States & Cities" href="/prefab-rooms" className="text-emerald-700 hover:text-emerald-900 font-bold">
               Browse All Countries, States &amp; Cities →
             </Link>
           </div>
           <div className="flex flex-wrap gap-2">
             {GLOBAL_CITY_HUBS.map((other) => (
-              <Link
+              <Link title={`Prefab Rooms in ${other.city} (${other.country})`}
                 key={other.slug}
                 href={`/prefab-rooms/${other.slug}`}
                 className={`px-3 py-1.5 rounded-full border font-semibold transition ${
                   other.slug === model.citySlug
-                    ? "bg-emerald-600 border-emerald-600 text-white"
-                    : "bg-white border-slate-300 text-slate-800 hover:border-emerald-600"
+                    ? "bg-emerald-700 border-emerald-700 text-white"
+                    : "bg-white border-slate-300 text-slate-800 hover:border-emerald-700"
                 }`}
               >
                 {other.city} ({other.country})

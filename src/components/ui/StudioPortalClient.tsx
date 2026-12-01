@@ -4,17 +4,28 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { Wifi, BookOpen, X } from "lucide-react";
-import { StudioToolbar } from "@/components/ui/StudioToolbar";
-import { FloatingPillCustomizer } from "@/components/ui/FloatingPillCustomizer";
 import { PurposePickerOverlay } from "@/components/ui/PurposePickerOverlay";
 import { PortalLoadingState } from "@/components/ui/PortalLoadingState";
-import { StudioHelpOverlay } from "@/components/ui/StudioHelpOverlay";
 import { useStudioStore } from "@/store/useStudioStore";
+import { CatalogPresetItem } from "@/types";
 import { consumePendingDesignDraft, readAutosaveDraft, saveAutosaveDraft } from "@/lib/browserShare";
 
 const StudioCanvas = dynamic(
   () => import("@/components/canvas/StudioCanvas").then((m) => m.StudioCanvas),
   { ssr: false, loading: () => <PortalLoadingState /> }
+);
+
+const StudioToolbar = dynamic(
+  () => import("@/components/ui/StudioToolbar").then((m) => m.StudioToolbar),
+  { ssr: false }
+);
+const FloatingPillCustomizer = dynamic(
+  () => import("@/components/ui/FloatingPillCustomizer").then((m) => m.FloatingPillCustomizer),
+  { ssr: false }
+);
+const StudioHelpOverlay = dynamic(
+  () => import("@/components/ui/StudioHelpOverlay").then((m) => m.StudioHelpOverlay),
+  { ssr: false }
 );
 
 const ChallengesDrawer = dynamic(
@@ -46,7 +57,9 @@ const SaveDesignModal = dynamic(
   { ssr: false }
 );
 
-export const StudioPortalClient: React.FC = () => {
+export const StudioPortalClient: React.FC<{ initialPresets?: CatalogPresetItem[] }> = ({
+  initialPresets = [],
+}) => {
   const [isEquipmentPickerOpen, setIsEquipmentPickerOpen] = useState(false);
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
   const [restoredDraft, setRestoredDraft] = useState<{
@@ -62,6 +75,23 @@ export const StudioPortalClient: React.FC = () => {
   const setCameraMode = useStudioStore((s) => s.setCameraMode);
   const cameraMode = useStudioStore((s) => s.cameraMode);
   const activeDrawer = useStudioStore((s) => s.activeDrawer);
+  const showPurposePicker = useStudioStore((s) => s.showPurposePicker);
+  const cabins = useStudioStore((s) => s.cabins);
+  const catalogLoaded = useStudioStore((s) => s.catalogLoaded);
+
+  const shouldMountCanvas = !showPurposePicker || cabins.length > 0;
+
+  useEffect(() => {
+    if (initialPresets.length > 0 && useStudioStore.getState().catalogPresets.length === 0) {
+      useStudioStore.setState({ catalogPresets: initialPresets });
+    }
+  }, [initialPresets]);
+
+  useEffect(() => {
+    if (!showPurposePicker && !catalogLoaded) {
+      loadCatalog();
+    }
+  }, [showPurposePicker, catalogLoaded, loadCatalog]);
 
   // Restore saved/shared/preset scene (?design=, ?load=, ?remix=, ?preset=, ?pendingSave=1) and monitor network
   useEffect(() => {
@@ -70,6 +100,7 @@ export const StudioPortalClient: React.FC = () => {
     const designId = params.get("design") || params.get("load") || params.get("remix");
     const presetCode = params.get("preset");
 
+    let cancelIdleCatalog: (() => void) | undefined;
     if (pendingSave) {
       loadCatalog();
       const draft = consumePendingDesignDraft();
@@ -113,10 +144,22 @@ export const StudioPortalClient: React.FC = () => {
         })
         .catch(() => {});
     } else {
-      loadCatalog();
       const restoredLocal = readAutosaveDraft();
       if (restoredLocal?.cabins?.length) {
+        loadCatalog();
         loadScene(restoredLocal);
+      } else {
+        const win = window as Window & {
+          requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+          cancelIdleCallback?: (id: number) => void;
+        };
+        if (typeof win.requestIdleCallback === "function") {
+          const idleId = win.requestIdleCallback(() => loadCatalog(), { timeout: 5500 });
+          cancelIdleCatalog = () => win.cancelIdleCallback?.(idleId);
+        } else {
+          const timer = window.setTimeout(() => loadCatalog(), 5500);
+          cancelIdleCatalog = () => window.clearTimeout(timer);
+        }
       }
     }
 
@@ -156,6 +199,7 @@ export const StudioPortalClient: React.FC = () => {
     conn?.addEventListener?.("change", updateConn);
 
     return () => {
+      cancelIdleCatalog?.();
       unsubStore();
       if (saveTimer) clearTimeout(saveTimer);
       window.removeEventListener("online", updateConn);
@@ -166,9 +210,9 @@ export const StudioPortalClient: React.FC = () => {
 
   return (
     <>
-      {/* 1. Main 3D WebGL Canvas Layer */}
-      <div className="absolute inset-0 z-0">
-        <StudioCanvas />
+      {/* 1. Main 3D WebGL Canvas Layer (mounts on plot entry or room selection) */}
+      <div className="absolute inset-0 z-0 bg-slate-50 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:24px_24px]">
+        {shouldMountCanvas && <StudioCanvas />}
       </div>
 
       {/* Subtle Vignette Depth Overlay */}
@@ -179,7 +223,7 @@ export const StudioPortalClient: React.FC = () => {
         <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3 py-2 rounded-2xl bg-slate-50 border border-amber-300 shadow-xl text-[11px] text-amber-800 max-w-[92vw]">
           <Wifi className="w-3.5 h-3.5 text-amber-800 shrink-0" />
           <span className="truncate">{slowNetBanner}</span>
-          <Link
+          <Link title="Open Fast Lite Guides"
             href="/guides"
             className="px-2 py-1 rounded-lg bg-emerald-500 text-slate-950 font-bold whitespace-nowrap inline-flex items-center space-x-1"
           >
@@ -197,17 +241,19 @@ export const StudioPortalClient: React.FC = () => {
         </div>
       )}
 
-      {/* 2. Unified Left-Side Icon Rail & Flyouts */}
-      <StudioToolbar
-        onOpenEquipmentPicker={() => setIsEquipmentPickerOpen(true)}
-        onOpenSaveModal={() => setIsSaveModalOpen(true)}
-      />
-
-      {/* 3. Contextual Room / Item Customizer Pill */}
-      <FloatingPillCustomizer />
+      {/* 2. Unified Left-Side Icon Rail & Flyouts (defer mount while PurposePickerOverlay is open) */}
+      {shouldMountCanvas && (
+        <>
+          <StudioToolbar
+            onOpenEquipmentPicker={() => setIsEquipmentPickerOpen(true)}
+            onOpenSaveModal={() => setIsSaveModalOpen(true)}
+          />
+          <FloatingPillCustomizer />
+        </>
+      )}
 
       {/* 5. First-Time Empty Plot Purpose Picker */}
-      <PurposePickerOverlay />
+      <PurposePickerOverlay initialPresets={initialPresets} />
 
       {/* 6. Helpful Walk-Inside Exit Pill (only visible in Look Inside mode) */}
       {cameraMode === "firstperson" && (
@@ -264,8 +310,12 @@ export const StudioPortalClient: React.FC = () => {
       {activeDrawer === "quotes" && <LiveBrandQuoteDrawer />}
       {activeDrawer === "bom" && <BomDrawer />}
       {activeDrawer === "logistics" && <SiteLogisticsDrawer />}
-      <BuildReplayBar />
-      <StudioHelpOverlay />
+      {shouldMountCanvas && (
+        <>
+          <BuildReplayBar />
+          <StudioHelpOverlay />
+        </>
+      )}
 
       {/* 8. On-Demand Modals */}
       {isEquipmentPickerOpen && (

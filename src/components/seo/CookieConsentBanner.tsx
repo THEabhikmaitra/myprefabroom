@@ -20,6 +20,9 @@ export function CookieConsentBanner() {
   const choose = (choice: "accepted" | "essential") => {
     try {
       window.localStorage.setItem(CONSENT_KEY, JSON.stringify({ choice, ts: Date.now() }));
+      if (choice === "accepted") {
+        window.dispatchEvent(new CustomEvent("mpr:consent-accepted"));
+      }
     } catch {}
     setVisible(false);
   };
@@ -29,31 +32,31 @@ export function CookieConsentBanner() {
   return (
     <aside
       aria-label="Cookie consent"
-      className="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:max-w-md z-50 rounded-2xl bg-white backdrop-blur-md border border-slate-300 p-4 shadow-2xl text-xs text-slate-700 space-y-3"
+      className="fixed bottom-3 right-3 sm:right-4 max-w-[290px] z-50 rounded-xl bg-white/95 backdrop-blur-md border border-slate-300 p-3 shadow-lg text-[11px] text-slate-700 space-y-2"
     >
-      <p className="leading-relaxed">
-        We use essential cookies for sign-in and optional cookies (including Google AdSense on guide pages) to fund free 3D tools. See our{" "}
-        <Link href="/privacy" className="text-emerald-800 hover:underline">
-          Privacy Policy
+      <p className="leading-snug">
+        Essential cookies active.{" "}
+        <Link title="Read Privacy Policy" href="/privacy" className="text-emerald-800 underline underline-offset-2 hover:text-emerald-950 font-semibold">
+          Privacy
         </Link>{" "}
-        and{" "}
-        <Link href="/terms" className="text-emerald-800 hover:underline">
+        &amp;{" "}
+        <Link title="Read Terms & Conditions" href="/terms" className="text-emerald-800 underline underline-offset-2 hover:text-emerald-950 font-semibold">
           Terms
         </Link>
         .
       </p>
-      <div className="flex items-center justify-end gap-2">
+      <div className="flex items-center justify-end gap-1.5">
         <button
           type="button"
           onClick={() => choose("essential")}
-          className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium transition"
+          className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium transition"
         >
-          Essential Only
+          Essential
         </button>
         <button
           type="button"
           onClick={() => choose("accepted")}
-          className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold transition"
+          className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold transition"
         >
           Accept All
         </button>

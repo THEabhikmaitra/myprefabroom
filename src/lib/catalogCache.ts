@@ -1,9 +1,20 @@
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { listPublishedGuides } from "@/lib/seoEngine/guideReader";
+import { listPublishedGuideSummaries } from "@/lib/seoEngine/guideReader";
 import { getPublicSiteSeoConfig } from "@/lib/seoEngine/siteConfigReader";
 
-export const getCachedHomeData = unstable_cache(
+const HOME_MEM_TTL_MS = 15_000;
+let memHomeCache: {
+  expiresAt: number;
+  data: {
+    siteCfg: Awaited<ReturnType<typeof getPublicSiteSeoConfig>>;
+    presets: Array<any>;
+    guides: Awaited<ReturnType<typeof listPublishedGuideSummaries>>;
+    approvedVendors: Array<{ rating: number | null; updatedAt: string }>;
+  };
+} | null = null;
+
+const _getCachedHomeDataNext = unstable_cache(
   async () => {
     const [siteCfg, presetsRes, guidesRes, approvedVendorsRes] = await Promise.all([
       getPublicSiteSeoConfig(),
@@ -14,7 +25,7 @@ export const getCachedHomeData = unstable_cache(
           take: 10,
         })
         .catch(() => []),
-      listPublishedGuides().catch(() => []),
+      listPublishedGuideSummaries().catch(() => []),
       prisma.vendorProfile
         .findMany({
           where: { approvalStatus: "APPROVED" },
@@ -37,9 +48,19 @@ export const getCachedHomeData = unstable_cache(
       })),
     };
   },
-  ["home-studio-data-v1"],
+  ["home-studio-data-v2"],
   {
     revalidate: 60,
     tags: ["catalog", "vendors", "guides", "site-config"],
   }
 );
+
+export async function getCachedHomeData() {
+  const now = Date.now();
+  if (memHomeCache && memHomeCache.expiresAt > now) {
+    return memHomeCache.data;
+  }
+  const data = await _getCachedHomeDataNext();
+  memHomeCache = { data, expiresAt: now + HOME_MEM_TTL_MS };
+  return data;
+}

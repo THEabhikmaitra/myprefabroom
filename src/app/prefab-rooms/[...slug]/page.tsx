@@ -12,6 +12,7 @@ import { listPublishedGuides } from "@/lib/seoEngine/guideReader";
 import { CityHubView, type CityVendorListing } from "@/components/geo/CityHubView";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
+import { buildHreflangLanguages } from "@/lib/seoEngine/hreflang";
 
 export const revalidate = 120;
 export const dynamicParams = true;
@@ -36,10 +37,14 @@ export async function generateMetadata({
   const ogImg = `/api/og-image?kind=location&slug=${slugParam}`;
 
   if (resolved.kind === "country") {
+    const raw = `Prefab Rooms & Studios in ${resolved.country.name}`;
     return {
-      title: `Prefab Rooms & Modular Studios in ${resolved.country.name} — States & Cities`,
+      title: raw.length <= 48 ? raw : { absolute: `${raw} | MyPrefabRoom`.slice(0, 64) },
       description: `Compare prefab cabins, backyard offices & home builders across all states and cities in ${resolved.country.name} (${resolved.country.currency}).`,
-      alternates: { canonical: resolved.canonicalPath },
+      alternates: {
+        canonical: resolved.canonicalPath,
+        languages: buildHreflangLanguages(resolved.canonicalPath, { detectedCountry: resolved.country.code }),
+      },
       openGraph: {
         title: `Prefab Rooms in ${resolved.country.name} | MyPrefabRoom`,
         type: "website",
@@ -60,10 +65,14 @@ export async function generateMetadata({
   }
 
   if (resolved.kind === "state") {
+    const raw = `Prefab Rooms in ${resolved.state.name}, ${resolved.country.code}`;
     return {
-      title: `Prefab Rooms & Backyard Studios in ${resolved.state.name}, ${resolved.country.name}`,
+      title: raw.length <= 48 ? raw : { absolute: `${raw} | MyPrefabRoom`.slice(0, 64) },
       description: `Explore prefab room pricing, local builders & weather-ready cabin setups across every city in ${resolved.state.name}, ${resolved.country.name}.`,
-      alternates: { canonical: resolved.canonicalPath },
+      alternates: {
+        canonical: resolved.canonicalPath,
+        languages: buildHreflangLanguages(resolved.canonicalPath, { detectedCountry: resolved.country.code }),
+      },
       openGraph: {
         title: `Prefab Rooms in ${resolved.state.name}, ${resolved.country.name}`,
         type: "website",
@@ -96,10 +105,19 @@ export async function generateMetadata({
     otherMeta["ICBM"] = `${resolved.lat.toFixed(4)}, ${resolved.lng.toFixed(4)}`;
   }
 
+  const conciseCityTitle = `Prefab Rooms in ${focusPlace}, ${resolved.state.code || resolved.country.code} | MyPrefabRoom`;
+  const finalCityTitle: Metadata["title"] =
+    conciseCityTitle.length <= 64
+      ? { absolute: conciseCityTitle }
+      : { absolute: `Prefab Rooms in ${focusPlace} | MyPrefabRoom`.slice(0, 64) };
+
   return {
-    title: `Prefab Rooms, Backyard Offices & Makers Near ${focusPlace}, ${resolved.state.name}`,
+    title: finalCityTitle,
     description: `Real local pricing, delivery street advice, weather care & verified builders for prefab rooms in ${focusPlace}, ${resolved.state.name} (${resolved.country.name}).`,
-    alternates: { canonical: resolved.canonicalPath },
+    alternates: {
+      canonical: resolved.canonicalPath,
+      languages: buildHreflangLanguages(resolved.canonicalPath, { detectedCountry: resolved.country.code }),
+    },
     openGraph: {
       title: `Prefab Rooms & Local Builders in ${focusPlace} | MyPrefabRoom`,
       description: `Compare costs, crane vs walk-in kits & local makers serving ${focusPlace}, ${resolved.country.name}.`,
@@ -158,7 +176,7 @@ export default async function GlobalGeoCatchAllPage({
         <SiteHeader />
         <main className="max-w-6xl mx-auto px-4 sm:px-6 py-10 space-y-8">
           <nav aria-label="Breadcrumb" className="text-xs text-slate-600 flex items-center gap-1.5">
-            <Link href="/prefab-rooms" className="hover:text-emerald-700 font-semibold">
+            <Link title="Global Prefab Locations Directory" href="/prefab-rooms" className="hover:text-emerald-700 font-semibold">
               Global Locations
             </Link>
             <span>/</span>
@@ -185,7 +203,7 @@ export default async function GlobalGeoCatchAllPage({
               <h2 className="text-base font-extrabold text-slate-900">Featured Regional Hubs</h2>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {featured.map((hub) => (
-                  <Link
+                  <Link title={`Prefab Rooms & Builders in ${hub.city}`}
                     key={hub.slug}
                     href={`/prefab-rooms/${hub.slug}`}
                     className="p-4 rounded-2xl bg-white border border-slate-200 hover:border-emerald-600 flex items-center justify-between transition shadow-sm"
@@ -209,7 +227,7 @@ export default async function GlobalGeoCatchAllPage({
             </h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 text-xs">
               {states.map((st) => (
-                <Link
+                <Link title={`Prefab Rooms in ${st.name}, ${country.name}`}
                   key={`${st.code}-${st.slug}`}
                   href={`/prefab-rooms/${country.code.toLowerCase()}/${st.slug}`}
                   className="p-3 rounded-xl bg-white border border-slate-200 hover:border-emerald-600 hover:bg-emerald-50 flex items-center justify-between gap-2 transition"
@@ -266,11 +284,11 @@ export default async function GlobalGeoCatchAllPage({
         <SiteHeader />
         <main className="max-w-6xl mx-auto px-4 sm:px-6 py-10 space-y-6">
           <nav aria-label="Breadcrumb" className="text-xs text-slate-600 flex items-center gap-1.5">
-            <Link href="/prefab-rooms" className="hover:text-emerald-700 font-semibold">
+            <Link title="Global Prefab Locations Directory" href="/prefab-rooms" className="hover:text-emerald-700 font-semibold">
               Global Locations
             </Link>
             <span>/</span>
-            <Link href={`/prefab-rooms/${country.code.toLowerCase()}`} className="hover:text-emerald-700 font-semibold">
+            <Link title={`Prefab Rooms in ${country.name}`} href={`/prefab-rooms/${country.code.toLowerCase()}`} className="hover:text-emerald-700 font-semibold">
               {country.name}
             </Link>
             <span>/</span>
@@ -307,14 +325,14 @@ export default async function GlobalGeoCatchAllPage({
                 className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 placeholder-slate-500"
               />
             </div>
-            <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+            <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">
               Filter Cities
             </button>
           </form>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 text-xs">
             {filteredCities.map((ct) => (
-              <Link
+              <Link title={`Prefab Rooms in ${ct.name}`}
                 key={`${ct.slug}-${ct.lat}`}
                 href={`${resolved.canonicalPath}/${ct.slug}`}
                 className="p-3 rounded-xl bg-white border border-slate-200 hover:border-emerald-600 hover:bg-emerald-50 flex items-center justify-between gap-2 transition"

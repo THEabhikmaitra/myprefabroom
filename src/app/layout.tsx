@@ -1,14 +1,19 @@
 import type { Metadata, Viewport } from "next";
-import Script from "next/script";
 import "./globals.css";
 import { AuthSessionProvider } from "@/components/providers/AuthSessionProvider";
 import { getPublicSiteSeoConfig } from "@/lib/seoEngine/siteConfigReader";
 import { CustomBodyHtmlSlot } from "@/components/seo/CustomHtmlInjector";
 import { CookieConsentBanner } from "@/components/seo/CookieConsentBanner";
+import { PwaRegister } from "@/components/pwa/PwaRegister";
+import {
+  DeferredThirdPartyScripts,
+  type DeferredScriptSpec,
+} from "@/components/seo/DeferredThirdPartyScripts";
 import { parseSafeHeadTags } from "@/lib/seoEngine/headTagParser";
 import { TopProgressBar } from "@/components/ui/TopProgressBar";
 import { WebVitalsReporter } from "@/components/seo/WebVitalsReporter";
 import { GLOBAL_CITY_HUBS, groupHubsByCountry, toPostalAddress } from "@/lib/seoEngine/regionalHubs";
+import { buildHreflangLanguages } from "@/lib/seoEngine/hreflang";
 
 export const revalidate = 120;
 
@@ -20,8 +25,35 @@ export const metadata: Metadata = {
   },
   description:
     "Design prefab rooms, backyard offices & ADUs in 3D. Compare local factory quotes, crane costs, zoning permits & E-E-A-T buyer guides.",
+  publisher: "MyPrefabRoom",
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
+  appleWebApp: {
+    capable: true,
+    title: "MyPrefabRoom",
+    statusBarStyle: "default",
+  },
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    shortcut: ["/icon.svg"],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
   alternates: {
     canonical: "/",
+    languages: buildHreflangLanguages("/"),
   },
   openGraph: {
     siteName: "MyPrefabRoom",
@@ -40,7 +72,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#f8fafc",
+  themeColor: "#10b981",
 };
 
 function parseValidCustomSchema(raw: string): Record<string, any> | null {
@@ -65,6 +97,25 @@ export default async function RootLayout({
   const scriptHeadTags = headTags.filter((t) => t.tag === "script");
   const customGlobalSchema = parseValidCustomSchema(siteCfg.customGlobalSchemaJson);
   const adsenseClient = (process.env.NEXT_PUBLIC_ADSENSE_CLIENT || "").trim();
+  const deferredScripts: DeferredScriptSpec[] = [
+    ...(adsenseClient
+      ? [
+          {
+            id: "adsense-loader",
+            src: `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(adsenseClient)}`,
+            attrs: { crossOrigin: "anonymous" },
+          },
+        ]
+      : []),
+    ...scriptHeadTags.map((tag, idx) => {
+      const { src, id: attrId, async: _a, defer: _d, ...restAttrs } = tag.attrs;
+      return {
+        id: attrId || (src ? `hdr-script-src-${idx}` : `hdr-script-inline-${idx}`),
+        ...(src ? { src } : { inner: tag.inner }),
+        attrs: restAttrs,
+      };
+    }),
+  ];
 
   const siteCreatedIso = "2024-01-15T00:00:00Z";
   const siteModifiedIso = new Date().toISOString().split("T")[0] + "T00:00:00Z";
@@ -82,17 +133,11 @@ export default async function RootLayout({
         foundingDate: "2024",
         telephone: GLOBAL_CITY_HUBS[0].telephone,
         email: "support@myprefabroom.com",
-        address: GLOBAL_CITY_HUBS.map(toPostalAddress),
-        areaServed: [
-          ...countryGroups.map((g) => ({
-            "@type": "Country",
-            name: g.countryName,
-          })),
-          ...GLOBAL_CITY_HUBS.map((h) => ({
-            "@type": "City",
-            name: `${h.city}, ${h.region}`,
-          })),
-        ],
+        address: toPostalAddress(GLOBAL_CITY_HUBS[0]),
+        areaServed: countryGroups.map((g) => ({
+          "@type": "Country",
+          name: g.countryName,
+        })),
         contactPoint: {
           "@type": "ContactPoint",
           contactType: "customer support",
@@ -154,9 +199,9 @@ export default async function RootLayout({
     <html lang="en" className="light">
       <head>
         <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+        <link rel="apple-touch-icon-precomposed" href="/icons/apple-touch-icon.png" />
+        <link rel="publisher" href={siteUrl} />
         <link rel="alternate" type="application/rss+xml" title="MyPrefabRoom Prefab Room Guides" href="/feed.xml" />
-        <link rel="preconnect" href="https://www.googletagmanager.com" crossOrigin="anonymous" />
-        <link rel="dns-prefetch" href="https://scripts.clarity.ms" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(rootGraph) }}
@@ -179,35 +224,9 @@ export default async function RootLayout({
         <CustomBodyHtmlSlot html={siteCfg.bodyTopHtml} slotName="body-top" />
         <AuthSessionProvider>{children}</AuthSessionProvider>
         <CookieConsentBanner />
+        <PwaRegister />
         <CustomBodyHtmlSlot html={siteCfg.footerHtml} slotName="footer" />
-        {adsenseClient && (
-          <Script
-            id="adsense-loader"
-            strategy="lazyOnload"
-            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(adsenseClient)}`}
-            crossOrigin="anonymous"
-          />
-        )}
-        {scriptHeadTags.map((tag, idx) => {
-          const { src, id: attrId, async: _a, defer: _d, ...restAttrs } = tag.attrs;
-          return src ? (
-            <Script
-              key={`ch-sc-${idx}`}
-              id={attrId || `hdr-script-src-${idx}`}
-              strategy="lazyOnload"
-              src={src}
-              {...restAttrs}
-            />
-          ) : (
-            <Script
-              key={`ch-sc-${idx}`}
-              id={attrId || `hdr-script-inline-${idx}`}
-              strategy="lazyOnload"
-              {...restAttrs}
-              dangerouslySetInnerHTML={{ __html: tag.inner }}
-            />
-          );
-        })}
+        <DeferredThirdPartyScripts scripts={deferredScripts} />
       </body>
     </html>
   );

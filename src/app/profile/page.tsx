@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "My Profile & Saved Designs",
   description: "Manage your saved 3D prefab room designs, download PDF spec sheets, and update your profile.",
+  alternates: { canonical: "/profile" },
   robots: { index: false, follow: false },
 };
 

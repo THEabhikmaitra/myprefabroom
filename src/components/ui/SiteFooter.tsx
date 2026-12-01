@@ -11,41 +11,42 @@ export const SiteFooter: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <span className="font-medium text-slate-700">© {new Date().getFullYear()} MyPrefabRoom.</span>
-          <div className="flex flex-wrap items-center gap-4 font-semibold">
-            <Link href="/" className="hover:text-emerald-700 transition">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-semibold">
+            <Link href="/" title="Open Interactive 3D Prefab Configurator" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
               3D Configurator
             </Link>
-            <Link href="/designs" className="hover:text-emerald-700 transition">
+            <Link href="/designs" title="Browse Community 3D Prefab Gallery" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
               3D Gallery
             </Link>
-            <Link href="/prefab-rooms" className="hover:text-emerald-700 transition">
+            <Link href="/prefab-rooms" title="Explore Global Prefab Locations" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
               Global Locations
             </Link>
-            <Link href="/guides" className="hover:text-emerald-700 transition">
+            <Link href="/guides" title="Read Prefab Cost & Permit Guides" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
               Guides
             </Link>
-            <Link href="/about" className="hover:text-emerald-700 transition">
+            <Link href="/about" title="About MyPrefabRoom" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
               About
             </Link>
-            <Link href="/contact" className="hover:text-emerald-700 transition">
+            <Link href="/contact" title="Contact MyPrefabRoom" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
               Contact
             </Link>
-            <Link href="/privacy" className="hover:text-emerald-700 transition">
+            <Link href="/privacy" title="MyPrefabRoom Privacy Policy" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
               Privacy
             </Link>
-            <Link href="/terms" className="hover:text-emerald-700 transition">
+            <Link href="/terms" title="MyPrefabRoom Terms & Conditions" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
               Terms
             </Link>
           </div>
         </div>
         <div className="text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <span className="font-bold text-slate-800">Countries:</span>
             {countries.map((c) => (
               <Link
                 key={c.country}
                 href={`/prefab-rooms/${c.country.toLowerCase()}`}
-                className="hover:text-cyan-800 font-medium transition"
+                title={`Prefab rooms & pricing in ${c.countryName}`}
+                className="inline-flex items-center min-h-[24px] px-1 py-0.5 hover:text-cyan-800 font-medium transition"
               >
                 {c.countryName}
               </Link>
@@ -53,11 +54,16 @@ export const SiteFooter: React.FC = () => {
             <span className="text-slate-300">|</span>
             <span className="font-bold text-slate-800">Hubs:</span>
             {featuredHubs.map((h) => (
-              <Link key={h.slug} href={`/prefab-rooms/${h.slug}`} className="hover:text-emerald-800 font-medium transition">
+              <Link
+                key={h.slug}
+                href={`/prefab-rooms/${h.slug}`}
+                title={`Prefab room builders & pricing in ${h.city}`}
+                className="inline-flex items-center min-h-[24px] px-1 py-0.5 hover:text-emerald-800 font-medium transition"
+              >
                 {h.city}
               </Link>
             ))}
-            <Link href="/prefab-rooms" className="text-emerald-800 hover:text-emerald-900 font-bold">
+            <Link href="/prefab-rooms" title={`Explore all ${GLOBAL_CITY_HUBS.length}+ prefab hubs & world cities`} className="inline-flex items-center min-h-[24px] px-1 py-0.5 text-emerald-800 hover:text-emerald-900 font-bold">
               All {GLOBAL_CITY_HUBS.length}+ Hubs &amp; World Cities →
             </Link>
           </div>

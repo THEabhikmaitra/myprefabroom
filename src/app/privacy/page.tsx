@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
+import { buildHreflangLanguages } from "@/lib/seoEngine/hreflang";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://myprefabroom.com";
 const PAGE_URL = `${SITE_URL}/privacy`;
@@ -12,7 +13,7 @@ const DATE_MODIFIED = new Date().toISOString().split("T")[0];
 export const metadata: Metadata = {
   title: "Privacy Policy & Disclaimers",
   description: "MyPrefabRoom privacy notice, quote contact handling, location permissions, and advertising disclosures.",
-  alternates: { canonical: "/privacy" },
+  alternates: { canonical: "/privacy", languages: buildHreflangLanguages("/privacy") },
   authors: [{ name: "Arjun Mehta", url: `${SITE_URL}/about` }],
   openGraph: {
     title: "Privacy Policy & Disclaimers | MyPrefabRoom",
@@ -78,20 +79,20 @@ export default function PrivacyPage() {
           <h2 className="text-base font-bold text-slate-900">Google AdSense &amp; Third-Party Cookies</h2>
           <p className="text-xs sm:text-sm leading-7 text-slate-700">
             Editorial guide pages may display contextual or personalized advertisements via Google AdSense. Third-party vendors, including Google, use cookies (such as the DART cookie) to serve ads based on a user&apos;s prior visits to this site or other websites. You may opt out of personalized advertising by visiting{" "}
-            <a
+            <a title="Manage Google Ads Settings"
               href="https://adssettings.google.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-emerald-800 hover:underline"
+              className="text-emerald-800 underline underline-offset-2 hover:text-emerald-950 font-semibold"
             >
               Google Ads Settings
             </a>{" "}
             or{" "}
-            <a
+            <a title="Manage Digital Advertising Alliance Choices"
               href="https://www.aboutads.info/choices/"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-emerald-800 hover:underline"
+              className="text-emerald-800 underline underline-offset-2 hover:text-emerald-950 font-semibold"
             >
               aboutads.info
             </a>
@@ -110,11 +111,11 @@ export default function PrivacyPage() {
           <h2 className="text-base font-bold text-slate-900">Your Privacy Rights (GDPR / CCPA) &amp; Disclaimers</h2>
           <p className="text-xs sm:text-sm leading-7 text-slate-700">
             You may request access to, correction of, or deletion of your account and quote data at any time by emailing{" "}
-            <a href="mailto:privacy@myprefabroom.com" className="text-emerald-800 hover:underline">
+            <a title="Email privacy@myprefabroom.com" href="mailto:privacy@myprefabroom.com" className="text-emerald-800 underline underline-offset-2 hover:text-emerald-950 font-semibold">
               privacy@myprefabroom.com
             </a>{" "}
             or visiting our{" "}
-            <Link href="/contact" className="text-emerald-800 hover:underline">
+            <Link title="Open MyPrefabRoom Contact Page" href="/contact" className="text-emerald-800 underline underline-offset-2 hover:text-emerald-950 font-semibold">
               Contact page
             </Link>
             . Cost tables and regional permit summaries are educational benchmarks and do not substitute formal engineering or legal advice.

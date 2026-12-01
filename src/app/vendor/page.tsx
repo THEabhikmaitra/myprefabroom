@@ -207,8 +207,14 @@ export default function VendorPortalPage() {
   }, []);
 
   useEffect(() => {
+    if (sessionStatus === "loading") return;
+    if (sessionStatus === "unauthenticated") {
+      setAuthStatusCode(401);
+      setAuthError("Sign in with a Maker / Vendor or Admin account to open this console.");
+      return;
+    }
     fetchVendorData();
-  }, [fetchVendorData]);
+  }, [sessionStatus, fetchVendorData]);
 
   const handleVendorSwitch = (newVendorId: string) => {
     setStatusMessage(null);
@@ -502,20 +508,20 @@ export default function VendorPortalPage() {
     },
   ];
 
-  if (authError) {
+  if (authError || !profile) {
     const signedInUser = session?.user as
       | { email?: string | null; name?: string | null; role?: string | null }
       | undefined;
     const isUnauthenticated =
-      authStatusCode === 401 || (!signedInUser && sessionStatus === "unauthenticated");
+      authStatusCode === 401 || (!signedInUser && sessionStatus !== "authenticated");
     const canSelfRegisterVendor =
       Boolean(signedInUser) && signedInUser?.role !== "ADMIN" && authStatusCode === 403;
 
     return (
-      <div className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center p-4">
+      <main className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center p-4">
         <div className="max-w-lg w-full p-6 sm:p-7 rounded-3xl bg-white border border-slate-200 space-y-5 shadow-2xl">
           <div className="flex items-center justify-between gap-3">
-            <Link
+            <Link title="Back to 3D Studio"
               href="/"
               className="inline-flex items-center gap-1.5 text-xs text-slate-600 hover:text-slate-900 transition"
             >
@@ -529,12 +535,7 @@ export default function VendorPortalPage() {
             )}
           </div>
 
-          {sessionStatus === "loading" ? (
-            <div className="py-10 flex flex-col items-center justify-center gap-3 text-slate-600 text-xs">
-              <Loader2 className="w-6 h-6 animate-spin text-amber-800" />
-              <span>Checking Maker Portal access...</span>
-            </div>
-          ) : canSelfRegisterVendor ? (
+          {canSelfRegisterVendor ? (
             <form onSubmit={handleCreateVendorAccount} className="space-y-4">
               <div className="flex items-start gap-3">
                 <div className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-300 text-amber-800 flex items-center justify-center shrink-0">
@@ -710,8 +711,10 @@ export default function VendorPortalPage() {
               <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-300 text-amber-800 flex items-center justify-center mx-auto">
                 <Lock className="w-6 h-6" />
               </div>
-              <h1 className="text-lg font-bold text-slate-900">Maker / Vendor Portal</h1>
-              <p className="text-xs text-slate-600">{authError}</p>
+              <h1 className="text-lg font-bold text-slate-900">Maker / Vendor Partner Portal</h1>
+              <p className="text-xs text-slate-600">
+                {authError || "Sign in with a Maker / Vendor or Admin account to publish factory rate cards, delivery hubs, and receive buyer quotes."}
+              </p>
               <div className="flex flex-wrap justify-center gap-2 pt-2">
                 {isUnauthenticated ? (
                   <button
@@ -730,7 +733,7 @@ export default function VendorPortalPage() {
                     Retry Portal Access
                   </button>
                 )}
-                <Link
+                <Link title="Open 3D Studio"
                   href="/"
                   className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-semibold"
                 >
@@ -740,7 +743,7 @@ export default function VendorPortalPage() {
             </div>
           )}
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -977,7 +980,7 @@ export default function VendorPortalPage() {
                       <div className="flex items-center space-x-2">
                         <h3 className="text-sm font-bold text-slate-900">{activeQuote.design?.title}</h3>
                         {activeQuote.design?.slug && (
-                          <a
+                          <a title={`Inspect 3D Spec for ${activeQuote.design.title}`}
                             href={`/design/${activeQuote.design.slug}`}
                             target="_blank"
                             rel="noreferrer"
@@ -1032,14 +1035,14 @@ export default function VendorPortalPage() {
                         <div className="flex items-center space-x-2 font-mono text-cyan-800">
                           {activeSiteSheet.customerContact?.phone && (
                             <>
-                              <a
+                              <a title={`Call ${activeSiteSheet.customerContact.phone}`}
                                 href={`tel:${activeSiteSheet.customerContact.phone}`}
                                 className="underline hover:text-slate-900"
                               >
                                 {activeSiteSheet.customerContact.phone}
                               </a>
                               <span>•</span>
-                              <a
+                              <a title="Message Customer on WhatsApp"
                                 href={`https://wa.me/91${activeSiteSheet.customerContact.phone.replace(/\D/g, "")}`}
                                 target="_blank"
                                 rel="noreferrer"
@@ -1089,7 +1092,7 @@ export default function VendorPortalPage() {
                                       ? ` (±${activeSiteSheet.customerContact.locationAccuracyM}m)`
                                       : ""}
                                   </span>
-                                  <a
+                                  <a title="Open Site Coordinates in Google Maps"
                                     href={`https://maps.google.com/?q=${activeSiteSheet.customerContact.latitude},${activeSiteSheet.customerContact.longitude}`}
                                     target="_blank"
                                     rel="noopener noreferrer"

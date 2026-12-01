@@ -282,7 +282,7 @@ export function buildSchemaJsonLd(bundle: {
     graph.push({
       "@type": "FAQPage",
       "@id": `${pageUrl}#faq`,
-      mainEntity: bundle.faqs.map((f) => ({
+      mainEntity: bundle.faqs.slice(0, 15).map((f) => ({
         "@type": "Question",
         name: f.question,
         acceptedAnswer: {
@@ -456,7 +456,22 @@ function toSummary(obj: Record<string, any>): PublishedGuideSummary {
  * Lightweight list of all published guides (omits heavy 10k-word sectionsJson/faqJson/contentMarkdown)
  * so /guides, /sitemap.xml, /feed.xml, and /llms.txt scale cleanly past 1,100+ articles.
  */
+const GUIDE_MEM_TTL_MS = 10_000;
+const _summaryMemCache = new Map<string, { expiresAt: number; items: PublishedGuideSummary[] }>();
+const _guideBySlugMemCache = new Map<string, { expiresAt: number; bundle: GeneratedSeoBundle | null }>();
+
+export function clearGuideReaderCache(): void {
+  _summaryMemCache.clear();
+  _guideBySlugMemCache.clear();
+}
+
 export async function listPublishedGuideSummaries(geoFilter?: string): Promise<PublishedGuideSummary[]> {
+  const cacheKey = (geoFilter || "ALL").toUpperCase();
+  const cached = _summaryMemCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.items;
+  }
+
   const map = new Map<string, PublishedGuideSummary>();
 
   try {
@@ -521,10 +536,19 @@ export async function listPublishedGuideSummaries(geoFilter?: string): Promise<P
     return db - da;
   });
 
+  _summaryMemCache.set(cacheKey, { items, expiresAt: Date.now() + GUIDE_MEM_TTL_MS });
   return items;
 }
 
+const _fullMemCache = new Map<string, { expiresAt: number; items: GeneratedSeoBundle[] }>();
+
 export async function listPublishedGuides(geoFilter?: string): Promise<GeneratedSeoBundle[]> {
+  const fullKey = (geoFilter || "ALL").toUpperCase();
+  const cachedFull = _fullMemCache.get(fullKey);
+  if (cachedFull && cachedFull.expiresAt > Date.now()) {
+    return cachedFull.items;
+  }
+
   const map = new Map<string, GeneratedSeoBundle>();
 
   try {
@@ -566,12 +590,18 @@ export async function listPublishedGuides(geoFilter?: string): Promise<Generated
     return db - da;
   });
 
+  _fullMemCache.set(fullKey, { items, expiresAt: Date.now() + GUIDE_MEM_TTL_MS });
   return items;
 }
 
 export async function getPublishedGuideBySlug(slug: string): Promise<GeneratedSeoBundle | null> {
   const cleanSlug = slug.replace(/[^a-z0-9-]/gi, "").toLowerCase();
   if (!cleanSlug) return null;
+
+  const cached = _guideBySlugMemCache.get(cleanSlug);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.bundle;
+  }
 
   let fsBundle: GeneratedSeoBundle | null = null;
   try {
@@ -596,10 +626,9 @@ export async function getPublishedGuideBySlug(slug: string): Promise<GeneratedSe
     dbBundle = null;
   }
 
-  if (dbBundle && fsBundle) {
-    return pickNewerGuide(dbBundle, fsBundle);
-  }
-  return dbBundle || fsBundle;
+  const resolved = dbBundle && fsBundle ? pickNewerGuide(dbBundle, fsBundle) : (dbBundle || fsBundle);
+  _guideBySlugMemCache.set(cleanSlug, { bundle: resolved, expiresAt: Date.now() + GUIDE_MEM_TTL_MS });
+  return resolved;
 }
 
 export async function getRelatedClusterGuides(

@@ -31,6 +31,7 @@ export async function GET(req: NextRequest) {
     }
 
     const fx = await getLiveFxRates(fxOverridesJson);
+    const compact = req.nextUrl.searchParams.get("compact") === "1";
 
     return NextResponse.json(
       {
@@ -39,12 +40,16 @@ export async function GET(req: NextRequest) {
         ratesPerInr: fx.ratesPerInr,
         source: fx.source,
         updatedAt: fx.updatedAt,
-        countryCurrencies: getAllCountries().map((c) => ({
-          code: c.code,
-          name: c.name,
-          flag: c.flag,
-          currency: (c.currency || "USD").toUpperCase(),
-        })),
+        ...(compact
+          ? {}
+          : {
+              countryCurrencies: getAllCountries().map((c) => ({
+                code: c.code,
+                name: c.name,
+                flag: c.flag,
+                currency: (c.currency || "USD").toUpperCase(),
+              })),
+            }),
       },
       {
         headers: {

@@ -217,7 +217,7 @@ export const AdminTechSeoPanel: React.FC<{
         <div className="flex flex-wrap gap-1.5 text-[11px] font-mono">
           {["/robots.txt", "/sitemap.xml", "/llms.txt", "/ai.txt", "/feed.xml", "/indexnow-key.txt", "/icon.svg"].map(
             (ep) => (
-              <a
+              <a title={`Inspect endpoint ${ep}`}
                 key={ep}
                 href={ep}
                 target="_blank"

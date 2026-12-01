@@ -56,6 +56,7 @@ export function GlobalLocationExplorer({
   const [zones, setZones] = useState<SimpleZoneOption[]>([]);
   const [zoneSource, setZoneSource] = useState<string>("");
   const [loadingStep, setLoadingStep] = useState<string | null>(null);
+  const [userSelected, setUserSelected] = useState(false);
 
   // Debounced global autocomplete (Countries, States, Cities, OSM Neighborhoods/Localities)
   useEffect(() => {
@@ -82,32 +83,56 @@ export function GlobalLocationExplorer({
     return () => clearTimeout(timer);
   }, [query]);
 
-  // Load states when country changes
+  // Load states when country changes (defer initial non-interactive fetch cleanly so TBT stays near zero)
   useEffect(() => {
     if (!countryCode) return;
     let active = true;
-    setLoadingStep("states");
-    setStates([]);
-    setStateCode("");
-    setCities([]);
-    setCitySlug("");
-    setZones([]);
-    fetch(`/api/locations/hierarchy?country=${encodeURIComponent(countryCode)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!active || !d) return;
-        const list: SimpleStateOption[] = d.states || [];
-        setStates(list);
-        if (list.length > 0) setStateCode(list[0].code);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setLoadingStep(null);
-      });
+    const runStatesFetch = () => {
+      if (!active) return;
+      setLoadingStep("states");
+      setStates([]);
+      setStateCode("");
+      setCities([]);
+      setCitySlug("");
+      setZones([]);
+      fetch(`/api/locations/hierarchy?country=${encodeURIComponent(countryCode)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!active || !d) return;
+          const list: SimpleStateOption[] = d.states || [];
+          setStates(list);
+          if (list.length > 0) setStateCode(list[0].code);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (active) setLoadingStep(null);
+        });
+    };
+
+    if (userSelected) {
+      runStatesFetch();
+      return () => {
+        active = false;
+      };
+    }
+
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === "function") {
+      const idleId = win.requestIdleCallback(runStatesFetch, { timeout: 2500 });
+      return () => {
+        active = false;
+        win.cancelIdleCallback?.(idleId);
+      };
+    }
+    const timer = window.setTimeout(runStatesFetch, 900);
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
-  }, [countryCode]);
+  }, [countryCode, userSelected]);
 
   // Load cities when state changes
   useEffect(() => {
@@ -194,7 +219,7 @@ export function GlobalLocationExplorer({
         {(offlineHits.length > 0 || osmHits.length > 0) && (
           <div className="rounded-xl border border-slate-200 bg-slate-50 divide-y divide-slate-200 max-h-72 overflow-y-auto">
             {[...offlineHits, ...osmHits].slice(0, 12).map((hit, idx) => (
-              <Link
+              <Link title={`Explore ${hit.label}`}
                 key={`${hit.href}-${idx}`}
                 href={hit.href}
                 className="flex items-center justify-between px-3.5 py-2.5 text-xs hover:bg-emerald-50 text-slate-800 transition"
@@ -211,25 +236,33 @@ export function GlobalLocationExplorer({
 
       {/* Cascading Country -> State -> City Drilldown */}
       <div className="pt-2 border-t border-slate-200 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-            <Globe2 className="w-3.5 h-3.5 text-cyan-700" />
-            <span>Interactive Hierarchy Drill-Down ({initialCountries.length} Countries Live)</span>
+        <div className="flex items-center justify-between gap-2 min-h-[20px]">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5 min-w-0 truncate">
+            <Globe2 className="w-3.5 h-3.5 text-cyan-700 shrink-0" />
+            <span className="truncate">Hierarchy Drill-Down ({initialCountries.length} Countries)</span>
           </span>
-          {loadingStep && (
-            <span className="text-[11px] text-slate-600 inline-flex items-center gap-1">
-              <Loader2 className="w-3 h-3 animate-spin" /> Loading {loadingStep}...
-            </span>
-          )}
+          <span className="text-[11px] text-slate-600 inline-flex items-center justify-end gap-1 shrink-0 whitespace-nowrap w-24">
+            {loadingStep ? (
+              <>
+                <Loader2 className="w-3 h-3 animate-spin" />
+                <span>{loadingStep}...</span>
+              </>
+            ) : null}
+          </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
           <div className="space-y-1">
-            <label className="font-semibold text-slate-700 block">1. Country</label>
+            <label htmlFor="gle-country" className="font-semibold text-slate-700 block">1. Country</label>
             <select
+              id="gle-country"
+              aria-label="Country"
               value={countryCode}
-              onChange={(e) => setCountryCode(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600"
+              onChange={(e) => {
+                setUserSelected(true);
+                setCountryCode(e.target.value);
+              }}
+              className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-700"
             >
               {initialCountries.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -240,12 +273,17 @@ export function GlobalLocationExplorer({
           </div>
 
           <div className="space-y-1">
-            <label className="font-semibold text-slate-700 block">2. State / Province ({states.length})</label>
+            <label htmlFor="gle-state" className="font-semibold text-slate-700 block">2. State / Province ({states.length})</label>
             <select
+              id="gle-state"
+              aria-label="State or Province"
               value={stateCode}
-              onChange={(e) => setStateCode(e.target.value)}
+              onChange={(e) => {
+                setUserSelected(true);
+                setStateCode(e.target.value);
+              }}
               disabled={states.length === 0}
-              className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600 disabled:bg-slate-100"
+              className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-700 disabled:bg-slate-100"
             >
               {states.map((s) => (
                 <option key={s.code} value={s.code}>
@@ -256,12 +294,17 @@ export function GlobalLocationExplorer({
           </div>
 
           <div className="space-y-1">
-            <label className="font-semibold text-slate-700 block">3. City / Town ({cities.length})</label>
+            <label htmlFor="gle-city" className="font-semibold text-slate-700 block">3. City / Town ({cities.length})</label>
             <select
+              id="gle-city"
+              aria-label="City or Town"
               value={citySlug}
-              onChange={(e) => setCitySlug(e.target.value)}
+              onChange={(e) => {
+                setUserSelected(true);
+                setCitySlug(e.target.value);
+              }}
               disabled={cities.length === 0}
-              className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600 disabled:bg-slate-100"
+              className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-700 disabled:bg-slate-100"
             >
               {cities.map((ct) => (
                 <option key={ct.slug} value={ct.slug}>
@@ -272,19 +315,19 @@ export function GlobalLocationExplorer({
           </div>
 
           <div className="flex items-end">
-            <Link
+            <Link title="Open City Prefab Hub"
               href={cityHubHref}
-              className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-center inline-flex items-center justify-center gap-1.5 transition shadow-sm"
+              className="w-full py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-center inline-flex items-center justify-center gap-1.5 transition shadow-sm"
             >
               <MapPin className="w-3.5 h-3.5" />
-              <span>Open {selectedCity?.name || selectedState?.name || selectedCountry?.name || "Zone"} Hub</span>
+              <span>Open {userSelected ? (selectedCity?.name || selectedState?.name || selectedCountry?.name || "Zone") : "Location"} Hub</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
         </div>
 
-        {/* Live Neighborhoods & Localities for Selected City */}
-        {zones.length > 0 && (
+        {/* Live Neighborhoods & Localities for Selected City (only expands after user selects to avoid CLS) */}
+        {userSelected && zones.length > 0 && (
           <div className="pt-3 space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="font-bold text-slate-800 flex items-center gap-1.5">
@@ -305,7 +348,7 @@ export function GlobalLocationExplorer({
                   key={z.slug}
                   className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2"
                 >
-                  <Link
+                  <Link title={`Explore Prefab Options in ${z.name}`}
                     href={`${cityHubHref}?neighborhood=${encodeURIComponent(z.slug)}`}
                     className="block text-xs font-extrabold text-slate-900 hover:text-emerald-700 transition"
                   >
@@ -313,7 +356,7 @@ export function GlobalLocationExplorer({
                   </Link>
                   <div className="flex flex-wrap gap-1.5">
                     {z.localities.map((loc) => (
-                      <Link
+                      <Link title={`Prefab Quotes in ${loc}`}
                         key={loc}
                         href={`${cityHubHref}?neighborhood=${encodeURIComponent(z.slug)}&locality=${encodeURIComponent(loc)}`}
                         className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-white border border-slate-300 text-slate-800 hover:border-emerald-600 hover:text-emerald-800 transition"

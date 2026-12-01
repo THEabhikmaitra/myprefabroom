@@ -45,7 +45,7 @@ export const AdminAssetUploader: React.FC<AdminAssetUploaderProps> = ({
       <div className="flex items-center space-x-2">
         <div className="w-11 h-11 rounded-xl border border-slate-300 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
           {value ? (
-            <img src={value} alt={label} className="w-full h-full object-cover" />
+            <img title={label} loading="lazy" src={value} alt={label} className="w-full h-full object-cover" />
           ) : (
             <ImageIcon className="w-4 h-4 text-slate-600" />
           )}

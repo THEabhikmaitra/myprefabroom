@@ -2,12 +2,14 @@ import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import dynamicImport from "next/dynamic";
+import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { RemixButton } from "./RemixButton";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
 import { ConvertedPrice } from "@/components/ui/ConvertedPrice";
 import { buildProductReviewFields } from "@/lib/seoEngine/productReviewSchema";
+import { buildHreflangLanguages, extractGeoFromHeaders } from "@/lib/seoEngine/hreflang";
 
 export const dynamic = "force-dynamic";
 
@@ -41,11 +43,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title: "Design Not Found - MyPrefabRoom 3D" };
   }
 
+  const { detectedCountry, acceptLanguage } = extractGeoFromHeaders(headers());
+
   return {
     title: `${design.title} - 3D Modular Portacabin Spec`,
     description:
       design.description ||
       "Interactive 3D container architecture layout, bill of materials, and verified manufacturer quotes.",
+    alternates: {
+      canonical: `/design/${design.slug}`,
+      languages: buildHreflangLanguages(`/design/${design.slug}`, { detectedCountry, acceptLanguage }),
+    },
     openGraph: {
       title: design.title,
       description: design.description || "Interactive 3D Prefab Container Blueprint",
@@ -253,6 +261,7 @@ export default async function PublicDesignPage({ params }: Props) {
 
               <Link
                 href={`/?load=${design.slug}`}
+                title={`Open ${design.title} in 3D Configurator Studio`}
                 className="w-full flex items-center justify-center space-x-2 py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 font-medium text-xs transition border border-slate-300"
               >
                 <span>Open in 3D Configurator Studio</span>

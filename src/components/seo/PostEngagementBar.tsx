@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { Check, Copy, Eye, Share2, Star } from "lucide-react";
 
 interface PostEngagementBarProps {
   title: string;
@@ -44,25 +43,16 @@ export const PostEngagementBar: React.FC<PostEngagementBarProps> = ({
 
   return (
     <div className="p-3.5 rounded-2xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
-      <div className="flex flex-wrap items-center gap-4">
-        <div className="inline-flex items-center space-x-1.5 text-slate-800 font-mono">
-          <Eye className="w-4 h-4 text-emerald-800" />
-          <span className="font-bold">{viewsCount.toLocaleString()}</span>
-          <span className="text-slate-600">views</span>
-        </div>
-
-        <div className="inline-flex items-center space-x-1.5 text-slate-800 font-mono">
-          <Star className="w-4 h-4 text-amber-800 fill-amber-400" />
-          <span className="font-bold">{ratingValue.toFixed(1)}</span>
-          <span className="text-slate-600">
-            ({reviewCount} {reviewCount === 1 ? "verified review" : "verified reviews"})
-          </span>
-        </div>
-
-        <div className="inline-flex items-center space-x-1.5 text-slate-700 font-mono">
-          <Share2 className="w-3.5 h-3.5 text-cyan-800" />
-          <span>{shares.toLocaleString()} shares</span>
-        </div>
+      <div className="flex flex-wrap items-center gap-4 text-slate-800 font-mono">
+        <span>
+          <strong className="text-slate-900">{viewsCount.toLocaleString()}</strong> views
+        </span>
+        <span>
+          <span aria-hidden="true" className="text-amber-700">★ </span>
+          <strong className="text-slate-900">{ratingValue.toFixed(1)}</strong> ({reviewCount}{" "}
+          {reviewCount === 1 ? "verified review" : "verified reviews"})
+        </span>
+        <span>{shares.toLocaleString()} shares</span>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -90,10 +80,9 @@ export const PostEngagementBar: React.FC<PostEngagementBarProps> = ({
         <button
           type="button"
           onClick={handleCopy}
-          className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold inline-flex items-center space-x-1.5 transition"
+          className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold transition"
         >
-          {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-          <span>{copied ? "Copied!" : "Copy Link"}</span>
+          {copied ? "✓ Copied!" : "Copy Link"}
         </button>
       </div>
     </div>

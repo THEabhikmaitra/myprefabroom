@@ -1,29 +1,38 @@
 import React from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { ArrowRight, BookOpen, ShieldCheck, Globe, Search } from "lucide-react";
 import { listPublishedGuideSummaries } from "@/lib/seoEngine/guideReader";
 import { AdSenseSlot } from "@/components/seo/AdSenseSlot";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
+import { buildHreflangLanguages, extractGeoFromHeaders } from "@/lib/seoEngine/hreflang";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Prefab Room Cost, Permits & Backyard Pod Guides",
-  description:
-    "In-depth, engineer-reviewed guides covering prefab ADUs, backyard office pods, UK garden rooms, rooftop portacabins, crane access, insulation & financing.",
-  alternates: { canonical: "/guides" },
-  authors: [{ name: "Arjun Mehta" }],
-  openGraph: {
-    title: "Prefab Room Cost, Permits & Backyard Pod Guides | MyPrefabRoom",
-    description: "In-depth, engineer-reviewed guides covering prefab ADUs, backyard office pods, UK garden rooms, rooftop portacabins, crane access, insulation & financing.",
-    type: "website",
-    url: "/guides",
-    siteName: "MyPrefabRoom",
-    images: [{ url: "/og-prefab-studio.png", width: 1200, height: 630, alt: "MyPrefabRoom Prefab Room Guides" }],
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { detectedCountry, acceptLanguage } = extractGeoFromHeaders(headers());
+  return {
+    title: "Prefab Room Cost, Permits & Backyard Pod Guides",
+    description:
+      "In-depth, engineer-reviewed guides covering prefab ADUs, backyard office pods, UK garden rooms, rooftop portacabins, crane access, insulation & financing.",
+    alternates: {
+      canonical: "/guides",
+      languages: buildHreflangLanguages("/guides", { detectedCountry, acceptLanguage }),
+    },
+    authors: [{ name: "Arjun Mehta" }],
+    openGraph: {
+      title: "Prefab Room Cost, Permits & Backyard Pod Guides | MyPrefabRoom",
+      description:
+        "In-depth, engineer-reviewed guides covering prefab ADUs, backyard office pods, UK garden rooms, rooftop portacabins, crane access, insulation & financing.",
+      type: "website",
+      url: "/guides",
+      siteName: "MyPrefabRoom",
+      images: [{ url: "/og-prefab-studio.png", width: 1200, height: 630, alt: "MyPrefabRoom Prefab Room Guides" }],
+    },
+  };
+}
 
 export default async function GuidesIndexPage({
   searchParams,
@@ -184,7 +193,7 @@ export default async function GuidesIndexPage({
               Search Guides
             </button>
             {searchQuery && (
-              <Link
+              <Link title="Clear search filter"
                 href={buildFilterHref(activeGeo, activeIntent, "")}
                 className="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center"
               >
@@ -195,9 +204,10 @@ export default async function GuidesIndexPage({
 
           <div className="flex flex-wrap gap-2">
             {geos.map((g) => (
-              <Link
+              <Link title={`Filter guides by ${g.label}`}
                 key={g.id}
                 href={buildFilterHref(g.id, activeIntent)}
+                prefetch={false}
                 className={`px-3 py-1 rounded-full text-xs font-semibold border transition ${
                   activeGeo === g.id
                     ? "bg-emerald-50 border-emerald-400 text-emerald-800"
@@ -211,9 +221,10 @@ export default async function GuidesIndexPage({
 
           <div className="flex flex-wrap gap-2">
             {intents.map((it) => (
-              <Link
+              <Link title={`Filter guides by ${it.label}`}
                 key={it.id}
                 href={buildFilterHref(activeGeo, it.id)}
+                prefetch={false}
                 className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition ${
                   activeIntent === it.id
                     ? "bg-cyan-50 border-cyan-400 text-cyan-800"
@@ -235,7 +246,7 @@ export default async function GuidesIndexPage({
             <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
               First batch of 5,000+ word engineer-reviewed guides is currently going through verification. Meanwhile, design your room in 3D for instant manufacturer quotes.
             </p>
-            <Link
+            <Link title="Launch 3D Prefab Designer"
               href="/"
               className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs"
             >
@@ -261,11 +272,12 @@ export default async function GuidesIndexPage({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {pagedGuides.map((g) => (
-                <Link
+              {pagedGuides.map((g, idx) => (
+                <Link title={g.title}
                   key={g.slug}
                   href={`/guides/${g.slug}`}
-                  className="group p-6 rounded-3xl bg-white border border-slate-200 hover:border-emerald-500/50 transition flex flex-col justify-between space-y-4"
+                  prefetch={false}
+                  className={`${idx >= 4 ? "lazy-card-item " : ""}group p-6 rounded-3xl bg-white border border-slate-200 hover:border-emerald-500/50 transition flex flex-col justify-between space-y-4`}
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between text-[11px] font-semibold">
@@ -301,8 +313,9 @@ export default async function GuidesIndexPage({
             {totalPages > 1 && (
               <div className="flex items-center justify-center gap-2 pt-4">
                 {currentPage > 1 && (
-                  <Link
+                  <Link title="Previous Guides Page"
                     href={buildFilterHref(activeGeo, activeIntent, searchQuery, currentPage - 1)}
+                    prefetch={false}
                     className="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:border-emerald-500/50 text-xs font-bold text-slate-900"
                   >
                     Previous
@@ -312,8 +325,9 @@ export default async function GuidesIndexPage({
                   {currentPage} / {totalPages}
                 </span>
                 {currentPage < totalPages && (
-                  <Link
+                  <Link title="Next Guides Page"
                     href={buildFilterHref(activeGeo, activeIntent, searchQuery, currentPage + 1)}
+                    prefetch={false}
                     className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold"
                   >
                     Next Page

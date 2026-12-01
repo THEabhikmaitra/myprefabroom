@@ -1,7 +1,7 @@
 import React from "react";
 import Link from "next/link";
 
-function renderInlineFormatting(text: string): React.ReactNode[] {
+function renderInlineFormatting(text: string, allowStrong = true): React.ReactNode[] {
   const parts: React.ReactNode[] = [];
   const regex = /(\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/g;
   let lastIndex = 0;
@@ -14,17 +14,22 @@ function renderInlineFormatting(text: string): React.ReactNode[] {
     }
     const token = match[0];
     if (token.startsWith("**") && token.endsWith("**")) {
-      parts.push(
-        <strong key={`b-${k++}`} className="font-semibold text-slate-900">
-          {token.slice(2, -2)}
-        </strong>
-      );
+      const inner = token.slice(2, -2);
+      if (allowStrong) {
+        parts.push(
+          <strong key={`b-${k++}`} className="font-semibold text-slate-900">
+            {inner}
+          </strong>
+        );
+      } else {
+        parts.push(inner);
+      }
     } else if (token.startsWith("[")) {
       const m = token.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
       if (m) {
         const href = m[2].startsWith("/") || m[2].startsWith("https://") ? m[2] : "/";
         parts.push(
-          <Link key={`l-${k++}`} href={href} className="text-emerald-800 hover:text-emerald-800 underline underline-offset-4 font-medium">
+          <Link key={`l-${k++}`} href={href} title={m[1]} className="text-emerald-800 hover:text-emerald-800 underline underline-offset-4 font-medium">
             {m[1]}
           </Link>
         );
@@ -66,31 +71,29 @@ export const GuideMarkdownView: React.FC<{ markdown: string }> = ({ markdown }) 
         i++;
       }
       blocks.push(
-        <div key={`tbl-${keyCounter++}`} className="my-5 rounded-2xl border border-slate-300 bg-white overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs sm:text-sm">
-              <thead className="bg-slate-100 text-slate-900">
-                <tr>
-                  {headerCells.map((h, hIdx) => (
-                    <th key={hIdx} className="px-4 py-3 font-bold border-b border-slate-300 whitespace-nowrap">
-                      {h.replace(/\*\*/g, "")}
-                    </th>
+        <div key={`tbl-${keyCounter++}`} className="my-5 rounded-2xl border border-slate-300 bg-white overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead className="bg-slate-100 text-slate-900">
+              <tr>
+                {headerCells.map((h, hIdx) => (
+                  <th key={hIdx} className="px-4 py-3 font-bold border-b border-slate-300 whitespace-nowrap">
+                    {h.replace(/\*\*/g, "")}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200 text-slate-800">
+              {rows.map((row, rIdx) => (
+                <tr key={rIdx} className="hover:bg-slate-100 transition">
+                  {headerCells.map((_, cIdx) => (
+                    <td key={cIdx} className="px-4 py-2.5 align-top first:font-semibold first:text-slate-900">
+                      {renderInlineFormatting(row[cIdx] || "-", false)}
+                    </td>
                   ))}
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800 text-slate-800">
-                {rows.map((row, rIdx) => (
-                  <tr key={rIdx} className="hover:bg-slate-100 transition">
-                    {headerCells.map((_, cIdx) => (
-                      <td key={cIdx} className="px-4 py-2.5 align-top">
-                        {renderInlineFormatting(row[cIdx] || "-")}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         </div>
       );
       continue;
@@ -100,7 +103,7 @@ export const GuideMarkdownView: React.FC<{ markdown: string }> = ({ markdown }) 
     if (line.startsWith("### ")) {
       blocks.push(
         <h3 key={`h3-${keyCounter++}`} className="text-lg font-bold text-cyan-800 mt-6 mb-2.5">
-          {renderInlineFormatting(line.slice(4))}
+          {renderInlineFormatting(line.slice(4), false)}
         </h3>
       );
       i++;
@@ -110,7 +113,7 @@ export const GuideMarkdownView: React.FC<{ markdown: string }> = ({ markdown }) 
     if (line.startsWith("#### ")) {
       blocks.push(
         <h4 key={`h4-${keyCounter++}`} className="text-base font-bold text-slate-900 mt-4 mb-2">
-          {renderInlineFormatting(line.slice(5))}
+          {renderInlineFormatting(line.slice(5), false)}
         </h4>
       );
       i++;
@@ -147,7 +150,7 @@ export const GuideMarkdownView: React.FC<{ markdown: string }> = ({ markdown }) 
       blocks.push(
         <ListTag
           key={`list-${keyCounter++}`}
-          className={`my-3 pl-5 space-y-2 text-slate-200 text-sm sm:text-base leading-relaxed ${
+          className={`my-3 pl-5 space-y-2 text-slate-800 text-sm sm:text-base leading-relaxed ${
             ordered ? "list-decimal" : "list-disc"
           }`}
         >
@@ -184,5 +187,5 @@ export const GuideMarkdownView: React.FC<{ markdown: string }> = ({ markdown }) 
     }
   }
 
-  return <div>{blocks}</div>;
+  return <>{blocks}</>;
 };

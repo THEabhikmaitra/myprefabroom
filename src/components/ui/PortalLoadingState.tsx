@@ -78,7 +78,7 @@ export const PortalLoadingState: React.FC = () => {
             <p className="text-[11px] text-slate-700 leading-relaxed">
               The 3D scene continues loading in the background. On mobile data or small screens, you can browse fast text buyer guides immediately:
             </p>
-            <Link
+            <Link title="Open Fast Lite Prefab Guides"
               href="/guides"
               className="w-full min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs flex items-center justify-between transition"
             >
@@ -92,15 +92,15 @@ export const PortalLoadingState: React.FC = () => {
         )}
 
         <div className="pt-1 flex items-center justify-center space-x-4 text-[11px] text-slate-600">
-          <Link href="/guides" className="hover:text-emerald-800 underline-offset-4 hover:underline">
+          <Link title="Read Buyer Guides" href="/guides" className="hover:text-emerald-800 underline-offset-4 hover:underline">
             Buyer Guides
           </Link>
           <span>•</span>
-          <Link href="/about" className="hover:text-emerald-800 underline-offset-4 hover:underline">
+          <Link title="Read E-E-A-T Methodology" href="/about" className="hover:text-emerald-800 underline-offset-4 hover:underline">
             Methodology
           </Link>
           <span>•</span>
-          <Link href="/privacy" className="hover:text-emerald-800 underline-offset-4 hover:underline">
+          <Link title="Read Privacy Policy" href="/privacy" className="hover:text-emerald-800 underline-offset-4 hover:underline">
             Privacy
           </Link>
         </div>

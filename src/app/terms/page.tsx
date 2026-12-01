@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
+import { buildHreflangLanguages } from "@/lib/seoEngine/hreflang";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://myprefabroom.com";
 const PAGE_URL = `${SITE_URL}/terms`;
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
   title: "Terms & Conditions",
   description:
     "MyPrefabRoom Terms of Service covering the 3D configurator, vendor quotes, Google Sign-In, YMYL cost benchmarks, and intellectual property.",
-  alternates: { canonical: "/terms" },
+  alternates: { canonical: "/terms", languages: buildHreflangLanguages("/terms") },
   authors: [{ name: "Arjun Mehta", url: `${SITE_URL}/about` }],
   openGraph: {
     title: "Terms & Conditions | MyPrefabRoom",
@@ -84,7 +85,7 @@ export default function TermsPage() {
           <h2 className="text-base font-bold text-slate-900">1. Acceptance of Terms</h2>
           <p className="text-xs sm:text-sm leading-7 text-slate-700">
             By accessing MyPrefabRoom ({SITE_URL}), using the interactive 3D prefab configurator, signing in with Google or email credentials, or reading our buyer guides, you agree to these Terms &amp; Conditions and our{" "}
-            <Link href="/privacy" className="text-emerald-800 hover:underline">
+            <Link title="Read MyPrefabRoom Privacy Policy" href="/privacy" className="text-emerald-800 underline underline-offset-2 hover:text-emerald-950 font-semibold">
               Privacy Policy
             </Link>
             .
@@ -130,7 +131,7 @@ export default function TermsPage() {
           <h2 className="text-base font-bold text-slate-900">7. Limitation of Liability &amp; Contact</h2>
           <p className="text-xs sm:text-sm leading-7 text-slate-700">
             To the fullest extent permitted by law, MyPrefabRoom is provided &ldquo;as is&rdquo; without warranties of merchantability or fitness for a particular site. Questions regarding these Terms can be sent via our{" "}
-            <Link href="/contact" className="text-emerald-800 hover:underline">
+            <Link title="Open MyPrefabRoom Contact Page" href="/contact" className="text-emerald-800 underline underline-offset-2 hover:text-emerald-950 font-semibold">
               Contact page
             </Link>
             .

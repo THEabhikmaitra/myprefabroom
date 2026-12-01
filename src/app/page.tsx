@@ -1,10 +1,23 @@
 import React from "react";
 import Link from "next/link";
+import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { getCachedHomeData } from "@/lib/catalogCache";
 import { buildProductReviewFields } from "@/lib/seoEngine/productReviewSchema";
+import { buildHreflangLanguages, extractGeoFromHeaders } from "@/lib/seoEngine/hreflang";
 import { StudioPortalClient } from "@/components/ui/StudioPortalClient";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { detectedCountry, acceptLanguage } = extractGeoFromHeaders(headers());
+  return {
+    alternates: {
+      canonical: "/",
+      languages: buildHreflangLanguages("/", { detectedCountry, acceptLanguage }),
+    },
+  };
+}
 
 export default async function HomeStudioPage() {
   const { siteCfg, presets, guides, approvedVendors: approvedVendorsRes } = await getCachedHomeData();
@@ -175,17 +188,17 @@ export default async function HomeStudioPage() {
         MyPrefabRoom — 3D Prefab Room Configurator, Cost Calculator &amp; Turnkey Manufacturer Quotes
       </h1>
       <nav aria-label="Primary Site Resources" className="sr-only">
-        <Link href="/guides">Engineering &amp; Cost Buyer Guides</Link>
-        <Link href="/about">About &amp; E-E-A-T Methodology</Link>
-        <Link href="/contact">Contact &amp; Engineering Desk</Link>
-        <Link href="/privacy">Privacy Policy &amp; Disclaimers</Link>
+        <Link title="Engineering & Cost Buyer Guides" href="/guides">Engineering &amp; Cost Buyer Guides</Link>
+        <Link title="About & E-E-A-T Methodology" href="/about">About &amp; E-E-A-T Methodology</Link>
+        <Link title="Contact & Engineering Desk" href="/contact">Contact &amp; Engineering Desk</Link>
+        <Link title="Privacy Policy & Disclaimers" href="/privacy">Privacy Policy &amp; Disclaimers</Link>
         {presets.map((p) => (
-          <Link key={p.code} href={`/?preset=${encodeURIComponent(p.code)}`}>
+          <Link title={`Load ${p.title} (${p.sizeLabel}) in 3D Studio`} key={p.code} href={`/?preset=${encodeURIComponent(p.code)}`}>
             {p.title} ({p.sizeLabel})
           </Link>
         ))}
         {guides.map((g) => (
-          <Link key={g.slug} href={`/guides/${g.slug}`}>
+          <Link title={g.title} key={g.slug} href={`/guides/${g.slug}`}>
             {g.title}
           </Link>
         ))}
@@ -197,7 +210,7 @@ export default async function HomeStudioPage() {
         </p>
       </section>
 
-      <StudioPortalClient />
+      <StudioPortalClient initialPresets={presets as any} />
     </main>
   );
 }

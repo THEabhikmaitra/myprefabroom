@@ -104,7 +104,7 @@ function downloadDesignPdf(
   <h1>${design.title}</h1>
   <div class="meta">Creator: ${ownerName} | Updated: ${new Date(design.updatedAt).toLocaleDateString()} | Views: ${design.viewCount} | Shares: ${design.shareCount} | Remixes: ${design.remixCount}</div>
   ${design.description ? `<p style="font-size:13px;color:#334155;">${design.description}</p>` : ""}
-  ${design.previewImage ? `<img src="${design.previewImage}" alt="${design.title}" />` : ""}
+  ${design.previewImage ? `<img src="${design.previewImage}" alt="${design.title}" title="${design.title}" loading="eager" />` : ""}
   <h2 style="font-size:15px;margin:16px 0 6px;">Bill of Materials &amp; Cost Estimate</h2>
   <table>
     <thead>
@@ -284,7 +284,7 @@ export const ProfileClient: React.FC<{
         <p className="text-xs text-slate-600">
           Access saved 3D designs, download PDF spec sheets, and manage public visibility.
         </p>
-        <Link
+        <Link title="Sign In to Save & Manage Designs"
           href="/auth/signin?callbackUrl=/profile"
           className="inline-flex items-center px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-bold text-xs"
         >
@@ -301,7 +301,7 @@ export const ProfileClient: React.FC<{
         <div className="space-y-3">
           <div className="flex items-center space-x-3">
             {sessionUser?.image ? (
-              <img
+              <img title={profile.name || sessionUser.name || "Profile"} loading="eager"
                 src={sessionUser.image}
                 alt={profile.name || sessionUser.name || "Profile"}
                 referrerPolicy="no-referrer"
@@ -325,7 +325,7 @@ export const ProfileClient: React.FC<{
               {profile.xp} XP
             </span>
             {profile.role === "BUYER" && (
-              <Link
+              <Link title="Create Maker / Vendor Account"
                 href="/vendor"
                 className="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-800 hover:bg-amber-500/25 font-semibold transition"
               >
@@ -333,12 +333,12 @@ export const ProfileClient: React.FC<{
               </Link>
             )}
             {profile.role === "VENDOR" && (
-              <Link href="/vendor" className="px-2.5 py-1 rounded-full bg-cyan-50 border border-cyan-300 text-cyan-800 hover:underline">
+              <Link title="Open Vendor Portal" href="/vendor" className="px-2.5 py-1 rounded-full bg-cyan-50 border border-cyan-300 text-cyan-800 hover:underline">
                 Vendor Portal
               </Link>
             )}
             {profile.role === "ADMIN" && (
-              <Link href="/admin" className="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-800 hover:underline">
+              <Link title="Open Admin Console" href="/admin" className="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-300 text-amber-800 hover:underline">
                 Admin Console
               </Link>
             )}
@@ -384,7 +384,7 @@ export const ProfileClient: React.FC<{
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-extrabold text-slate-900">Saved Designs ({profile.designs.length})</h2>
-          <Link
+          <Link title="Create New 3D Prefab Design"
             href="/"
             className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-bold text-xs inline-flex items-center space-x-1.5"
           >
@@ -396,7 +396,7 @@ export const ProfileClient: React.FC<{
         {profile.designs.length === 0 ? (
           <div className="p-10 rounded-3xl bg-white border border-slate-200 text-center space-y-3">
             <p className="text-sm text-slate-700">No saved designs yet.</p>
-            <Link
+            <Link title="Create Your First 3D Prefab Room"
               href="/"
               className="inline-flex items-center px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs"
             >
@@ -415,7 +415,7 @@ export const ProfileClient: React.FC<{
                   <div>
                     <div className="relative h-40 bg-slate-50 border-b border-slate-200 flex items-center justify-center">
                       {design.previewImage ? (
-                        <img
+                        <img title={design.title} loading="lazy"
                           src={design.previewImage}
                           alt={design.title}
                           className="w-full h-full object-cover"
@@ -470,7 +470,7 @@ export const ProfileClient: React.FC<{
 
                   <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px]">
                     <div className="flex items-center space-x-1.5">
-                      <Link
+                      <Link title={`Open ${design.title} in 3D Configurator`}
                         href={`/?design=${encodeURIComponent(design.slug)}`}
                         className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-500/30 text-emerald-800 font-bold"
                       >

@@ -686,7 +686,7 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
                   Fabricators can apply via Partner Signup to appear in live local price comparisons.
                 </p>
                 <div className="flex justify-center gap-2">
-                  <Link
+                  <Link title="Create Maker / Vendor Account"
                     href="/vendor"
                     className="px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-800 font-semibold"
                   >

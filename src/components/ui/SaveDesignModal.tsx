@@ -221,7 +221,7 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
 
             {/* 1-Click WhatsApp & Native Share */}
             <div className="flex gap-2">
-              <a
+              <a title="Share Saved Design on WhatsApp"
                 href={whatsappHref}
                 target="_blank"
                 rel="noreferrer"
@@ -255,7 +255,7 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
             </div>
 
             <div className="flex justify-center space-x-3 pt-1">
-              <a
+              <a title="View Saved Design Summary & BOM"
                 href={`/design/${savedSlug}`}
                 target="_blank"
                 rel="noreferrer"
