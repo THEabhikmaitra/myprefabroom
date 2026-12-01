@@ -11,7 +11,44 @@ export interface PendingDesignDraft {
 }
 
 const PENDING_SAVE_DRAFT_KEY = "mpr_pending_save_draft_v1";
+const AUTOSAVE_DRAFT_KEY = "mpr_studio_autosave_v1";
 const DRAFT_MAX_AGE_MS = 30 * 60 * 1000;
+const AUTOSAVE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function saveAutosaveDraft(sceneData: SceneState): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      AUTOSAVE_DRAFT_KEY,
+      JSON.stringify({ sceneData, savedAt: Date.now() })
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function readAutosaveDraft(): SceneState | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(AUTOSAVE_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { sceneData?: SceneState; savedAt?: number };
+    if (!parsed?.sceneData || !Array.isArray(parsed.sceneData.cabins)) return null;
+    if (parsed.savedAt && Date.now() - parsed.savedAt > AUTOSAVE_MAX_AGE_MS) return null;
+    return parsed.sceneData;
+  } catch {
+    return null;
+  }
+}
+
+export function clearAutosaveDraft(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(AUTOSAVE_DRAFT_KEY);
+  } catch {
+    // Ignore
+  }
+}
 
 export function savePendingDesignDraft(draft: Omit<PendingDesignDraft, "savedAt">): void {
   if (typeof window === "undefined") return;

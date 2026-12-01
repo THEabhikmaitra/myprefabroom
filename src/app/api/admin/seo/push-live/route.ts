@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { requireRole, logAdminAction } from "@/lib/authGuard";
 import { isLocalSeoEngineAllowed } from "@/lib/seoEngine/llmRouter";
 import { pushApprovedPostToLive } from "@/lib/seoEngine/livePublisher";
@@ -30,6 +30,8 @@ export async function POST(req: NextRequest) {
       commitMessage: commitMessage ? String(commitMessage) : undefined,
     });
 
+    revalidateTag("guides");
+    revalidatePath("/");
     revalidatePath("/guides");
     revalidatePath(`/guides/${res.slug}`);
     revalidatePath("/sitemap.xml");

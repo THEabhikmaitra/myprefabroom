@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
 import { listPublishedGuides } from "@/lib/seoEngine/guideReader";
 import { getPublicSiteSeoConfig } from "@/lib/seoEngine/siteConfigReader";
+import { TOP_CITY_HUBS } from "@/lib/seoEngine/regionalHubs";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: `${baseUrl}/`, lastModified: now, changeFrequency: "weekly", priority: 1.0 },
     { url: `${baseUrl}/guides`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
+    { url: `${baseUrl}/designs`, lastModified: now, changeFrequency: "daily", priority: 0.85 },
     { url: `${baseUrl}/vendor`, lastModified: now, changeFrequency: "weekly", priority: 0.7 },
     { url: `${baseUrl}/about`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
     { url: `${baseUrl}/privacy`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
@@ -21,6 +23,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/llms.txt`, lastModified: now, changeFrequency: "daily", priority: 0.5 },
     { url: `${baseUrl}/feed.xml`, lastModified: now, changeFrequency: "daily", priority: 0.5 },
   ];
+
+  const cityRoutes: MetadataRoute.Sitemap = TOP_CITY_HUBS.map((hub) => ({
+    url: `${baseUrl}/prefab-rooms/${hub.slug}`,
+    lastModified: now,
+    changeFrequency: "weekly",
+    priority: 0.8,
+  }));
 
   const guides = await listPublishedGuides();
   const guideRoutes: MetadataRoute.Sitemap = guides.map((g) => ({
@@ -47,5 +56,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     designRoutes = [];
   }
 
-  return [...staticRoutes, ...guideRoutes, ...designRoutes];
+  return [...staticRoutes, ...cityRoutes, ...guideRoutes, ...designRoutes];
 }

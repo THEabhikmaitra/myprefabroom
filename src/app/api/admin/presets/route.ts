@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireRole, logAdminAction } from "@/lib/authGuard";
 import { collectLocalCatalogAssets, pushAdminSyncEvent } from "@/lib/adminSync";
@@ -74,6 +75,7 @@ export async function POST(req: NextRequest) {
       items: [preset],
       assets: collectLocalCatalogAssets([preset.thumbUrl]),
     });
+    revalidateTag("catalog");
     return NextResponse.json({ success: true, preset, ...syncRes });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -112,6 +114,7 @@ export async function PATCH(req: NextRequest) {
       items: [updated],
       assets: collectLocalCatalogAssets([updated.thumbUrl]),
     });
+    revalidateTag("catalog");
     return NextResponse.json({ success: true, preset: updated, ...syncRes });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -131,7 +134,11 @@ export async function DELETE(req: NextRequest) {
 
     await prisma.roomPreset.delete({ where: { id } });
     await logAdminAction(auth.actor.id, "PRESET_DELETE", "RoomPreset", id, { code: existing.code });
-    const syncRes = await pushAdminSyncEvent({ type: "PRESET_DELETE", code: existing.code });
+    const syncRes = await pushAdminSyncEvent({
+      type: "PRESET_DELETE",
+      code: existing.code,
+    });
+    revalidateTag("catalog");
     return NextResponse.json({ success: true, ...syncRes });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });

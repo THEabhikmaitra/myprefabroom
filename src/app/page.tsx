@@ -1,35 +1,15 @@
 import React from "react";
 import Link from "next/link";
-import { prisma } from "@/lib/prisma";
-import { listPublishedGuides } from "@/lib/seoEngine/guideReader";
-import { getPublicSiteSeoConfig } from "@/lib/seoEngine/siteConfigReader";
+import { getCachedHomeData } from "@/lib/catalogCache";
 import { buildProductReviewFields } from "@/lib/seoEngine/productReviewSchema";
 import { StudioPortalClient } from "@/components/ui/StudioPortalClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomeStudioPage() {
-  const [siteCfg, presetsRes, guidesRes, approvedVendorsRes] = await Promise.all([
-    getPublicSiteSeoConfig(),
-    prisma.roomPreset
-      .findMany({
-        where: { isActive: true },
-        orderBy: { sortOrder: "asc" },
-        take: 10,
-      })
-      .catch(() => []),
-    listPublishedGuides().catch(() => []),
-    prisma.vendorProfile
-      .findMany({
-        where: { approvalStatus: "APPROVED" },
-        select: { rating: true, updatedAt: true },
-      })
-      .catch(() => []),
-  ]);
+  const { siteCfg, presets, guides, approvedVendors: approvedVendorsRes } = await getCachedHomeData();
   const siteUrl = siteCfg.siteUrl;
-  const presets = presetsRes || [];
-  const guides = guidesRes.slice(0, 8);
-  const vendorRatings = (approvedVendorsRes || []).map((v) => v.rating);
+  const vendorRatings = approvedVendorsRes.map((v) => v.rating);
   const latestUpdateIso =
     [...presets.map((p) => p.updatedAt), ...(approvedVendorsRes || []).map((v) => v.updatedAt)]
       .filter(Boolean)

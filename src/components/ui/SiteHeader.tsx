@@ -17,6 +17,9 @@ export const SiteHeader: React.FC = () => {
             </span>
           </Link>
           <nav aria-label="Main navigation" className="hidden md:flex items-center space-x-5 text-xs font-medium text-slate-300">
+            <Link href="/designs" className="hover:text-white transition">
+              3D Gallery
+            </Link>
             <Link href="/guides" className="hover:text-white transition">
               Guides
             </Link>

@@ -52,7 +52,9 @@ export async function runWithConcurrency<T, R>(
 }
 
 const PROVIDER_CACHE_TTL_MS = 15000;
+const OLLAMA_COOLDOWN_MS = 60000;
 let cachedDetection: { value: ProviderDetectionResult; expiresAt: number } | null = null;
+let ollamaCooldownUntilMs = 0;
 
 export async function detectLlmProviders(forceFresh = false): Promise<ProviderDetectionResult> {
   if (!forceFresh && cachedDetection && Date.now() < cachedDetection.expiresAt) {
@@ -158,11 +160,12 @@ async function callOllama(
   model: string,
   system: string,
   user: string,
-  jsonMode = false
+  jsonMode = false,
+  timeoutMs = 38000
 ): Promise<string> {
   const baseUrl = process.env.OLLAMA_BASE_URL || "http://localhost:11434";
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 65000);
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const res = await fetch(`${baseUrl}/api/chat`, {
       method: "POST",
@@ -172,7 +175,7 @@ async function callOllama(
         stream: false,
         keep_alive: "10m",
         ...(jsonMode ? { format: "json" } : {}),
-        options: { temperature: 0.55, num_predict: jsonMode ? 320 : 620 },
+        options: { temperature: 0.55, num_ctx: 2048, num_predict: jsonMode ? 220 : 380 },
         messages: [
           { role: "system", content: system },
           { role: "user", content: user },
@@ -253,6 +256,10 @@ export async function generateWithBestLlm(
   for (const p of providers) {
     try {
       if (p === "ollama") {
+        if (cfg?.provider !== "ollama" && Date.now() < ollamaCooldownUntilMs) {
+          lastError = "Ollama CPU paused temporarily after timeout";
+          continue;
+        }
         const detection = await detectLlmProviders();
         const fallbackModel = detection.ollama.installedModels[0] || detection.ollama.configuredModel;
         const model = cfg?.model || fallbackModel;
@@ -260,8 +267,19 @@ export async function generateWithBestLlm(
           lastError = "Local Ollama offline";
           continue;
         }
-        const text = await callOllama(model, system, user, Boolean(options?.jsonMode));
-        if (text.length > 40) return { ok: true, engineUsed: `ollama:${model}`, text };
+        try {
+          const text = await callOllama(
+            model,
+            system,
+            user,
+            Boolean(options?.jsonMode),
+            cfg?.provider === "ollama" ? 65000 : 38000
+          );
+          if (text.length > 40) return { ok: true, engineUsed: `ollama:${model}`, text };
+        } catch (olErr: any) {
+          ollamaCooldownUntilMs = Date.now() + OLLAMA_COOLDOWN_MS;
+          throw olErr;
+        }
       }
 
       if (p === "nvidia_nim") {

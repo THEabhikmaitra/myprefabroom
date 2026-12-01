@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import {
   calculateSiteLogistics,
   defaultsToVendorLogistics,
@@ -9,6 +10,15 @@ import { LogisticsConfig, VendorLogisticsSettings, ElementOptionsConfig } from "
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit(`quotes-compare:${ip}`, 40, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many quote calculations. Retry shortly." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+      );
+    }
+
     const body = await req.json();
     const {
       cabins = [],

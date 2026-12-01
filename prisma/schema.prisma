@@ -56,6 +56,8 @@ model VendorProfile {
   user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   rateCards      VendorRateCard[]
   quotesReceived QuoteRequest[]   @relation("VendorQuotes")
+
+  @@index([approvalStatus, rating])
 }
 
 model MasterElement {
@@ -198,6 +200,8 @@ model Design {
   user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   versions DesignVersion[]
   quotes   QuoteRequest[]
+
+  @@index([isPublic, updatedAt])
 }
 
 model DesignVersion {
@@ -283,6 +287,8 @@ model SeoPost {
   pushTarget            String?
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
+
+  @@index([status, targetGeo])
 }
 
 model SiteSeoConfig {

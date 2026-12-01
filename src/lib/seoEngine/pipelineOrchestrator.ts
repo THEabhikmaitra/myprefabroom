@@ -518,11 +518,15 @@ export async function generateFullSeoArticle(params: {
   ].join("\n");
 
   const enginesUsed = new Set<string>();
+  const isCloudLlm = hasCloudLlmConfigured(params.llmConfig);
+  const compactFactLine = `20ft Rs${catalog.cabin20CostInr.toLocaleString("en-IN")}, 40ft Rs${catalog.cabin40CostInr.toLocaleString("en-IN")}, PUF75 Canopy Rs${catalog.canopy75CostInr.toLocaleString("en-IN")}, ${catalog.vendorCount} verified makers`;
 
   // Pass 1: Title, Meta & AEO Direct Answer Box
   const archRes = await generateWithBestLlm(
-    `You are a senior modular building architect & AEO/GEO strategist for MyPrefabRoom (${geoInfo.name}). Return valid JSON ONLY: {"title":"...","metaTitle":"<=62 char","metaDesc":"135-158 char","tldrAnswer":"50-75 word crisp direct answer box with real numbers"}`,
-    `Keyword: "${keyword}". Cluster Role: ${clusterRole}. Intent: ${intent}.\n${groundFactBlock}`,
+    `Senior modular building architect for MyPrefabRoom (${geoInfo.name}). Return valid JSON ONLY: {"title":"...","metaTitle":"<=62 char","metaDesc":"135-158 char","tldrAnswer":"50-75 word direct answer with real prices"}`,
+    isCloudLlm
+      ? `Keyword: "${keyword}". Cluster Role: ${clusterRole}. Intent: ${intent}.\n${groundFactBlock}`
+      : `Keyword: "${keyword}". Geo: ${geoInfo.name}. Role: ${clusterRole}. Facts: ${compactFactLine}.`,
     params.llmConfig,
     { jsonMode: true }
   );
@@ -545,9 +549,8 @@ export async function generateFullSeoArticle(params: {
     }
   }
 
-  // Pass 2: Concurrent 20-Chapter Deep Authority Generation (5x faster on cloud LLMs)
-  const isCloudLlm = hasCloudLlmConfigured(params.llmConfig);
-  const localPriorityCats = new Set(["INTRO", "PLANNING", "PROBLEMS", "VERDICT"]);
+  // Pass 2: Concurrent 20-Chapter Deep Authority Generation (5x faster on cloud LLMs; lean on slow CPU Ollama)
+  const localPriorityCats = new Set(["INTRO"]);
   const concurrency = isCloudLlm ? 5 : 1;
 
   const sections: SeoSectionBlock[] = await runWithConcurrency(
@@ -567,16 +570,22 @@ export async function generateFullSeoArticle(params: {
           .slice(Math.max(0, i - 3), i)
           .map((b) => b.heading)
           .join(" | ");
+        const secPrompt = isCloudLlm
+          ? `Topic: "${keyword}". Chapter Heading: "${spec.heading}". Focus: ${spec.focus}.\nPrior chapters: ${surrounding || "Intro"}\n\n${groundFactBlock}`
+          : `Topic: "${keyword}". Section: "${spec.heading}". Write 250-350 practical buyer words (${compactFactLine}). Focus: ${spec.focus}.`;
         const secRes = await generateWithBestLlm(
-          `You are a licensed modular construction engineer writing Chapter ${i + 1}/20 of an authoritative E-E-A-T/YMYL buyer guide for MyPrefabRoom (${geoInfo.name}).
-Write 450-650 words in clean Markdown (H3s + concrete comparison bullets/tables + internal link to [Interactive 3D Configurator](/)), zero clichés, never fabricate fake vendor ratings or awards.`,
-          `Topic: "${keyword}". Chapter Heading: "${spec.heading}". Focus: ${spec.focus}.\nPrior chapters: ${surrounding || "Intro"}\n\n${groundFactBlock}`,
+          isCloudLlm
+            ? `You are a licensed modular construction engineer writing Chapter ${i + 1}/20 of an authoritative E-E-A-T/YMYL buyer guide for MyPrefabRoom (${geoInfo.name}).
+Write 450-650 words in clean Markdown (H3s + concrete comparison bullets/tables + internal link to [Interactive 3D Configurator](/)), zero clichés, never fabricate fake vendor ratings or awards.`
+            : `Modular construction engineer writing concise practical Markdown bullets for MyPrefabRoom (${geoInfo.name}). Zero filler, real costs only.`,
+          secPrompt,
           params.llmConfig
         );
         enginesUsed.add(secRes.engineUsed);
         if (secRes.ok) {
           const cleaned = secRes.text.replace(/^##\s+.*\n+/, "").trim();
-          secBody = countWords(cleaned) >= 380 ? `${cleaned}\n\n${deterministicCore}` : deterministicCore;
+          const minAccepted = isCloudLlm ? 380 : 140;
+          secBody = countWords(cleaned) >= minAccepted ? `${cleaned}\n\n${deterministicCore}` : deterministicCore;
         }
       }
 

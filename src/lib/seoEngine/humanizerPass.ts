@@ -380,8 +380,10 @@ export async function humanizeSectionsWithAi(
 ): Promise<{ sections: SeoSectionBlock[]; engineUsed: string }> {
   const useLlm = params.llmConfig?.provider !== "deterministic";
   const isCloud = hasCloudLlmConfigured(params.llmConfig);
-  // CPU local Ollama runs ~5-6 tok/s; cap LLM section rewrites so polish completes in <60s instead of timing out across 20+ chapters
-  const maxRewrites = params.maxLlmSections ?? (isCloud ? 8 : 2);
+  const explicitOllama = params.llmConfig?.provider === "ollama";
+  // Cloud LLMs rewrite up to 8 sections in parallel; slow local CPU Ollama in `auto` skips redundant 3,200-char timeouts unless explicitly requested (max 1 compact section)
+  const maxRewrites = params.maxLlmSections ?? (isCloud ? 8 : explicitOllama ? 1 : 0);
+  const maxSliceChars = isCloud ? 3200 : 1000;
   const engines = new Set<string>();
   const concurrency = isCloud ? 4 : 1;
 
@@ -393,7 +395,7 @@ export async function humanizeSectionsWithAi(
       .filter((x) => !x.hasTable)
       .map((x) => x.idx);
     if (nonTableIndices.length > 0) rewriteCandidates.add(nonTableIndices[0]);
-    if (nonTableIndices.length > 1) rewriteCandidates.add(nonTableIndices[nonTableIndices.length - 1]);
+    if (nonTableIndices.length > 1 && maxRewrites > 1) rewriteCandidates.add(nonTableIndices[nonTableIndices.length - 1]);
     for (const idx of nonTableIndices) {
       if (rewriteCandidates.size >= maxRewrites) break;
       rewriteCandidates.add(idx);
@@ -407,7 +409,7 @@ export async function humanizeSectionsWithAi(
     const sec = sections[idx];
     const res = await generateWithBestLlm(
       HUMANIZER_SYSTEM_PROMPT,
-      `Topic: "${params.keyword}". Section: "${sec.heading}".\n\nPolish this Markdown section:\n\n${sec.markdown.slice(0, 3200)}`,
+      `Topic: "${params.keyword}". Section: "${sec.heading}".\n\nPolish this Markdown section:\n\n${sec.markdown.slice(0, maxSliceChars)}`,
       params.llmConfig
     );
     engines.add(res.engineUsed);

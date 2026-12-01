@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/authGuard";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,15 @@ export async function PATCH(
     const action = String(body.action || "");
 
     if (action === "increment_view" || action === "increment_share") {
+      const ip = getClientIp(req);
+      const rl = checkRateLimit(`design-telemetry:${action}:${params.slug}:${ip}`, 30, 60_000);
+      if (!rl.allowed) {
+        return NextResponse.json(
+          { error: "Rate limit exceeded" },
+          { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } }
+        );
+      }
+
       const updated = await prisma.design.update({
         where: { slug: params.slug },
         data:

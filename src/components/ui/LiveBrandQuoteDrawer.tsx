@@ -66,6 +66,8 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
   const [vendorQuotes, setVendorQuotes] = useState<VendorQuote[]>([]);
   const [isLoadingQuotes, setIsLoadingQuotes] = useState(false);
   const [sortBy, setSortBy] = useState<"price" | "timeline" | "warranty">("price");
+  const [viewMode, setViewMode] = useState<"cards" | "matrix">("cards");
+  const [emiMonths, setEmiMonths] = useState<number>(36);
   const [activeVendorId, setActiveVendorId] = useState<string | null>(null);
   const [activeQuoteId, setActiveQuoteId] = useState<string | null>(null);
   const [chatMessages, setChatMessages] = useState<
@@ -601,35 +603,55 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
                 Change
               </button>
             </div>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center space-x-1.5 text-slate-400">
                 <ArrowUpDown className="w-3.5 h-3.5" />
-                <span>Sort by:</span>
+                <span>Sort:</span>
+                <div className="flex items-center space-x-1 bg-slate-800/80 p-0.5 rounded-xl border border-slate-700/60">
+                  <button
+                    onClick={() => setSortBy("price")}
+                    className={`px-2 py-1 rounded-lg transition ${
+                      sortBy === "price" ? "bg-emerald-500 text-slate-950 font-bold" : "text-slate-300 hover:text-white"
+                    }`}
+                  >
+                    Best
+                  </button>
+                  <button
+                    onClick={() => setSortBy("timeline")}
+                    className={`px-2 py-1 rounded-lg transition ${
+                      sortBy === "timeline" ? "bg-emerald-500 text-slate-950 font-bold" : "text-slate-300 hover:text-white"
+                    }`}
+                  >
+                    Fastest
+                  </button>
+                  <button
+                    onClick={() => setSortBy("warranty")}
+                    className={`px-2 py-1 rounded-lg transition ${
+                      sortBy === "warranty" ? "bg-emerald-500 text-slate-950 font-bold" : "text-slate-300 hover:text-white"
+                    }`}
+                  >
+                    Warranty
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center space-x-1 bg-slate-800/80 p-0.5 rounded-xl border border-slate-700/60">
+              <div className="flex items-center space-x-1 bg-slate-800/80 p-0.5 rounded-xl border border-slate-700/60 text-[11px]">
                 <button
-                  onClick={() => setSortBy("price")}
-                  className={`px-2.5 py-1 rounded-lg transition ${
-                    sortBy === "price" ? "bg-emerald-500 text-slate-950 font-bold" : "text-slate-300 hover:text-white"
+                  type="button"
+                  onClick={() => setViewMode("cards")}
+                  className={`px-2 py-1 rounded-lg transition ${
+                    viewMode === "cards" ? "bg-cyan-500 text-slate-950 font-bold" : "text-slate-300 hover:text-white"
                   }`}
                 >
-                  Best Match
+                  Cards
                 </button>
                 <button
-                  onClick={() => setSortBy("timeline")}
-                  className={`px-2.5 py-1 rounded-lg transition ${
-                    sortBy === "timeline" ? "bg-emerald-500 text-slate-950 font-bold" : "text-slate-300 hover:text-white"
+                  type="button"
+                  onClick={() => setViewMode("matrix")}
+                  className={`px-2 py-1 rounded-lg transition ${
+                    viewMode === "matrix" ? "bg-cyan-500 text-slate-950 font-bold" : "text-slate-300 hover:text-white"
                   }`}
                 >
-                  Fastest
-                </button>
-                <button
-                  onClick={() => setSortBy("warranty")}
-                  className={`px-2.5 py-1 rounded-lg transition ${
-                    sortBy === "warranty" ? "bg-emerald-500 text-slate-950 font-bold" : "text-slate-300 hover:text-white"
-                  }`}
-                >
-                  Warranty
+                  Compare Table
                 </button>
               </div>
             </div>
@@ -654,6 +676,72 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
                   >
                     Create Vendor Account
                   </Link>
+                </div>
+              </div>
+            ) : viewMode === "matrix" ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between text-[11px] bg-slate-900/70 p-2.5 rounded-xl border border-slate-800">
+                  <span className="text-slate-300 font-medium">EMI Tenure (10.5% p.a.)</span>
+                  <div className="flex gap-1">
+                    {[12, 24, 36, 60].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setEmiMonths(m)}
+                        className={`px-2 py-0.5 rounded-lg font-mono ${
+                          emiMonths === m ? "bg-emerald-500 text-slate-950 font-bold" : "bg-slate-800 text-slate-300"
+                        }`}
+                      >
+                        {m}m
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-950/70">
+                  <table className="w-full text-left text-[11px] border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-800 text-slate-400">
+                        <th className="p-2.5">Maker</th>
+                        <th className="p-2.5 text-right">Landed</th>
+                        <th className="p-2.5 text-right">EMI/mo</th>
+                        <th className="p-2.5 text-center">Lead</th>
+                        <th className="p-2.5 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/70 text-slate-200">
+                      {sortedQuotes.map((q) => {
+                        const r = 0.105 / 12;
+                        const emi = Math.round(
+                          (q.totalCost * r * Math.pow(1 + r, emiMonths)) /
+                            (Math.pow(1 + r, emiMonths) - 1)
+                        );
+                        return (
+                          <tr key={q.vendorId} className="hover:bg-slate-900/60">
+                            <td className="p-2.5">
+                              <div className="font-bold text-white leading-tight">{q.companyName}</div>
+                              <div className="text-[10px] text-slate-400">{q.city} · {q.warrantyYears}yr ★{q.rating}</div>
+                            </td>
+                            <td className="p-2.5 text-right font-mono font-bold text-emerald-400 whitespace-nowrap">
+                              ₹{Math.round(q.totalCost / 1000).toLocaleString("en-IN")}k
+                            </td>
+                            <td className="p-2.5 text-right font-mono text-cyan-300 whitespace-nowrap">
+                              ₹{emi.toLocaleString("en-IN")}
+                            </td>
+                            <td className="p-2.5 text-center font-mono">{q.leadDays}d</td>
+                            <td className="p-2.5 text-right">
+                              <button
+                                type="button"
+                                onClick={() => handleStartInquiry(q)}
+                                className="px-2 py-1 rounded-lg bg-emerald-500 text-slate-950 font-bold"
+                              >
+                                Quote
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             ) : (

@@ -16,7 +16,7 @@ import { loadGroundedCatalog } from "@/lib/seoEngine/catalogGrounder";
 import { countWords, scoreSeoPost, slugifySeo } from "@/lib/seoEngine/complianceScorer";
 import { getGuidesStorageDir, mapDbPostToBundle } from "@/lib/seoEngine/guideReader";
 import { compileHumanizedPostFields, humanizeSectionsWithAi } from "@/lib/seoEngine/humanizerPass";
-import { discoverGoogleSearchTopics } from "@/lib/seoEngine/googleTopicDiscovery";
+import { discoverGoogleSearchTopics, isValidPrefabTopicKeyword } from "@/lib/seoEngine/googleTopicDiscovery";
 import { auditSeoPostQuality } from "@/lib/seoEngine/qualityAuditor";
 import { SeoGeoTarget, SeoIntentType, SeoSectionBlock } from "@/lib/seoEngine/types";
 
@@ -105,6 +105,13 @@ export async function GET() {
   try {
     const auth = await requireRole(["ADMIN"]);
     if (auth.error) return auth.error;
+
+    // Auto-recover topics left stuck in GENERATING (>3 min old) after server restart/abort
+    const staleCutoff = new Date(Date.now() - 3 * 60 * 1000);
+    await prisma.seoTopicQueue.updateMany({
+      where: { status: "GENERATING", updatedAt: { lt: staleCutoff } },
+      data: { status: "QUEUED", errorMsg: "Recovered from interrupted run" },
+    });
 
     const existingQueueCount = await prisma.seoTopicQueue.count();
     if (existingQueueCount === 0) {

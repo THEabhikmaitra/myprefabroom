@@ -1,7 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowRight, BookOpen, ShieldCheck, Globe } from "lucide-react";
+import { ArrowRight, BookOpen, ShieldCheck, Globe, Search } from "lucide-react";
 import { listPublishedGuides } from "@/lib/seoEngine/guideReader";
 import { AdSenseSlot } from "@/components/seo/AdSenseSlot";
 import { SiteHeader } from "@/components/ui/SiteHeader";
@@ -28,10 +28,21 @@ export const metadata: Metadata = {
 export default async function GuidesIndexPage({
   searchParams,
 }: {
-  searchParams?: { geo?: string };
+  searchParams?: { geo?: string; q?: string; intent?: string };
 }) {
   const activeGeo = (searchParams?.geo || "ALL").toUpperCase();
-  const guides = await listPublishedGuides(activeGeo);
+  const activeIntent = (searchParams?.intent || "ALL").toUpperCase();
+  const searchQuery = String(searchParams?.q || "").trim();
+  const allGeoGuides = await listPublishedGuides(activeGeo);
+  const guides = allGeoGuides.filter((g) => {
+    if (activeIntent !== "ALL" && g.intent !== activeIntent) return false;
+    if (searchQuery) {
+      const needle = searchQuery.toLowerCase();
+      const hay = `${g.title} ${g.keyword} ${g.tldrAnswer} ${g.metaDesc}`.toLowerCase();
+      if (!hay.includes(needle)) return false;
+    }
+    return true;
+  });
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://myprefabroom.com").replace(/\/$/, "");
 
   const pageModified = guides[0]?.pushedLiveAt || new Date().toISOString().split("T")[0] + "T00:00:00Z";
@@ -104,6 +115,24 @@ export default async function GuidesIndexPage({
     { id: "IN", label: "India" },
   ];
 
+  const intents = [
+    { id: "ALL", label: "All Topics" },
+    { id: "COST", label: "Pricing & BOM" },
+    { id: "PERMIT", label: "Permits" },
+    { id: "FINANCE", label: "Financing" },
+    { id: "GUIDE", label: "Engineering" },
+    { id: "COMPARISON", label: "Comparisons" },
+  ];
+
+  const buildFilterHref = (nextGeo: string, nextIntent: string, qVal = searchQuery) => {
+    const sp = new URLSearchParams();
+    if (nextGeo !== "ALL") sp.set("geo", nextGeo);
+    if (nextIntent !== "ALL") sp.set("intent", nextIntent);
+    if (qVal) sp.set("q", qVal);
+    const qs = sp.toString();
+    return qs ? `/guides?${qs}` : "/guides";
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans">
       <script
@@ -112,7 +141,7 @@ export default async function GuidesIndexPage({
       />
       <SiteHeader />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-8">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-6">
         <div className="space-y-3 max-w-3xl">
           <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
             <ShieldCheck className="w-3.5 h-3.5" />
@@ -126,21 +155,69 @@ export default async function GuidesIndexPage({
           </p>
         </div>
 
-        {/* Regional Filter Pills */}
-        <div className="flex flex-wrap gap-2">
-          {geos.map((g) => (
-            <Link
-              key={g.id}
-              href={g.id === "ALL" ? "/guides" : `/guides?geo=${g.id}`}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition ${
-                activeGeo === g.id
-                  ? "bg-emerald-500/20 border-emerald-400 text-emerald-300"
-                  : "bg-slate-900 border-slate-800 text-slate-400 hover:text-white"
-              }`}
+        {/* Search + Regional + Intent Filter Controls (wires up SearchAction /guides?q=...) */}
+        <div className="space-y-3 p-4 rounded-2xl bg-slate-900/70 border border-slate-800">
+          <form action="/guides" method="get" className="flex flex-wrap gap-2">
+            {activeGeo !== "ALL" && <input type="hidden" name="geo" value={activeGeo} />}
+            {activeIntent !== "ALL" && <input type="hidden" name="intent" value={activeIntent} />}
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                name="q"
+                defaultValue={searchQuery}
+                placeholder="Search cost, terrace crane, PUF insulation, permit, ADU..."
+                aria-label="Search prefab guides"
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-emerald-500"
+              />
+            </div>
+            <button
+              type="submit"
+              className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition"
             >
-              {g.label}
-            </Link>
-          ))}
+              Search Guides
+            </button>
+            {searchQuery && (
+              <Link
+                href={buildFilterHref(activeGeo, activeIntent, "")}
+                className="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center"
+              >
+                Clear
+              </Link>
+            )}
+          </form>
+
+          <div className="flex flex-wrap gap-2">
+            {geos.map((g) => (
+              <Link
+                key={g.id}
+                href={buildFilterHref(g.id, activeIntent)}
+                className={`px-3 py-1 rounded-full text-xs font-semibold border transition ${
+                  activeGeo === g.id
+                    ? "bg-emerald-500/20 border-emerald-400 text-emerald-300"
+                    : "bg-slate-950 border-slate-800 text-slate-400 hover:text-white"
+                }`}
+              >
+                {g.label}
+              </Link>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {intents.map((it) => (
+              <Link
+                key={it.id}
+                href={buildFilterHref(activeGeo, it.id)}
+                className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition ${
+                  activeIntent === it.id
+                    ? "bg-cyan-500/20 border-cyan-400 text-cyan-300"
+                    : "bg-slate-950 border-slate-800 text-slate-400 hover:text-white"
+                }`}
+              >
+                {it.label}
+              </Link>
+            ))}
+          </div>
         </div>
 
         <AdSenseSlot label="Sponsored Guides Banner" />

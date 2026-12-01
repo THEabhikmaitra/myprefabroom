@@ -8,6 +8,7 @@
     "build": "node scripts/prisma-smart.mjs generate && next build",
     "start": "next start -p 3005",
     "lint": "next lint",
+    "test": "vitest run",
     "db:push": "node scripts/prisma-smart.mjs db push",
     "db:seed": "tsx prisma/bootstrap.ts",
     "db:reset-clean": "tsx prisma/bootstrap.ts --clean",
@@ -54,6 +55,7 @@
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
     "tsx": "^4.19.2",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "vitest": "^1.6.1"
   }
 }

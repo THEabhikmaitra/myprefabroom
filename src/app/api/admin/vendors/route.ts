@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { requireRole, logAdminAction } from "@/lib/authGuard";
@@ -116,6 +117,7 @@ export async function POST(req: NextRequest) {
         })
       : { liveSynced: false, skipped: true };
 
+    revalidateTag("vendors");
     return NextResponse.json({ success: true, vendor: created.vendorProfile, ...syncRes });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -171,6 +173,7 @@ export async function PATCH(req: NextRequest) {
       vendor: updated,
     });
 
+    revalidateTag("vendors");
     return NextResponse.json({ success: true, vendor: updated, ...syncRes });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -203,6 +206,7 @@ export async function DELETE(req: NextRequest) {
       userEmail: existing.user?.email,
     });
 
+    revalidateTag("vendors");
     return NextResponse.json({ success: true, ...syncRes });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });

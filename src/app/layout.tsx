@@ -7,6 +7,7 @@ import { CustomBodyHtmlSlot } from "@/components/seo/CustomHtmlInjector";
 import { CookieConsentBanner } from "@/components/seo/CookieConsentBanner";
 import { parseSafeHeadTags } from "@/lib/seoEngine/headTagParser";
 import { TopProgressBar } from "@/components/ui/TopProgressBar";
+import { WebVitalsReporter } from "@/components/seo/WebVitalsReporter";
 import { TOP_CITY_HUBS, toPostalAddress } from "@/lib/seoEngine/regionalHubs";
 
 export const revalidate = 120;
@@ -166,6 +167,7 @@ export default async function RootLayout({
         })}
       </head>
       <body className="bg-slate-50 text-slate-900 antialiased min-h-screen">
+        <WebVitalsReporter />
         <TopProgressBar />
         <CustomBodyHtmlSlot html={siteCfg.bodyTopHtml} slotName="body-top" />
         <AuthSessionProvider>{children}</AuthSessionProvider>

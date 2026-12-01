@@ -35,7 +35,7 @@ function getCabinBounds(cabins: CabinConfig[]) {
 }
 
 export const CameraController: React.FC<CameraControllerProps> = ({ mode }) => {
-  const { camera, gl } = useThree();
+  const { camera, gl, invalidate } = useThree();
   const orbitRef = useRef<any>(null);
   const firstCabinId = useStudioStore((s) => s.cabins[0]?.id ?? "");
 
@@ -113,7 +113,8 @@ export const CameraController: React.FC<CameraControllerProps> = ({ mode }) => {
       yawPitch.current = { yaw: -Math.PI / 2, pitch: 0 };
       camera.rotation.set(0, -Math.PI / 2, 0, "YXZ");
     }
-  }, [mode, firstCabinId, camera]);
+    invalidate();
+  }, [mode, firstCabinId, camera, invalidate]);
 
   // First-Person Pointer/Touch 360° Drag Look + Wheel FOV Zoom + Keyboard + HUD Nudge Listeners
   useEffect(() => {
@@ -278,6 +279,7 @@ export const CameraController: React.FC<CameraControllerProps> = ({ mode }) => {
       makeDefault
       enableDamping
       dampingFactor={0.06}
+      onChange={() => invalidate()}
     />
   );
 };

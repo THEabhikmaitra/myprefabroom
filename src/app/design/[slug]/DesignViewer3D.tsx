@@ -32,6 +32,8 @@ export const DesignViewer3D: React.FC<DesignViewer3DProps> = ({ scene }) => {
     <div className="w-full h-full">
       <Canvas
         shadows
+        dpr={[1, 1.5]}
+        frameloop="demand"
         camera={{ position: [10, 8, 12], fov: 45 }}
         gl={{ antialias: true }}
       >
@@ -39,6 +41,8 @@ export const DesignViewer3D: React.FC<DesignViewer3DProps> = ({ scene }) => {
           <EnvironmentBackdrop environment={environment} dayNight={dayNight} />
 
           <ContactShadows
+            frames={1}
+            resolution={512}
             position={[0, 0.01, 0]}
             opacity={0.65}
             scale={35}

@@ -8,8 +8,9 @@ import { StudioToolbar } from "@/components/ui/StudioToolbar";
 import { FloatingPillCustomizer } from "@/components/ui/FloatingPillCustomizer";
 import { PurposePickerOverlay } from "@/components/ui/PurposePickerOverlay";
 import { PortalLoadingState } from "@/components/ui/PortalLoadingState";
+import { StudioHelpOverlay } from "@/components/ui/StudioHelpOverlay";
 import { useStudioStore } from "@/store/useStudioStore";
-import { consumePendingDesignDraft } from "@/lib/browserShare";
+import { consumePendingDesignDraft, readAutosaveDraft, saveAutosaveDraft } from "@/lib/browserShare";
 
 const StudioCanvas = dynamic(
   () => import("@/components/canvas/StudioCanvas").then((m) => m.StudioCanvas),
@@ -113,7 +114,26 @@ export const StudioPortalClient: React.FC = () => {
         .catch(() => {});
     } else {
       loadCatalog();
+      const restoredLocal = readAutosaveDraft();
+      if (restoredLocal?.cabins?.length) {
+        loadScene(restoredLocal);
+      }
     }
+
+    let saveTimer: ReturnType<typeof setTimeout> | null = null;
+    const unsubStore = useStudioStore.subscribe((state) => {
+      if (!state.cabins.length && !state.equipment.length) return;
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        saveAutosaveDraft({
+          environment: state.environment,
+          dayNight: state.dayNight,
+          cabins: state.cabins,
+          equipment: state.equipment,
+          targetBudget: state.targetBudget,
+        });
+      }, 600);
+    });
 
     const updateConn = () => {
       if (!navigator.onLine) {
@@ -136,6 +156,8 @@ export const StudioPortalClient: React.FC = () => {
     conn?.addEventListener?.("change", updateConn);
 
     return () => {
+      unsubStore();
+      if (saveTimer) clearTimeout(saveTimer);
       window.removeEventListener("online", updateConn);
       window.removeEventListener("offline", updateConn);
       conn?.removeEventListener?.("change", updateConn);
@@ -243,6 +265,7 @@ export const StudioPortalClient: React.FC = () => {
       {activeDrawer === "bom" && <BomDrawer />}
       {activeDrawer === "logistics" && <SiteLogisticsDrawer />}
       <BuildReplayBar />
+      <StudioHelpOverlay />
 
       {/* 8. On-Demand Modals */}
       {isEquipmentPickerOpen && (

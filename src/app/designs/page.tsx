@@ -1,0 +1,260 @@
+import React from "react";
+import Link from "next/link";
+import type { Metadata } from "next";
+import { Box, Eye, GitFork, Share2, Sparkles, ArrowRight } from "lucide-react";
+import { prisma } from "@/lib/prisma";
+import { SiteHeader } from "@/components/ui/SiteHeader";
+import { SiteFooter } from "@/components/ui/SiteFooter";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Public 3D Prefab Room Designs & Floorplan Showcase",
+  description:
+    "Browse community and architect-designed 3D modular prefab rooms, inspect itemized BOM specs, and remix any layout in one click.",
+  alternates: { canonical: "/designs" },
+  openGraph: {
+    title: "Public 3D Prefab Room Designs Gallery | MyPrefabRoom",
+    description:
+      "Browse 3D modular cabins, backyard offices, and rooftop rooms with itemized BOM pricing and 1-click remix.",
+    type: "website",
+    url: "/designs",
+    siteName: "MyPrefabRoom",
+    images: [{ url: "/og-prefab-studio.png", width: 1200, height: 630, alt: "MyPrefabRoom 3D Designs" }],
+  },
+};
+
+export default async function PublicDesignsGalleryPage({
+  searchParams,
+}: {
+  searchParams?: { sort?: string };
+}) {
+  const sort = String(searchParams?.sort || "popular").toLowerCase();
+  const orderBy =
+    sort === "newest"
+      ? [{ updatedAt: "desc" as const }]
+      : sort === "remixed"
+      ? [{ remixCount: "desc" as const }, { viewCount: "desc" as const }]
+      : [{ viewCount: "desc" as const }, { updatedAt: "desc" as const }];
+
+  const [designs, presets] = await Promise.all([
+    prisma.design
+      .findMany({
+        where: { isPublic: true },
+        orderBy,
+        take: 36,
+        include: {
+          user: { select: { name: true } },
+          versions: {
+            take: 1,
+            orderBy: { versionNumber: "desc" },
+            select: { bomJson: true },
+          },
+        },
+      })
+      .catch(() => []),
+    prisma.roomPreset
+      .findMany({
+        where: { isActive: true },
+        orderBy: { sortOrder: "asc" },
+        take: 8,
+      })
+      .catch(() => []),
+  ]);
+
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://myprefabroom.com").replace(/\/$/, "");
+  const graph: Record<string, any>[] = [
+    {
+      "@type": "CollectionPage",
+      "@id": `${siteUrl}/designs#collection`,
+      url: `${siteUrl}/designs`,
+      name: "MyPrefabRoom Public 3D Modular Room Gallery",
+      description:
+        "Interactive 3D modular cabin, office pod, and studio designs with itemized bills of materials.",
+      publisher: { "@id": `${siteUrl}#organization` },
+      inLanguage: "en",
+      ...(designs.length >= 2 ? { mainEntity: { "@id": `${siteUrl}/designs#itemlist` } } : {}),
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
+        { "@type": "ListItem", position: 2, name: "3D Gallery", item: `${siteUrl}/designs` },
+      ],
+    },
+  ];
+
+  if (designs.length >= 2) {
+    graph.push({
+      "@type": "ItemList",
+      "@id": `${siteUrl}/designs#itemlist`,
+      name: "Public 3D Modular Prefab Room Blueprints",
+      numberOfItems: designs.length,
+      itemListElement: designs.map((d, idx) => ({
+        "@type": "ListItem",
+        position: idx + 1,
+        url: `${siteUrl}/design/${d.slug}`,
+      })),
+    });
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@graph": graph }) }}
+      />
+      <SiteHeader />
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-8">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-2 max-w-2xl">
+            <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-semibold">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Interactive 3D Community &amp; Starter Blueprints</span>
+            </div>
+            <h1 className="text-3xl font-extrabold text-white tracking-tight">
+              Public 3D Prefab Designs &amp; Floorplans
+            </h1>
+            <p className="text-sm text-slate-300">
+              Inspect live 3D configurations, compare itemized fabrication schedules, or open any design directly in the Studio to customize.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs">
+            {[
+              { id: "popular", label: "Most Viewed" },
+              { id: "remixed", label: "Most Remixed" },
+              { id: "newest", label: "Newest" },
+            ].map((s) => (
+              <Link
+                key={s.id}
+                href={`/designs?sort=${s.id}`}
+                className={`px-3.5 py-2 rounded-xl font-semibold border transition ${
+                  sort === s.id
+                    ? "bg-emerald-500/20 border-emerald-400 text-emerald-300"
+                    : "bg-slate-900 border-slate-800 text-slate-300 hover:text-white"
+                }`}
+              >
+                {s.label}
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        {/* Public User Designs */}
+        <section className="space-y-4">
+          <h2 className="text-lg font-bold text-white">Community 3D Specifications ({designs.length})</h2>
+          {designs.length === 0 ? (
+            <div className="p-8 rounded-3xl bg-slate-900 border border-slate-800 text-center space-y-3">
+              <Box className="w-8 h-8 text-emerald-400 mx-auto" />
+              <p className="text-sm text-slate-300">No public user designs shared yet. Start from a template below or build from scratch!</p>
+              <Link
+                href="/"
+                className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs"
+              >
+                <span>Design &amp; Share First Room</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {designs.map((d) => {
+                let totalCost = 0;
+                try {
+                  totalCost = Number(JSON.parse(d.versions[0]?.bomJson || "{}")?.totalCost || 0);
+                } catch {}
+                return (
+                  <article
+                    key={d.id}
+                    className="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="h-44 bg-slate-950 border-b border-slate-800 flex items-center justify-center overflow-hidden">
+                        {d.previewImage ? (
+                          <img
+                            src={d.previewImage}
+                            alt={d.title}
+                            loading="lazy"
+                            decoding="async"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <Box className="w-10 h-10 text-slate-700" />
+                        )}
+                      </div>
+                      <div className="p-4 space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="font-bold text-white text-sm line-clamp-1">{d.title}</h3>
+                          {totalCost > 0 && (
+                            <span className="font-mono text-xs font-bold text-emerald-400 shrink-0">
+                              ₹{Math.round(totalCost).toLocaleString("en-IN")}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-400 line-clamp-2">
+                          {d.description || "Custom modular 3D cabin configuration"}
+                        </p>
+                        <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
+                          <span>By {d.user.name || "Creator"}</span>
+                          <div className="flex items-center gap-3 font-mono">
+                            <span className="inline-flex items-center gap-1"><Eye className="w-3 h-3 text-cyan-400" />{d.viewCount}</span>
+                            <span className="inline-flex items-center gap-1"><GitFork className="w-3 h-3 text-amber-400" />{d.remixCount}</span>
+                            <span className="inline-flex items-center gap-1"><Share2 className="w-3 h-3 text-emerald-400" />{d.shareCount}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="px-4 py-3 bg-slate-950/60 border-t border-slate-800 flex items-center justify-between gap-2 text-xs">
+                      <Link
+                        href={`/design/${encodeURIComponent(d.slug)}`}
+                        className="font-semibold text-cyan-300 hover:underline"
+                      >
+                        View Spec &amp; BOM →
+                      </Link>
+                      <Link
+                        href={`/?design=${encodeURIComponent(d.slug)}`}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold"
+                      >
+                        Open in 3D
+                      </Link>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Official Starter Floorplans */}
+        {presets.length > 0 && (
+          <section className="space-y-4 pt-4">
+            <h2 className="text-lg font-bold text-white">Starter Studio Presets ({presets.length})</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {presets.map((p) => (
+                <div key={p.code} className="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col justify-between space-y-3">
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-mono uppercase tracking-wider text-cyan-300">{p.sizeLabel}</div>
+                    <h3 className="font-bold text-white text-sm">{p.title}</h3>
+                    <p className="text-xs text-slate-400 line-clamp-2">{p.subtitle}</p>
+                  </div>
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-800 text-xs">
+                    <span className="font-mono font-bold text-emerald-400">{p.approxPriceLabel}</span>
+                    <Link
+                      href={`/?preset=${encodeURIComponent(p.code)}`}
+                      className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-semibold"
+                    >
+                      Load 3D
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </main>
+
+      <SiteFooter />
+    </div>
+  );
+}

@@ -50,24 +50,51 @@ const GEO_DEFAULT_SEEDS: Record<SeoGeoTarget, string[]> = {
 
 const PREFAB_RELEVANCE_TERMS = [
   "prefab",
-  "portable",
   "portacabin",
   "porta cabin",
-  "modular",
-  "container",
-  "cabin",
-  "pod",
+  "modular home",
+  "modular room",
+  "modular office",
+  "modular cabin",
+  "modular studio",
+  "modular building",
+  "container home",
+  "container house",
+  "container office",
+  "container cabin",
+  "office pod",
   "garden room",
+  "garden pod",
+  "garden office",
   "granny flat",
+  "backyard pod",
+  "backyard studio",
+  "backyard office",
   "adu",
-  "office",
-  "studio",
-  "terrace",
   "bunkhouse",
-  "kiosk",
-  "home",
-  "room",
+  "guard cabin",
+  "security cabin",
+  "terrace room",
+  "terrace cabin",
+  "rooftop cabin",
+  "rooftop room",
+  "tiny home",
+  "tiny house",
+  "site office",
+  "site cabin",
+  "portable cabin",
+  "portable room",
+  "portable office",
 ];
+
+const IRRELEVANT_BLOCKLIST_RE =
+  /\b(pizza|frozen|urban pie|raos|rao's|di fara|fl studio|portamento|synthesizer|porta dock|boat dock|porta potty|portable toilet|toilet truck|toilet seat|septic|interior door|porta doors|porta nigra|wine|restaurant|recipe)\b/i;
+
+export function isValidPrefabTopicKeyword(rawKeyword: string): boolean {
+  const kw = String(rawKeyword || "").toLowerCase().trim();
+  if (!kw || IRRELEVANT_BLOCKLIST_RE.test(kw)) return false;
+  return PREFAB_RELEVANCE_TERMS.some((term) => kw.includes(term));
+}
 
 function normalizeKeyword(raw: string): string {
   return String(raw || "")
@@ -237,9 +264,7 @@ export async function discoverGoogleSearchTopics(
       if (keyword.length < 12 || keyword.length > 96) continue;
       const words = keyword.split(/\s+/).filter(Boolean);
       if (words.length < 3) continue;
-      if (!opts.seedQuery && !PREFAB_RELEVANCE_TERMS.some((term) => keyword.includes(term))) {
-        continue;
-      }
+      if (!isValidPrefabTopicKeyword(keyword)) continue;
 
       const slug = slugifySeo(keyword);
       if (!slug || seenSlugs.has(slug) || seenKeywords.has(keyword)) continue;

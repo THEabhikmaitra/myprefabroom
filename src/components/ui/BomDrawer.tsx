@@ -2,17 +2,33 @@
 
 import React from "react";
 import { useStudioStore } from "@/store/useStudioStore";
-import { X, FileSpreadsheet, FileText, Download } from "lucide-react";
+import { X, FileSpreadsheet, FileText, Download, Ruler } from "lucide-react";
 import { downloadDesignSummaryPdf } from "@/lib/pdf/designPdfExport";
+import { buildBlueprintSvg } from "@/lib/blueprint2d";
 
 export const BomDrawer: React.FC = () => {
   const activeDrawer = useStudioStore((state) => state.activeDrawer);
   const setActiveDrawer = useStudioStore((state) => state.setActiveDrawer);
+  const cabins = useStudioStore((state) => state.cabins);
+  const equipment = useStudioStore((state) => state.equipment);
   const getBom = useStudioStore((state) => state.getBom);
 
   if (activeDrawer !== "bom") return null;
 
   const bom = getBom();
+
+  const handleExportSvg = () => {
+    const svg = buildBlueprintSvg(cabins, equipment, bom);
+    const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", `myprefabroom_floorplan_${Date.now()}.svg`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   const handleExportCsv = () => {
     let csv = "Item,Category,Brand,Qty,Price (INR),Total (INR)\n";
@@ -130,7 +146,7 @@ export const BomDrawer: React.FC = () => {
         </div>
       </div>
 
-      {/* Footer Actions: Real PDF (with 3D Design) + CSV */}
+      {/* Footer Actions: Real PDF + 2D SVG Floorplan + CSV */}
       <div className="p-3.5 border-t border-slate-200 bg-slate-50 flex items-center gap-2">
         <button
           type="button"
@@ -138,13 +154,22 @@ export const BomDrawer: React.FC = () => {
           className="flex-1 flex items-center justify-center space-x-1.5 py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-white font-bold text-xs transition shadow-sm active:scale-[0.99]"
         >
           <FileText className="w-4 h-4" />
-          <span>Download PDF (with 3D Design)</span>
+          <span>Download PDF</span>
+        </button>
+        <button
+          type="button"
+          onClick={handleExportSvg}
+          title="Download dimensioned 2D floorplan (SVG)"
+          className="flex items-center justify-center space-x-1 py-2.5 px-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold text-xs transition"
+        >
+          <Ruler className="w-3.5 h-3.5 text-emerald-600" />
+          <span>2D SVG</span>
         </button>
         <button
           type="button"
           onClick={handleExportCsv}
           title="Download spreadsheet (CSV)"
-          className="flex items-center justify-center space-x-1 py-2.5 px-3 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold text-xs transition"
+          className="flex items-center justify-center space-x-1 py-2.5 px-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold text-xs transition"
         >
           <Download className="w-3.5 h-3.5" />
           <span>CSV</span>

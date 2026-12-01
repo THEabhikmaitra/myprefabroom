@@ -75,11 +75,9 @@ export async function generateMetadata({
       publishedTime: pubDate,
       modifiedTime: modDate,
       authors: [guide.authorName || "Arjun Mehta"],
-      images: [
-        guide.guideImages?.[0]?.url
-          ? { url: guide.guideImages[0].url, alt: guide.guideImages[0].alt || guide.title }
-          : { url: "/og-prefab-studio.png", width: 1200, height: 630, alt: guide.title },
-      ],
+      ...(guide.guideImages?.[0]?.url
+        ? { images: [{ url: guide.guideImages[0].url, alt: guide.guideImages[0].alt || guide.title }] }
+        : {}),
     },
   };
 }

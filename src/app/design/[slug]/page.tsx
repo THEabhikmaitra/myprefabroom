@@ -48,7 +48,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     openGraph: {
       title: design.title,
       description: design.description || "Interactive 3D Prefab Container Blueprint",
-      images: design.previewImage ? [design.previewImage] : [],
+      ...(design.previewImage ? { images: [design.previewImage] } : {}),
     },
   };
 }
