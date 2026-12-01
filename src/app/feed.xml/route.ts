@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { listPublishedGuides } from "@/lib/seoEngine/guideReader";
+import { listPublishedGuideSummaries } from "@/lib/seoEngine/guideReader";
 import { getPublicSiteSeoConfig } from "@/lib/seoEngine/siteConfigReader";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ function escapeXml(str: string): string {
 }
 
 export async function GET() {
-  const [cfg, guides] = await Promise.all([getPublicSiteSeoConfig(), listPublishedGuides()]);
+  const [cfg, guides] = await Promise.all([getPublicSiteSeoConfig(), listPublishedGuideSummaries()]);
   const base = cfg.siteUrl;
 
   let designs: Array<{ title: string; slug: string; description: string | null; updatedAt: Date }> = [];
@@ -30,7 +30,7 @@ export async function GET() {
     designs = [];
   }
 
-  const guideItems = guides.map((g) => {
+  const guideItems = guides.slice(0, 100).map((g) => {
     const link = `${base}/guides/${g.slug}`;
     const pubDate = new Date(g.pushedLiveAt || g.reviewedAt || Date.now()).toUTCString();
     return `    <item>

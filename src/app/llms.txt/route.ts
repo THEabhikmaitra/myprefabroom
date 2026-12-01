@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { listPublishedGuides } from "@/lib/seoEngine/guideReader";
+import { listPublishedGuideSummaries } from "@/lib/seoEngine/guideReader";
 import { getPublicSiteSeoConfig } from "@/lib/seoEngine/siteConfigReader";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const [cfg, guides] = await Promise.all([getPublicSiteSeoConfig(), listPublishedGuides()]);
+  const [cfg, guides] = await Promise.all([getPublicSiteSeoConfig(), listPublishedGuideSummaries()]);
   const base = cfg.siteUrl;
 
   let designs: Array<{ title: string; slug: string }> = [];

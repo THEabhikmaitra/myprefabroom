@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowRight, BookOpen, ShieldCheck, Globe, Search } from "lucide-react";
-import { listPublishedGuides } from "@/lib/seoEngine/guideReader";
+import { listPublishedGuideSummaries } from "@/lib/seoEngine/guideReader";
 import { AdSenseSlot } from "@/components/seo/AdSenseSlot";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
@@ -28,12 +28,13 @@ export const metadata: Metadata = {
 export default async function GuidesIndexPage({
   searchParams,
 }: {
-  searchParams?: { geo?: string; q?: string; intent?: string };
+  searchParams?: { geo?: string; q?: string; intent?: string; page?: string };
 }) {
+  const PAGE_SIZE = 24;
   const activeGeo = (searchParams?.geo || "ALL").toUpperCase();
   const activeIntent = (searchParams?.intent || "ALL").toUpperCase();
   const searchQuery = String(searchParams?.q || "").trim();
-  const allGeoGuides = await listPublishedGuides(activeGeo);
+  const allGeoGuides = await listPublishedGuideSummaries(activeGeo);
   const guides = allGeoGuides.filter((g) => {
     if (activeIntent !== "ALL" && g.intent !== activeIntent) return false;
     if (searchQuery) {
@@ -43,6 +44,10 @@ export default async function GuidesIndexPage({
     }
     return true;
   });
+  const totalPages = Math.max(1, Math.ceil(guides.length / PAGE_SIZE));
+  const parsedPage = Number(searchParams?.page || "1");
+  const currentPage = Math.min(totalPages, Math.max(1, Number.isFinite(parsedPage) ? Math.floor(parsedPage) : 1));
+  const pagedGuides = guides.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://myprefabroom.com").replace(/\/$/, "");
 
   const pageModified = guides[0]?.pushedLiveAt || new Date().toISOString().split("T")[0] + "T00:00:00Z";
@@ -90,9 +95,9 @@ export default async function GuidesIndexPage({
         name: "Prefabricated Room Engineering & Cost Guides",
         itemListOrder: "https://schema.org/ItemListOrderDescending",
         numberOfItems: guides.length,
-        itemListElement: guides.map((g, idx) => ({
+        itemListElement: pagedGuides.map((g, idx) => ({
           "@type": "ListItem",
-          position: idx + 1,
+          position: (currentPage - 1) * PAGE_SIZE + idx + 1,
           url: `${siteUrl}/guides/${g.slug}`,
         })),
       },
@@ -124,11 +129,12 @@ export default async function GuidesIndexPage({
     { id: "COMPARISON", label: "Comparisons" },
   ];
 
-  const buildFilterHref = (nextGeo: string, nextIntent: string, qVal = searchQuery) => {
+  const buildFilterHref = (nextGeo: string, nextIntent: string, qVal = searchQuery, pageNum = 1) => {
     const sp = new URLSearchParams();
     if (nextGeo !== "ALL") sp.set("geo", nextGeo);
     if (nextIntent !== "ALL") sp.set("intent", nextIntent);
     if (qVal) sp.set("q", qVal);
+    if (pageNum > 1) sp.set("page", String(pageNum));
     const qs = sp.toString();
     return qs ? `/guides?${qs}` : "/guides";
   };
@@ -238,42 +244,83 @@ export default async function GuidesIndexPage({
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {guides.map((g) => (
-              <Link
-                key={g.slug}
-                href={`/guides/${g.slug}`}
-                className="group p-6 rounded-3xl bg-slate-900 border border-slate-800 hover:border-emerald-500/50 transition flex flex-col justify-between space-y-4"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between text-[11px] font-semibold">
-                    <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 inline-flex items-center space-x-1">
-                      <Globe className="w-3 h-3" />
-                      <span>{g.targetGeo} • {g.intent}</span>
+          <div className="space-y-6">
+            <div className="flex items-center justify-between text-xs text-slate-400">
+              <span>
+                Showing{" "}
+                <strong className="text-slate-200">
+                  {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, guides.length)}
+                </strong>{" "}
+                of <strong className="text-emerald-300">{guides.length.toLocaleString()}</strong> verified guide(s)
+              </span>
+              {totalPages > 1 && (
+                <span>
+                  Page <strong className="text-slate-200">{currentPage}</strong> of {totalPages}
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {pagedGuides.map((g) => (
+                <Link
+                  key={g.slug}
+                  href={`/guides/${g.slug}`}
+                  className="group p-6 rounded-3xl bg-slate-900 border border-slate-800 hover:border-emerald-500/50 transition flex flex-col justify-between space-y-4"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between text-[11px] font-semibold">
+                      <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 inline-flex items-center space-x-1">
+                        <Globe className="w-3 h-3" />
+                        <span>{g.targetGeo} • {g.intent}</span>
+                      </span>
+                      <span className="font-mono text-emerald-400">
+                        {g.wordCount.toLocaleString()} words • {g.readingMinutes}m read
+                      </span>
+                    </div>
+                    <h2 className="text-lg font-bold text-white group-hover:text-emerald-300 transition">
+                      {g.title}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-300 line-clamp-3 leading-relaxed">
+                      {g.tldrAnswer}
+                    </p>
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-800 flex items-center justify-between text-xs">
+                    <span className="text-slate-400">
+                      Reviewed by <strong className="text-slate-200">{g.reviewerName || g.authorName}</strong>
                     </span>
-                    <span className="font-mono text-emerald-400">
-                      {g.wordCount.toLocaleString()} words • {g.readingMinutes}m read
+                    <span className="text-emerald-400 font-bold inline-flex items-center space-x-1 group-hover:translate-x-1 transition">
+                      <span>Read Guide</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
                     </span>
                   </div>
-                  <h2 className="text-lg font-bold text-white group-hover:text-emerald-300 transition">
-                    {g.title}
-                  </h2>
-                  <p className="text-xs sm:text-sm text-slate-300 line-clamp-3 leading-relaxed">
-                    {g.tldrAnswer}
-                  </p>
-                </div>
+                </Link>
+              ))}
+            </div>
 
-                <div className="pt-3 border-t border-slate-800 flex items-center justify-between text-xs">
-                  <span className="text-slate-400">
-                    Reviewed by <strong className="text-slate-200">{g.reviewerName || g.authorName}</strong>
-                  </span>
-                  <span className="text-emerald-400 font-bold inline-flex items-center space-x-1 group-hover:translate-x-1 transition">
-                    <span>Read Guide</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-              </Link>
-            ))}
+            {totalPages > 1 && (
+              <div className="flex items-center justify-center gap-2 pt-4">
+                {currentPage > 1 && (
+                  <Link
+                    href={buildFilterHref(activeGeo, activeIntent, searchQuery, currentPage - 1)}
+                    className="px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 hover:border-emerald-500/50 text-xs font-bold text-white"
+                  >
+                    Previous
+                  </Link>
+                )}
+                <span className="px-3 py-2 text-xs font-mono text-slate-400">
+                  {currentPage} / {totalPages}
+                </span>
+                {currentPage < totalPages && (
+                  <Link
+                    href={buildFilterHref(activeGeo, activeIntent, searchQuery, currentPage + 1)}
+                    className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold"
+                  >
+                    Next Page
+                  </Link>
+                )}
+              </div>
+            )}
           </div>
         )}
       </main>

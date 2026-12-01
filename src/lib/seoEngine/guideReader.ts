@@ -412,6 +412,118 @@ function pickNewerGuide(
   return fsTs > dbTs ? fsBundle : dbBundle;
 }
 
+export interface PublishedGuideSummary {
+  slug: string;
+  title: string;
+  metaDesc: string;
+  targetGeo: string;
+  keyword: string;
+  intent: string;
+  clusterRole: string;
+  parentPillarSlug: string | null;
+  tldrAnswer: string;
+  wordCount: number;
+  readingMinutes: number;
+  authorName: string;
+  reviewerName: string | null;
+  pushedLiveAt: string | null;
+  reviewedAt: string | null;
+}
+
+function toSummary(obj: Record<string, any>): PublishedGuideSummary {
+  const pushedLiveAt = obj.pushedLiveAt ? new Date(obj.pushedLiveAt).toISOString() : null;
+  const reviewedAt = obj.reviewedAt ? new Date(obj.reviewedAt).toISOString() : null;
+  return {
+    slug: String(obj.slug),
+    title: String(obj.title || ""),
+    metaDesc: String(obj.metaDesc || ""),
+    targetGeo: String(obj.targetGeo || "GLOBAL"),
+    keyword: String(obj.keyword || ""),
+    intent: String(obj.intent || "COST"),
+    clusterRole: String(obj.clusterRole || "PILLAR"),
+    parentPillarSlug: obj.parentPillarSlug ? String(obj.parentPillarSlug) : null,
+    tldrAnswer: String(obj.tldrAnswer || ""),
+    wordCount: Number(obj.wordCount || 0),
+    readingMinutes: Number(obj.readingMinutes || 25),
+    authorName: String(obj.authorName || "Arjun Mehta"),
+    reviewerName: obj.reviewerName ? String(obj.reviewerName) : null,
+    pushedLiveAt,
+    reviewedAt,
+  };
+}
+
+/**
+ * Lightweight list of all published guides (omits heavy 10k-word sectionsJson/faqJson/contentMarkdown)
+ * so /guides, /sitemap.xml, /feed.xml, and /llms.txt scale cleanly past 1,100+ articles.
+ */
+export async function listPublishedGuideSummaries(geoFilter?: string): Promise<PublishedGuideSummary[]> {
+  const map = new Map<string, PublishedGuideSummary>();
+
+  try {
+    const dir = getGuidesStorageDir();
+    const files = fs.readdirSync(dir).filter((f) => f.endsWith(".json"));
+    for (const file of files) {
+      const raw = fs.readFileSync(path.join(dir, file), "utf8");
+      const parsed = safeParse<Record<string, any> | null>(raw, null);
+      if (parsed && parsed.slug && parsed.status === "PUBLISHED") {
+        map.set(String(parsed.slug), toSummary(parsed));
+      }
+    }
+  } catch {
+    // Graceful skip if directory unavailable
+  }
+
+  try {
+    const dbRows = await prisma.seoPost.findMany({
+      where: { status: "PUBLISHED" },
+      select: {
+        slug: true,
+        title: true,
+        metaDesc: true,
+        targetGeo: true,
+        keyword: true,
+        intent: true,
+        clusterRole: true,
+        parentPillarSlug: true,
+        tldrAnswer: true,
+        wordCount: true,
+        readingMinutes: true,
+        authorName: true,
+        reviewerName: true,
+        pushedLiveAt: true,
+        reviewedAt: true,
+      },
+      orderBy: [{ pushedLiveAt: "desc" }, { updatedAt: "desc" }],
+    });
+    for (const row of dbRows) {
+      const dbSum = toSummary(row);
+      const existingFs = map.get(row.slug);
+      if (!existingFs) {
+        map.set(row.slug, dbSum);
+      } else {
+        const dbTs = new Date(dbSum.pushedLiveAt || dbSum.reviewedAt || 0).getTime();
+        const fsTs = new Date(existingFs.pushedLiveAt || existingFs.reviewedAt || 0).getTime();
+        map.set(row.slug, fsTs > dbTs ? existingFs : dbSum);
+      }
+    }
+  } catch {
+    // Graceful skip on static/edge read
+  }
+
+  let items = Array.from(map.values());
+  if (geoFilter && geoFilter !== "ALL") {
+    items = items.filter((g) => g.targetGeo === geoFilter.toUpperCase());
+  }
+
+  items.sort((a, b) => {
+    const da = new Date(a.pushedLiveAt || a.reviewedAt || 0).getTime();
+    const db = new Date(b.pushedLiveAt || b.reviewedAt || 0).getTime();
+    return db - da;
+  });
+
+  return items;
+}
+
 export async function listPublishedGuides(geoFilter?: string): Promise<GeneratedSeoBundle[]> {
   const map = new Map<string, GeneratedSeoBundle>();
 
@@ -494,7 +606,7 @@ export async function getRelatedClusterGuides(
   current: GeneratedSeoBundle,
   limit = 4
 ): Promise<GeneratedSeoBundle[]> {
-  const all = await listPublishedGuides();
+  const all = await listPublishedGuideSummaries();
   const others = all.filter((g) => g.slug !== current.slug);
   const prioritized = others.sort((a, b) => {
     const scoreA =
@@ -509,5 +621,7 @@ export async function getRelatedClusterGuides(
       (b.targetGeo === current.targetGeo ? 3 : 0);
     return scoreB - scoreA;
   });
-  return prioritized.slice(0, limit);
+  const picked = prioritized.slice(0, limit);
+  const bundles = await Promise.all(picked.map((p) => getPublishedGuideBySlug(p.slug)));
+  return bundles.filter((b): b is GeneratedSeoBundle => Boolean(b));
 }

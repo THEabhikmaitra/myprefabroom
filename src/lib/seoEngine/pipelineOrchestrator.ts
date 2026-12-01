@@ -5,6 +5,12 @@ import { humanizeSectionsWithAi, compileHumanizedPostFields } from "./humanizerP
 import { buildSchemaJsonLd } from "./guideReader";
 import { countWords, scoreSeoPost, slugifySeo } from "./complianceScorer";
 import {
+  buildProfileSpecificContextBlock,
+  buildProfileSpecificFaqs,
+  extractKeywordProfile,
+  KeywordProfile,
+} from "./keywordProfile";
+import {
   LlmRuntimeConfig,
   SeoClusterRole,
   SeoFaqItem,
@@ -195,11 +201,16 @@ function buildAuthorityBlueprint20(keyword: string, geo: SeoGeoTarget): Blueprin
   ];
 }
 
-export function buildClusteredAeoFaqs(keyword: string, catalog: GroundedCatalogSummary): SeoFaqItem[] {
+export function buildClusteredAeoFaqs(
+  keyword: string,
+  catalog: GroundedCatalogSummary,
+  profile?: KeywordProfile
+): SeoFaqItem[] {
   const c20 = catalog.cabin20CostInr.toLocaleString("en-IN");
   const c40 = catalog.cabin40CostInr.toLocaleString("en-IN");
   const canopy = catalog.canopy75CostInr.toLocaleString("en-IN");
   const kdFee = catalog.knockDownAssemblyInr.toLocaleString("en-IN");
+  const profileFaqs = profile ? buildProfileSpecificFaqs(keyword, profile) : [];
   const baseFaqs: SeoFaqItem[] = [
     // Cluster A — General Basics
     { cluster: "A. General Basics", question: `What is ${keyword} and how is it built?`, answer: "A prefabricated modular room is fabricated inside a climate-controlled factory using welded hollow structural steel frames, insulated sandwich wall panels, double-glazed windows, and pre-wired electrical conduits before delivery by trailer or flat-pack assembly." },
@@ -347,14 +358,19 @@ export function buildClusteredAeoFaqs(keyword: string, catalog: GroundedCatalogS
     { cluster: "J. Financing, Taxes & ROI", question: "How can I lock a guaranteed price before booking crane delivery?", answer: "Save your 3D layout on MyPrefabRoom, request verified maker quotes, and verify site access photos before advance transfer." },
   ];
 
-  return [...baseFaqs, ...expandedFaqs];
+  return [...profileFaqs, ...baseFaqs, ...expandedFaqs];
 }
+
+type ProfileContextBundle = ReturnType<typeof buildProfileSpecificContextBlock> & {
+  profile: KeywordProfile;
+};
 
 function renderSectionBodyDeterministically(
   spec: BlueprintSectionSpec,
   keyword: string,
   geo: SeoGeoTarget,
-  catalog: GroundedCatalogSummary
+  catalog: GroundedCatalogSummary,
+  profileCtx?: ProfileContextBundle
 ): string {
   const geoInfo = GEO_LABELS[geo];
   const shell20 = catalog.cabin20CostInr.toLocaleString("en-IN");
@@ -367,7 +383,9 @@ function renderSectionBodyDeterministically(
 
   switch (spec.category) {
     case "INTRO":
-      return `Choosing the right solution for **${keyword}** across ${geoInfo.name} has evolved rapidly over the last three years. Instead of committing 4–8 months to noisy brick masonry, cement curing delays, and spiraling contractor quotes, homeowners, remote professionals, and boutique entrepreneurs increasingly turn to factory-engineered modular rooms. Modern prefabricated steel and PUF-insulated units arrive ready for crane placement in days—or assemble cleanly via knock-down panels on rooftops and tight city lots.\n\nYet searching online exposes a major consumer blind spot: most generic supplier ads quote an artificial "starting shell price" while hiding **crane hire, flat-pack assembly, municipal permit checks, slab load beams, heavy-summer insulation, and tax (GST/VAT)**. Making an informed decision requires understanding both sides of the equation: **which structural specification fits your site** AND **which verified manufacturer delivers transparently to your exact GPS coordinates**.\n\nBefore selecting any vendor or paying a deposit, every buyer should evaluate six essential pillars:\n\n1. **Verified Structural Steel Framing & Cladding:** Confirm hollow-section steel gauge (minimum 2.0mm RHS posts), continuous epoxy anti-rust primer, and sealed polyurethane roof seams rather than flimsy thin backyard sheds.\n2. **True Climate Insulation Envelope:** Bare metal sheets turn unbearable in sun and drip condensation in cold climates; 50mm–75mm high-density PUF + double-glazed toughened glass transforms a metal box into a quiet year-round room.\n3. **Delivery Geometry & Crane Clearances:** A 20ft module requires a flatbed truck turning radius and crane boom overhead freedom; narrow lanes under 12ft or overhanging HT electrical lines require flat-pack knock-down fabrication.\n4. **Structural Roof vs Ground Support:** Setting 1.8 tons on an existing building roof slab without I-beam load spreaders over RCC structural columns risks cracking waterproofing and slabs.\n5. **Regional Zoning & Permit Adherence (${geoInfo.permitBody}):** Knowing permit-exempt footprint limits versus full secondary dwelling approvals avoids costly municipal removal orders.\n6. **Post-Handover Warranty & Repair Terms:** Distinguish between 5–7 year brand-new structural leak warranties versus 1–3 year refurbished coverage.\n\nExplore real-time sizes, finishes, thermal comfort ratings, and live localized pricing inside the [MyPrefabRoom Interactive 3D Configurator](/).`;
+      return `${
+        profileCtx ? `${profileCtx.tldrSpecificLead}${profileCtx.secondaryKeywordsMarkdown}\n\n` : ""
+      }Choosing the right solution for **${keyword}** across ${geoInfo.name} has evolved rapidly over the last three years. Instead of committing 4–8 months to noisy brick masonry, cement curing delays, and spiraling contractor quotes, homeowners, remote professionals, and boutique entrepreneurs increasingly turn to factory-engineered modular rooms. Modern prefabricated steel and PUF-insulated units arrive ready for crane placement in days—or assemble cleanly via knock-down panels on rooftops and tight city lots.\n\nYet searching online exposes a major consumer blind spot: most generic supplier ads quote an artificial "starting shell price" while hiding **crane hire, flat-pack assembly, municipal permit checks, slab load beams, heavy-summer insulation, and tax (GST/VAT)**. Making an informed decision requires understanding both sides of the equation: **which structural specification fits your site** AND **which verified manufacturer delivers transparently to your exact GPS coordinates**.\n\nBefore selecting any vendor or paying a deposit, every buyer should evaluate six essential pillars:\n\n1. **Verified Structural Steel Framing & Cladding:** Confirm hollow-section steel gauge (minimum 2.0mm RHS posts), continuous epoxy anti-rust primer, and sealed polyurethane roof seams rather than flimsy thin backyard sheds.\n2. **True Climate Insulation Envelope:** Bare metal sheets turn unbearable in sun and drip condensation in cold climates; 50mm–75mm high-density PUF + double-glazed toughened glass transforms a metal box into a quiet year-round room.\n3. **Delivery Geometry & Crane Clearances:** A 20ft module requires a flatbed truck turning radius and crane boom overhead freedom; narrow lanes under 12ft or overhanging HT electrical lines require flat-pack knock-down fabrication.\n4. **Structural Roof vs Ground Support:** Setting 1.8 tons on an existing building roof slab without I-beam load spreaders over RCC structural columns risks cracking waterproofing and slabs.\n5. **Regional Zoning & Permit Adherence (${geoInfo.permitBody}):** Knowing permit-exempt footprint limits versus full secondary dwelling approvals avoids costly municipal removal orders.\n6. **Post-Handover Warranty & Repair Terms:** Distinguish between 5–7 year brand-new structural leak warranties versus 1–3 year refurbished coverage.\n\nExplore real-time sizes, finishes, thermal comfort ratings, and live localized pricing inside the [MyPrefabRoom Interactive 3D Configurator](/).`;
 
     case "QUICK_TABLE": {
       const hasLiveVendors = catalog.vendors.length > 0;
@@ -414,7 +432,9 @@ function renderSectionBodyDeterministically(
       return `No single factory or structural package wins for every plot. Match your exact homeowner constraint to the recommended configuration below before requesting itemized quotes:\n\n| Buyer Priority / Site Need | Recommended Module Spec | Delivery Mode | Critical Spec Not to Skip |\n| --- | --- | --- | --- |\n| **Quiet Backyard WFH Studio** | 20ft (160 sq ft) + Acoustic DGU Glass + 1.5T AC | Ready-Built Crane Lift | Min 50mm PUF + dark thermal curtain blackout framing |\n| **Urban Rooftop Extra Bedroom** | 20ft Lightweight + Load-Spread I-Beams | Knock-Down Flat-Pack | **75mm PUF + Sloped Fly-Roof Canopy** (-6 to 9°C drop) |\n| **Narrow Street (<12ft Lane) Plot** | Any 20ft / Joined Multi-Module Kit | Knock-Down Bolted Panels | Check stairwell / alley diagonal width >= 4 ft |\n| **Budget Startup Cafe / Retail Pod** | 20ft Refurbished (-${catalog.refurbDiscountPct}%) + Glass Front | Self-Pickup or Crane | 32A commercial load wiring & grease/water trap plumbing |\n| **Off-Grid Farmhouse / Airbnb Pod** | 40ft or 20ft + Bath Pod + 3kW Solar | Ready-Built Flatbed | Bio-septic tank + 1000L overhead insulated water tank |\n\nYou can click through each layout interactively inside our [3D Modular Studio](/).`;
 
     case "COST":
-      return `Accurate budgeting for **${keyword}** across ${geoInfo.name} requires inspecting every layer between base metal shell pricing and final keys-in-hand installation. Notice how raw India ex-works pricing (**₹${shell20}** for 20ft / **₹${shell40}** for 40ft) compares against North American, UK, and Australian turnkey residential codes where electrical UL/CE compliance, snow/wind engineering stamps, and site concrete footings apply:\n\n| Budget Component | India Grounded Benchmark | US / UK / AU Residential Range | Notes for Buyers |\n| --- | --- | --- | --- |\n| **20ft Insulated Chassis (160 sq ft)** | ₹${shell20} base + ₹${puf50} PUF-50 | $18,000–$32,000 / £14,500–£26,000 / A$24k–A$42k | Code-certified walls, floor & dual-glazed openings |\n| **40ft Studio Module (320 sq ft)** | ₹${shell40} base + finish upgrades | $38,000–$65,000 / £30,000–£48,000 / A$48k–A$72k | Full 1-BHK / ADU plumbing & kitchenette capable |\n| **Heat-Shield 75mm + Sloped Canopy** | ₹${canopy} upgrade | $2,200–$4,200 solar-shade roof | Crucial for top roofs, desert sun & heavy rain drainage |\n| **Transport & Rigging Crane** | ₹${catalog.transportPerKm20ftInr}/km + ₹${craneG} (Ground) / ₹${craneT} (Roof) | $1,200–$4,500 flatbed + boom | Flat-pack assembly saves heavy terrace crane fees (₹${kdFee}) |\n| **Taxes & Compliance Permits** | ${catalog.gstPct}% GST (HSN 9406) | Sales Tax / VAT + municipal permit fee | Ask for full tax invoice + engineer drawing package |\n\n### 9-Point Hidden Costs Audit Before Paying Deposit\n\n| Item | Confirm in Written Quote |\n| --- | --- |\n| **1. Civil Plinth / RCC Pads** | Are 6 precast pedestals or rooftop steel I-beam skids included? |\n| **2. Hydra / Boom Crane Hours** | Who pays overtime if street traffic or power wires delay lifting? |\n| **3. Pilot Vehicle / Night Transit** | Are oversized 40ft width permits included across state borders? |\n| **4. Electrical Mains Trenching** | Does manufacturer include armored cable from main meter + earth pit? |\n| **5. Plumbing Stub-Outs** | Are greywater/septic pipes extended beyond chassis to connect to house drain? |\n| **6. GST / VAT Inclusion** | Are comparison table figures pre-tax or final tax-paid landed estimates? |\n| **7. Waterproof Sealant Warranty** | Written 3–7 year guarantee covering roof perimeter joints & window sill flashing? |\n| **8. Narrow-Gate Knock-Down Labor** | Boarding & local crew food/lodging during 1–2 day on-site bolted assembly? |\n| **9. Return Freight Clause** | Site survey checklist signed before dispatch so crane isn't turned back? |`;
+      return `${
+        profileCtx ? `${profileCtx.budgetRealityMarkdown}\n\n` : ""
+      }Accurate budgeting for **${keyword}** across ${geoInfo.name} requires inspecting every layer between base metal shell pricing and final keys-in-hand installation. Notice how raw India ex-works pricing (**₹${shell20}** for 20ft / **₹${shell40}** for 40ft) compares against North American, UK, and Australian turnkey residential codes where electrical UL/CE compliance, snow/wind engineering stamps, and site concrete footings apply:\n\n| Budget Component | India Grounded Benchmark | US / UK / AU Residential Range | Notes for Buyers |\n| --- | --- | --- | --- |\n| **20ft Insulated Chassis (160 sq ft)** | ₹${shell20} base + ₹${puf50} PUF-50 | $18,000–$32,000 / £14,500–£26,000 / A$24k–A$42k | Code-certified walls, floor & dual-glazed openings |\n| **40ft Studio Module (320 sq ft)** | ₹${shell40} base + finish upgrades | $38,000–$65,000 / £30,000–£48,000 / A$48k–A$72k | Full 1-BHK / ADU plumbing & kitchenette capable |\n| **Heat-Shield 75mm + Sloped Canopy** | ₹${canopy} upgrade | $2,200–$4,200 solar-shade roof | Crucial for top roofs, desert sun & heavy rain drainage |\n| **Transport & Rigging Crane** | ₹${catalog.transportPerKm20ftInr}/km + ₹${craneG} (Ground) / ₹${craneT} (Roof) | $1,200–$4,500 flatbed + boom | Flat-pack assembly saves heavy terrace crane fees (₹${kdFee}) |\n| **Taxes & Compliance Permits** | ${catalog.gstPct}% GST (HSN 9406) | Sales Tax / VAT + municipal permit fee | Ask for full tax invoice + engineer drawing package |\n\n### 9-Point Hidden Costs Audit Before Paying Deposit\n\n| Item | Confirm in Written Quote |\n| --- | --- |\n| **1. Civil Plinth / RCC Pads** | Are 6 precast pedestals or rooftop steel I-beam skids included? |\n| **2. Hydra / Boom Crane Hours** | Who pays overtime if street traffic or power wires delay lifting? |\n| **3. Pilot Vehicle / Night Transit** | Are oversized 40ft width permits included across state borders? |\n| **4. Electrical Mains Trenching** | Does manufacturer include armored cable from main meter + earth pit? |\n| **5. Plumbing Stub-Outs** | Are greywater/septic pipes extended beyond chassis to connect to house drain? |\n| **6. GST / VAT Inclusion** | Are comparison table figures pre-tax or final tax-paid landed estimates? |\n| **7. Waterproof Sealant Warranty** | Written 3–7 year guarantee covering roof perimeter joints & window sill flashing? |\n| **8. Narrow-Gate Knock-Down Labor** | Boarding & local crew food/lodging during 1–2 day on-site bolted assembly? |\n| **9. Return Freight Clause** | Site survey checklist signed before dispatch so crane isn't turned back? |`;
 
     case "PRODUCTS": {
       const zoneLabel = (zone: string) => {
@@ -438,7 +458,9 @@ function renderSectionBodyDeterministically(
     }
 
     case "PLANNING":
-      return `Unlike rigid single-layout sheds, modern modular planning prioritizes human proportions, ergonomic daylighting, and clear structural sightlines. Inside a standard 2.44m (8ft) wide cabin, placing furniture thoughtfully decides whether the space feels spacious or claustrophobic.\n\n### Core Spatial & 3D Preview Guidelines\n\n- **Daylight Cross-Ventilation:** Anchor large sliding glass patio doors on the shaded north or garden-facing elevation while offsetting dual panoramic casement windows on adjacent walls for passive cross-breeze without afternoon solar glare.\n- **360° Interior Walkthrough Validation:** Never approve a layout strictly from an exterior isometric render. Switch into **Look Inside (First-Person 360° Mode)** inside the [3D Configurator](/) to inspect desk depth, wardrobe swing clearance, ceiling LED light spread, and split-AC airflow height before fabrication.\n- **Important Digital Preview Caveat (YMYL):** Architectural 3D visualizations demonstrate layout proportions, solar glare angles, and hardware placement—they are **design tools, not stamped permit blueprints**. Final structural member dimensions and electrical wiring schematics must always be issued on your chosen manufacturer's signed shop drawings.`;
+      return `${
+        profileCtx ? `${profileCtx.engineeringChapterMarkdown}\n\n` : ""
+      }Unlike rigid single-layout sheds, modern modular planning prioritizes human proportions, ergonomic daylighting, and clear structural sightlines. Inside a standard 2.44m (8ft) wide cabin, placing furniture thoughtfully decides whether the space feels spacious or claustrophobic.\n\n### Core Spatial & 3D Preview Guidelines\n\n- **Daylight Cross-Ventilation:** Anchor large sliding glass patio doors on the shaded north or garden-facing elevation while offsetting dual panoramic casement windows on adjacent walls for passive cross-breeze without afternoon solar glare.\n- **360° Interior Walkthrough Validation:** Never approve a layout strictly from an exterior isometric render. Switch into **Look Inside (First-Person 360° Mode)** inside the [3D Configurator](/) to inspect desk depth, wardrobe swing clearance, ceiling LED light spread, and split-AC airflow height before fabrication.\n- **Important Digital Preview Caveat (YMYL):** Architectural 3D visualizations demonstrate layout proportions, solar glare angles, and hardware placement—they are **design tools, not stamped permit blueprints**. Final structural member dimensions and electrical wiring schematics must always be issued on your chosen manufacturer's signed shop drawings.`;
 
     case "SPECIALISTS":
       return `Knowing which licensed specialist handles each stage prevents dangerous compliance mistakes—especially on urban terraces, plumbed ADUs, and off-grid builds.\n\n| Professional Role | Primary Responsibility | When Mandatory |\n| --- | --- | --- |\n| **Modular Factory Fabricator** | Chassis fabrication, PUF cladding, glazed openings, pre-wiring, leak test | Every build — produces structural module |\n| **Structural / Civil Engineer** | Evaluates RCC slab live-load limits (2.0 kN/m²), column I-beam skids & wind anchoring | Mandatory for rooftop terraces, 2-story stacked pods & high-wind coastal/seismic zones |\n| **Licensed Electrician** | Armored mains trenching, earthing pits, RCCB protection & Part P / NEC sign-off | Mandatory for ALL powered offices, AC installations & commercial shops |\n| **Municipal / Planning Consultant** | Verifies setbacks, Class E / ADU rules & utility sewer hookup filings | Whenever unit exceeds permit-exempt area or includes kitchen/bath plumbing |\n| **Certified Crane Rigger** | Sweeps street width, assesses overhead HT wires & lifts with spreader bars | Mandatory for crane-set Ready-Built placements over fences or buildings |`;
@@ -462,7 +484,9 @@ function renderSectionBodyDeterministically(
       return `Treat a modular steel room with light predictable maintenance and it routinely outlasts conventional timber garden outbuildings by decades.\n\n| Service Interval | Inspection & Maintenance Action | Estimated Annual Effort |\n| --- | --- | --- |\n| **Every 6 Months (Pre/Post Rain/Snow)** | Clear leaf debris along roof gutters & sloped canopy air-gap channels; clear AC condensate line | 20 minutes DIY |\n| **Every 12 Months** | Lubricate sliding glass tracks, door hinges & EPDM rubber weatherstrips; inspect plinth drainage clearance | 45 minutes DIY |\n| **Every 3–4 Years** | Inspect external polyurethane window perimeter beads; re-seal hairline UV cracks on roof flashings | Minimal sealant tube cost |\n| **Every 5 Years** | Touch up exterior marine epoxy primer along bottom corner castings & salt-air exposed frame joints | Low-cost paint touch-up |\n| **Relocation / Resale** | Disconnect mains isolator plug cleanly; book Hydra crane lift on corner ISO pads | Retains strong resale value |`;
 
     case "GEO_HUBS":
-      return `Regional geography shapes both **transportation line-item pricing** and **climate engineering priorities** across ${geoInfo.name}:\n\n- **Dense Metro Cores (Mumbai, Delhi NCR, Bengaluru, London, NYC Metro):** Narrow residential lanes, apartment parking limits, and municipal daylight-right / Class E height bounds make **Knock-Down Flat-Pack kits (<2.5m height near boundary)** and **acoustic double-glazed glass** top priorities.\n- **High-Heat / Arid Zones (Rajasthan, Pune/Deccan, Texas, Arizona, UAE, Outback AU):** Daytime radiant roof loads dominate utility bills—**75mm PUF + elevated Sloped Cool Canopy** plus north-facing sliding glass cuts cooling consumption cleanly.\n- **Coastal Humid Zones (Kerala, Goa, Florida, Sydney, Auckland):** High salt-spray corrosion accelerates mild steel pitting—insist on hot-dip galvanized or epoxy zinc-rich marine coatings + sealed stainless fasteners.\n- **Suburban Sprawls & Regional Hub Yards:** Ordering within **50–150 km** of verified manufacturer yards (${catalog.vendors.map((v) => v.city).join(", ") || "major industrial hubs"}) minimizes per-km flatbed haulage while enabling pre-dispatch factory walkthrough inspections.`;
+      return `${
+        profileCtx ? `${profileCtx.regionalChapterMarkdown}\n\n` : ""
+      }Regional geography shapes both **transportation line-item pricing** and **climate engineering priorities** across ${geoInfo.name}:\n\n- **Dense Metro Cores (Mumbai, Delhi NCR, Bengaluru, London, NYC Metro):** Narrow residential lanes, apartment parking limits, and municipal daylight-right / Class E height bounds make **Knock-Down Flat-Pack kits (<2.5m height near boundary)** and **acoustic double-glazed glass** top priorities.\n- **High-Heat / Arid Zones (Rajasthan, Pune/Deccan, Texas, Arizona, UAE, Outback AU):** Daytime radiant roof loads dominate utility bills—**75mm PUF + elevated Sloped Cool Canopy** plus north-facing sliding glass cuts cooling consumption cleanly.\n- **Coastal Humid Zones (Kerala, Goa, Florida, Sydney, Auckland):** High salt-spray corrosion accelerates mild steel pitting—insist on hot-dip galvanized or epoxy zinc-rich marine coatings + sealed stainless fasteners.\n- **Suburban Sprawls & Regional Hub Yards:** Ordering within **50–150 km** of verified manufacturer yards (${catalog.vendors.map((v) => v.city).join(", ") || "major industrial hubs"}) minimizes per-km flatbed haulage while enabling pre-dispatch factory walkthrough inspections.`;
 
     case "CHECKLIST":
       return `Bring this 6-category checklist to every phone call or factory visit before transferring an advance:\n\n1. **Credentials:** Valid business GSTIN/license, factory yard street address, verified sample photos of *this workshop's* actual past work.\n2. **Treatment & Layout Planning:** Exact interior clear height, door clearance vs sofa/bed sizes, pre-cut AC drain sleeves, 3D model check.\n3. **Materials & Insulation:** Written steel RHS section thickness (mm), PUF foam thickness & density, floor board water-resistance spec.\n4. **Financial Breakdown:** Written quote separating ex-works shell, insulation add-on, taxes/GST, transport per km, and crane/flat-pack assembly.\n5. **Site Safety & Loads:** Confirmation of rooftop slab I-beam spreaders or level plinth count + dedicated RCCB electrical trip safety.\n6. **Aftercare & Repairs:** Explicit warranty certificate covering weld/roof leaks & response timeline if a seal needs touch-up.\n\n### 9 Red Flags That Mean Walk Away Immediately\n\n- Guaranteeing "no permit needed anywhere" without checking lot setbacks or terrace structural load.\n- Refusing to disclose steel section gauge (mm) or insulation core type in writing.\n- Quoting suspiciously cheap lump sums without inspecting gate road width or overhead power wires.\n- Pressuring 80% upfront cash payment without milestone weld/factory inspection photos.\n- Passing off repainted rusted second-hand marine containers as brand-new living modules.`;
@@ -487,6 +511,7 @@ export async function generateFullSeoArticle(params: {
   clusterRole?: SeoClusterRole;
   parentPillarSlug?: string | null;
   linkedPresetCode?: string | null;
+  secondaryKeywords?: string[];
   minWords?: number;
   authorName?: string;
   authorRole?: string;
@@ -494,8 +519,10 @@ export async function generateFullSeoArticle(params: {
   skipLlmHumanize?: boolean;
 }): Promise<{ postId: string; slug: string; wordCount: number; engineUsed: string; scoreTotal: number }> {
   const keyword = params.keyword.trim();
-  const targetGeo: SeoGeoTarget = params.targetGeo || "GLOBAL";
-  const intent: SeoIntentType = params.intent || "COST";
+  const profile = extractKeywordProfile(keyword, params.targetGeo, params.secondaryKeywords || []);
+  const profileCtx = { ...buildProfileSpecificContextBlock(profile), profile };
+  const targetGeo: SeoGeoTarget = params.targetGeo || profile.inferredGeo || "GLOBAL";
+  const intent: SeoIntentType = params.intent || profile.inferredIntent || "COST";
   const clusterRole: SeoClusterRole = params.clusterRole || "PILLAR";
   const parentPillarSlug = params.parentPillarSlug || null;
   const minWords = Math.max(5000, Number(params.minWords) || 8500);
@@ -509,12 +536,14 @@ export async function generateFullSeoArticle(params: {
 
   const groundFactBlock = [
     `VERIFIED CATALOG & PARTNER BENCHMARKS (${catalog.verifiedDate} — DO NOT INVENT FAKE VENDORS OR FAKE RATINGS):`,
+    `- Specific Topic Profile: ${profile.styleDisplayName} in ${profile.regionLabel}${profile.stateSpec ? ` (${profile.stateSpec.climateZone}, ${profile.stateSpec.snowOrWindSpec})` : ""}`,
     `- Verified Partner Count: ${catalog.vendorCount} (${catalog.vendors.map((v) => `${v.companyName} in ${v.city} ₹${v.cabin20PriceInr}/20ft ${v.warrantyYears}yr`).join("; ")})`,
     `- Base Units: 20ft (160 sq ft) ex-works ₹${catalog.cabin20CostInr.toLocaleString("en-IN")} | 40ft (320 sq ft) ₹${catalog.cabin40CostInr.toLocaleString("en-IN")}`,
     `- ${catalog.currencyGuide}`,
     `- Upgrades: PUF-50mm ₹${catalog.puf50CostInr} | PUF-75mm + Sloped Canopy ₹${catalog.canopy75CostInr} (6-9°C drop)`,
     `- Logistics: Crane Ground ₹${catalog.craneGroundInr} | Terrace ₹${catalog.craneTerraceInr} | Per-km ₹${catalog.transportPerKm20ftInr} | Knock-Down assembly ₹${catalog.knockDownAssemblyInr}`,
     `- Used Stock: Factory Refurbished -${catalog.refurbDiscountPct}% | Used WWT -${catalog.usedWwtDiscountPct}%`,
+    ...(profile.secondaryKeywords.length > 0 ? [`- Related Variant Terms to Cover Naturally: ${profile.secondaryKeywords.slice(0, 6).join(", ")}`] : []),
   ].join("\n");
 
   const enginesUsed = new Set<string>();
@@ -532,10 +561,10 @@ export async function generateFullSeoArticle(params: {
   );
   enginesUsed.add(archRes.engineUsed);
 
-  let title = `${keyword.replace(/\b\w/g, (c) => c.toUpperCase())} (${new Date().getFullYear()} Authority Guide)`;
+  let title = `${keyword.replace(/\b\w/g, (c) => c.toUpperCase())}${profile.stateSpec ? ` (${profile.stateSpec.name} Guide)` : ` (${new Date().getFullYear()} Authority Guide)`}`;
   let metaTitle = title.slice(0, 62);
-  let metaDesc = `Compare verified prefab makers, turnkey prices, permits, terrace structural rules, crane vs flat-pack costs for ${keyword}. Design live in 3D.`.slice(0, 158);
-  let tldrAnswer = `${keyword.replace(/^\w/, (c) => c.toUpperCase())} starts around ₹${(catalog.cabin20CostInr + 65000).toLocaleString("en-IN")} turnkey in India ($18,000–$32,000 US, £14,500–£26,000 UK, A$24,000–A$42,000 AU) for an insulated 160 sq ft room. Final cost depends on verified fabricator location, rooftop structural I-beams, 75mm PUF cool canopy, crane vs flat-pack access, and local municipal permits.`;
+  let metaDesc = `Compare ${profile.styleDisplayName.toLowerCase()} costs in ${profile.regionLabel}, local ${profile.stateSpec?.abbr || targetGeo} permits, crane/flat-pack delivery & 3D layouts for ${keyword}.`.slice(0, 158);
+  let tldrAnswer = `${profileCtx.tldrSpecificLead} Always separate factory unit fabrication cost from concrete plinth/frost footings, telescopic crane vs flat-pack access, insulation R-values, and municipal inspection permits.`;
 
   if (archRes.ok) {
     try {
@@ -557,7 +586,7 @@ export async function generateFullSeoArticle(params: {
     blueprint,
     concurrency,
     async (spec, i) => {
-      const deterministicCore = renderSectionBodyDeterministically(spec, keyword, targetGeo, catalog);
+      const deterministicCore = renderSectionBodyDeterministically(spec, keyword, targetGeo, catalog, profileCtx);
       let secBody = "";
       const shouldEnrichWithLlm =
         params.llmConfig?.provider !== "deterministic" &&
@@ -603,7 +632,7 @@ Write 450-650 words in clean Markdown (H3s + concrete comparison bullets/tables 
   );
 
   // Build 50+ Clustered AEO/GEO Questions
-  const faqs = buildClusteredAeoFaqs(keyword, catalog);
+  const faqs = buildClusteredAeoFaqs(keyword, catalog, profile);
 
   // Measure prose words only (excluding FAQs) with +450 buffer before humanization trims bloat
   const countAuditProse = (s: string) =>
@@ -763,7 +792,7 @@ Write 450-650 words in clean Markdown (H3s + concrete comparison bullets/tables 
       reviewerCreds: defaultReviewerCreds,
       reviewedAt: defaultReviewedAt,
       scoreJson: JSON.stringify(finalScore),
-      linkedPresetCode: params.linkedPresetCode || "terrace-room",
+      linkedPresetCode: params.linkedPresetCode || profile.linkedPresetCode || "terrace-room",
       pushTarget: JSON.stringify({ engines: Array.from(enginesUsed), sections: compiled.sections.length }),
     },
     create: {
@@ -795,7 +824,7 @@ Write 450-650 words in clean Markdown (H3s + concrete comparison bullets/tables 
       reviewerCreds: defaultReviewerCreds,
       reviewedAt: defaultReviewedAt,
       scoreJson: JSON.stringify(finalScore),
-      linkedPresetCode: params.linkedPresetCode || "terrace-room",
+      linkedPresetCode: params.linkedPresetCode || profile.linkedPresetCode || "terrace-room",
       pushTarget: JSON.stringify({ engines: Array.from(enginesUsed), schemaGraphCount: schema["@graph"].length }),
     },
   });

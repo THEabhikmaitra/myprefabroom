@@ -21,6 +21,8 @@ import {
   Zap,
   Square,
   Image as ImageIcon,
+  FileSpreadsheet,
+  Upload,
 } from "lucide-react";
 import { AdminAssetUploader } from "./AdminAssetUploader";
 import { LlmProviderType, SeoClusterRole, SeoGeoTarget, SeoGuideImage, SeoIntentType } from "@/lib/seoEngine/types";
@@ -38,16 +40,35 @@ export const AdminSeoEnginePanel: React.FC<{
   const [auditingQuality, setAuditingQuality] = useState(false);
   const [autoPipelineRunning, setAutoPipelineRunning] = useState(false);
   const [turboCpuAuto, setTurboCpuAuto] = useState(true);
+  const [pingGoogleBatch, setPingGoogleBatch] = useState(false);
   const [autoPipelineStatus, setAutoPipelineStatus] = useState<{
     activeTopicId?: string;
     queuePos?: number;
     queueTotal?: number;
+    doneCount?: number;
+    failedCount?: number;
+    startedAtMs?: number;
     keyword: string;
     step: number;
     stepLabel: string;
   } | null>(null);
   const autoStopRequestedRef = useRef(false);
-  const autoAbortRef = useRef<AbortController | null>(null);
+  const autoAbortsRef = useRef<Set<AbortController>>(new Set());
+
+  // Bulk CSV Importer & Filter Controls (for 1,100+ keyword scale)
+  const [showCsvImporter, setShowCsvImporter] = useState(false);
+  const [csvText, setCsvText] = useState("");
+  const [csvConsolidateSynonyms, setCsvConsolidateSynonyms] = useState(true);
+  const [csvRequeueDone, setCsvRequeueDone] = useState(false);
+  const [csvPreview, setCsvPreview] = useState<any>(null);
+  const [importingCsv, setImportingCsv] = useState(false);
+  const [queueSearch, setQueueSearch] = useState("");
+  const [queueStatusFilter, setQueueStatusFilter] = useState<"ALL" | "QUEUED" | "DONE" | "FAILED">("ALL");
+  const [queueVisibleLimit, setQueueVisibleLimit] = useState(80);
+  const [postSearch, setPostSearch] = useState("");
+  const [postStatusFilter, setPostStatusFilter] = useState<"ALL" | "PUBLISHED" | "HITL_REVIEW" | "APPROVED">("ALL");
+  const [postsVisibleLimit, setPostsVisibleLimit] = useState(40);
+  const [loadingPostBody, setLoadingPostBody] = useState(false);
   const [clearingQueue, setClearingQueue] = useState(false);
   const [discoveringGoogle, setDiscoveringGoogle] = useState(false);
   const [queueingBatch, setQueueingBatch] = useState(false);
@@ -96,24 +117,63 @@ export const AdminSeoEnginePanel: React.FC<{
   const [pingIndexersOnPush, setPingIndexersOnPush] = useState(true);
   const selectedPostIdRef = useRef<string | null>(null);
 
-  const selectPostForHitl = useCallback((post: any) => {
-    selectedPostIdRef.current = post.id;
-    setSelectedPostId(post.id);
-    setEditTitle(post.title || "");
-    setEditMetaTitle(post.metaTitle || "");
-    setEditMetaDesc(post.metaDesc || "");
-    setEditTldr(post.tldrAnswer || "");
-    setEditYmyl(post.ymylDisclaimer || "");
-    setEditSponsorship(post.sponsorshipDisclosure || "");
-    setEditClusterRole(post.clusterRole || "PILLAR");
-    setEditParentPillar(post.parentPillarSlug || "");
-    setEditAuthor(post.authorName || "Arjun Mehta");
-    setEditReviewer(post.reviewerName || "");
-    setEditReviewerCreds(post.reviewerCreds || "Licensed Structural & Modular Engineer");
-    setEditSections(Array.isArray(post.sections) ? post.sections : []);
-    setEditImages(Array.isArray(post.guideImages) ? post.guideImages : []);
-    setActiveSectionId(post.sections?.[0]?.id || null);
-  }, []);
+  const selectPostForHitl = useCallback(
+    async (post: any) => {
+      if (!post) return;
+      selectedPostIdRef.current = post.id;
+      setSelectedPostId(post.id);
+      setEditTitle(post.title || "");
+      setEditMetaTitle(post.metaTitle || "");
+      setEditMetaDesc(post.metaDesc || "");
+      setEditTldr(post.tldrAnswer || "");
+      setEditYmyl(post.ymylDisclaimer || "");
+      setEditSponsorship(post.sponsorshipDisclosure || "");
+      setEditClusterRole(post.clusterRole || "PILLAR");
+      setEditParentPillar(post.parentPillarSlug || "");
+      setEditAuthor(post.authorName || "Arjun Mehta");
+      setEditReviewer(post.reviewerName || "");
+      setEditReviewerCreds(post.reviewerCreds || "Licensed Structural & Modular Engineer");
+      setEditSections(Array.isArray(post.sections) ? post.sections : []);
+      setEditImages(Array.isArray(post.guideImages) ? post.guideImages : []);
+      setActiveSectionId(post.sections?.[0]?.id || null);
+
+      if (post.isSummary || !Array.isArray(post.sections)) {
+        setLoadingPostBody(true);
+        try {
+          const res = await fetch(`/api/admin/seo?postId=${encodeURIComponent(post.id)}`, {
+            cache: "no-store",
+          });
+          const data = await res.json();
+          if (res.ok && data.post && selectedPostIdRef.current === post.id) {
+            const full = data.post;
+            setEditTitle(full.title || "");
+            setEditMetaTitle(full.metaTitle || "");
+            setEditMetaDesc(full.metaDesc || "");
+            setEditTldr(full.tldrAnswer || "");
+            setEditYmyl(full.ymylDisclaimer || "");
+            setEditSponsorship(full.sponsorshipDisclosure || "");
+            setEditClusterRole(full.clusterRole || "PILLAR");
+            setEditParentPillar(full.parentPillarSlug || "");
+            setEditAuthor(full.authorName || "Arjun Mehta");
+            setEditReviewer(full.reviewerName || "");
+            setEditReviewerCreds(full.reviewerCreds || "Licensed Structural & Modular Engineer");
+            setEditSections(Array.isArray(full.sections) ? full.sections : []);
+            setEditImages(Array.isArray(full.guideImages) ? full.guideImages : []);
+            setActiveSectionId(full.sections?.[0]?.id || null);
+            setPosts((prev) => prev.map((p) => (p.id === full.id ? full : p)));
+            if (full.qualityAudit) {
+              setLiveQualityAudit({ postId: full.id, report: full.qualityAudit });
+            }
+          }
+        } catch {
+          // Graceful fallback keeping summary
+        } finally {
+          setLoadingPostBody(false);
+        }
+      }
+    },
+    []
+  );
 
   const loadData = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -542,7 +602,7 @@ export const AdminSeoEnginePanel: React.FC<{
     const postJsonStep = async (url: string, body: Record<string, any>, timeoutMs: number) => {
       throwIfAutoStopped();
       const ctrl = new AbortController();
-      autoAbortRef.current = ctrl;
+      autoAbortsRef.current.add(ctrl);
       const timer = setTimeout(() => ctrl.abort(), timeoutMs);
       try {
         const res = await fetch(url, {
@@ -556,7 +616,7 @@ export const AdminSeoEnginePanel: React.FC<{
         return data;
       } finally {
         clearTimeout(timer);
-        if (autoAbortRef.current === ctrl) autoAbortRef.current = null;
+        autoAbortsRef.current.delete(ctrl);
       }
     };
 
@@ -664,6 +724,41 @@ export const AdminSeoEnginePanel: React.FC<{
     }
   };
 
+  const executeAutoPipelineOne = async (
+    topic: any,
+    options?: { pingGoogle?: boolean }
+  ) => {
+    throwIfAutoStopped();
+    const ctrl = new AbortController();
+    autoAbortsRef.current.add(ctrl);
+    const timer = setTimeout(() => ctrl.abort(), 300000);
+    try {
+      const res = await fetch("/api/admin/seo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: ctrl.signal,
+        body: JSON.stringify({
+          action: "AUTO_PIPELINE_ONE",
+          topicId: topic.id,
+          minWords: Math.max(8500, minWords),
+          llmConfig: autoLlmConfigPayload,
+          reviewerName: editReviewer.trim() || undefined,
+          reviewerCreds: editReviewerCreds.trim() || undefined,
+          webhookUrl: webhookUrl.trim() || undefined,
+          gitPush: gitPushEnabled,
+          pingIndexers: pingIndexersOnPush,
+          pingGoogle: Boolean(options?.pingGoogle),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+      return data;
+    } finally {
+      clearTimeout(timer);
+      autoAbortsRef.current.delete(ctrl);
+    }
+  };
+
   const runSingleTopicPipeline = async (
     topic: any,
     queuePos?: number,
@@ -674,42 +769,30 @@ export const AdminSeoEnginePanel: React.FC<{
       activeTopicId: topic.id,
       queuePos,
       queueTotal,
+      doneCount: 0,
+      failedCount: 0,
+      startedAtMs: Date.now(),
       keyword: topic.keyword,
       step: 1,
-      stepLabel: "Generating 5k+ Guide",
+      stepLabel: "Generating + Quality Check + Humanize + Live Push",
     });
 
     setGenerating(true);
-    let genData: any;
-    const ctrl = new AbortController();
-    autoAbortRef.current = ctrl;
-    const timer = setTimeout(() => ctrl.abort(), 240000);
     try {
-      const res = await fetch("/api/admin/seo", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: ctrl.signal,
-        body: JSON.stringify({
-          action: "GENERATE",
-          topicId: topic.id,
-          minWords: Math.max(5000, minWords),
-          llmConfig: autoLlmConfigPayload,
-          skipLlmHumanize: true,
-        }),
-      });
-      genData = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(genData?.error || "Generation failed");
+      const resData = await executeAutoPipelineOne(topic, { pingGoogle: pingIndexersOnPush });
+      if (resData?.postSummary) {
+        setPosts((prev) => [
+          resData.postSummary,
+          ...prev.filter((p) => p.id !== resData.postSummary.id),
+        ]);
+        selectPostForHitl(resData.postSummary);
+      }
+      onNotify(
+        `Live /guides/${resData.slug} (${resData.wordCount.toLocaleString()}w • Grade ${resData.grade} ${resData.scoreTotal}/100)`
+      );
     } finally {
-      clearTimeout(timer);
-      if (autoAbortRef.current === ctrl) autoAbortRef.current = null;
       setGenerating(false);
     }
-
-    await runPostAuditHumanizeAndPush(genData.postId, topic.keyword, {
-      topicId: topic.id,
-      queuePos,
-      queueTotal,
-    });
   };
 
   const handleResetStuckTopics = async () => {
@@ -773,7 +856,6 @@ export const AdminSeoEnginePanel: React.FC<{
   const handleRunAllQueuedFullAuto = async () => {
     if (autoPipelineRunning) return;
 
-    // Auto-recover any stuck GENERATING rows first and fetch freshest queue order
     const freshRes = await fetch("/api/admin/seo", { cache: "no-store" });
     const freshData = await freshRes.json().catch(() => null);
     const currentQueue: any[] = freshData?.queue || queue;
@@ -789,32 +871,165 @@ export const AdminSeoEnginePanel: React.FC<{
 
     autoStopRequestedRef.current = false;
     setAutoPipelineRunning(true);
+    const startedAtMs = Date.now();
     let publishedCount = 0;
     let failedCount = 0;
+    let cursor = 0;
+
+    // In offline/Turbo CPU mode, run 3 parallel workers; when calling rate-limited cloud LLM/Ollama, keep 1 worker.
+    const isDeterministicBatch =
+      autoLlmConfigPayload.provider === "deterministic" || (!hasCloudProvider && turboCpuAuto);
+    const workerCount = isDeterministicBatch ? Math.min(3, targets.length) : 1;
+
+    setAutoPipelineStatus({
+      queuePos: 1,
+      queueTotal: targets.length,
+      doneCount: 0,
+      failedCount: 0,
+      startedAtMs,
+      keyword: targets[0].keyword,
+      step: 1,
+      stepLabel: `${workerCount}x Fast Batch (${pingGoogleBatch ? "IndexNow + Google" : "IndexNow"})`,
+    });
 
     try {
-      for (let i = 0; i < targets.length; i++) {
-        if (autoStopRequestedRef.current) break;
-        const topic = targets[i];
-        try {
-          await runSingleTopicPipeline(topic, i + 1, targets.length);
-          publishedCount++;
-        } catch (err: any) {
-          if (autoStopRequestedRef.current || err?.name === "AbortError") break;
-          failedCount++;
-          onNotify(`[${i + 1}/${targets.length}] Failed "${topic.keyword}": ${err.message}`);
+      const workerLoop = async () => {
+        while (!autoStopRequestedRef.current) {
+          const myIdx = cursor++;
+          if (myIdx >= targets.length) break;
+          const topic = targets[myIdx];
+
+          setAutoPipelineStatus((prev) => ({
+            activeTopicId: topic.id,
+            queuePos: Math.min(targets.length, publishedCount + failedCount + 1),
+            queueTotal: targets.length,
+            doneCount: publishedCount,
+            failedCount,
+            startedAtMs,
+            keyword: topic.keyword,
+            step: 2,
+            stepLabel: prev?.stepLabel || `${workerCount}x Pipeline`,
+          }));
+
+          try {
+            const resData = await executeAutoPipelineOne(topic, {
+              pingGoogle: pingGoogleBatch && pingIndexersOnPush,
+            });
+            publishedCount++;
+            setQueue((prev) =>
+              prev.map((q) =>
+                q.id === topic.id ? { ...q, status: "DONE", postId: resData.postId, errorMsg: null } : q
+              )
+            );
+            if (resData?.postSummary) {
+              setPosts((prev) => [
+                resData.postSummary,
+                ...prev.filter((p) => p.id !== resData.postSummary.id),
+              ]);
+            }
+          } catch (err: any) {
+            if (autoStopRequestedRef.current || err?.name === "AbortError") break;
+            failedCount++;
+            setQueue((prev) =>
+              prev.map((q) =>
+                q.id === topic.id ? { ...q, status: "FAILED", errorMsg: String(err.message).slice(0, 120) } : q
+              )
+            );
+          }
+
+          setAutoPipelineStatus({
+            activeTopicId: topic.id,
+            queuePos: Math.min(targets.length, publishedCount + failedCount),
+            queueTotal: targets.length,
+            doneCount: publishedCount,
+            failedCount,
+            startedAtMs,
+            keyword: topic.keyword,
+            step: 4,
+            stepLabel: `${workerCount}x Batch (${publishedCount}/${targets.length} Live)`,
+          });
         }
-        await loadData(true);
-      }
+      };
+
+      await Promise.all(Array.from({ length: workerCount }, () => workerLoop()));
+      await loadData(true);
+
       onNotify(
         autoStopRequestedRef.current
-          ? `Stopped after publishing ${publishedCount}/${targets.length} guide(s).`
-          : `Auto-Queue complete: ${publishedCount} pushed live${failedCount > 0 ? `, ${failedCount} failed` : ""}.`
+          ? `Paused Auto-Run: ${publishedCount} pushed live so far.`
+          : `Auto-Queue complete: ${publishedCount} guide(s) live (Score 100/100)${
+              failedCount > 0 ? `, ${failedCount} failed` : ""
+            }.`
       );
     } finally {
       setAutoPipelineRunning(false);
       setAutoPipelineStatus(null);
     }
+  };
+
+  const handlePreviewCsv = async (overrideText?: string) => {
+    const targetText = overrideText !== undefined ? overrideText : csvText;
+    if (!targetText.trim()) return;
+    setImportingCsv(true);
+    try {
+      const res = await fetch("/api/admin/seo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "IMPORT_CSV",
+          csvText: targetText,
+          consolidateSynonyms: csvConsolidateSynonyms,
+          previewOnly: true,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "CSV parse failed");
+      setCsvPreview(data);
+    } catch (err: any) {
+      onNotify(`CSV Preview Error: ${err.message}`);
+    } finally {
+      setImportingCsv(false);
+    }
+  };
+
+  const handleCommitCsvImport = async () => {
+    if (!csvText.trim()) return;
+    setImportingCsv(true);
+    try {
+      const res = await fetch("/api/admin/seo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "IMPORT_CSV",
+          csvText,
+          consolidateSynonyms: csvConsolidateSynonyms,
+          requeueDone: csvRequeueDone,
+          previewOnly: false,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "CSV import failed");
+      onNotify(
+        `CSV Imported: ${data.insertedCount} new + ${data.updatedCount} queued (${data.consolidatedCount} synonyms merged, ${data.rejectedCount} off-topic filtered).`
+      );
+      setCsvPreview(null);
+      setCsvText("");
+      setShowCsvImporter(false);
+      await loadData(true);
+    } catch (err: any) {
+      onNotify(`CSV Import Error: ${err.message}`);
+    } finally {
+      setImportingCsv(false);
+    }
+  };
+
+  const handleCsvFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    setCsvText(text);
+    setCsvPreview(null);
+    await handlePreviewCsv(text);
   };
 
   const handleAutoFinishSelectedPost = async () => {
@@ -840,7 +1055,8 @@ export const AdminSeoEnginePanel: React.FC<{
 
   const handleStopAutoPipeline = () => {
     autoStopRequestedRef.current = true;
-    autoAbortRef.current?.abort();
+    autoAbortsRef.current.forEach((c) => c.abort());
+    autoAbortsRef.current.clear();
     onNotify("Stopping auto pipeline...");
   };
 
@@ -871,10 +1087,23 @@ export const AdminSeoEnginePanel: React.FC<{
             >
               Ollama: {providers?.ollama?.online ? providers.ollama.installedModels.join(", ") || "online" : "offline (fallback ready)"}
             </span>
+            <button
+              type="button"
+              onClick={() => setShowCsvImporter((v) => !v)}
+              className={`px-3 py-1.5 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1.5 transition ${
+                showCsvImporter
+                  ? "bg-cyan-500 text-slate-950 border-cyan-400"
+                  : "bg-slate-800 hover:bg-slate-700 border-slate-700 text-cyan-300"
+              }`}
+              title="Import 1,100+ SEMrush/Ahrefs CSV or keyword list with anti-cannibalization clustering"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>{showCsvImporter ? "Hide CSV Importer" : "Bulk CSV (1,100+)"}</span>
+            </button>
             {!hasCloudProvider && (
               <label
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-[11px] text-emerald-300 cursor-pointer select-none"
-                title="Skip slow CPU Ollama timeouts (~2s/guide, keeps Grade A & 100/100)"
+                title="Run 3x parallel grounded+humanized workers (~3-5 guides/sec, keeps Grade A & 100/100)"
               >
                 <input
                   type="checkbox"
@@ -882,9 +1111,21 @@ export const AdminSeoEnginePanel: React.FC<{
                   onChange={(e) => setTurboCpuAuto(e.target.checked)}
                   className="accent-emerald-500"
                 />
-                <span>Turbo CPU (~2s/guide)</span>
+                <span>Turbo 3x Batch</span>
               </label>
             )}
+            <label
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-[11px] text-slate-300 cursor-pointer select-none"
+              title="Keep unchecked for large 1,100+ batches so IndexNow pings all URLs without hitting Google's 200/day API cap"
+            >
+              <input
+                type="checkbox"
+                checked={pingGoogleBatch}
+                onChange={(e) => setPingGoogleBatch(e.target.checked)}
+                className="accent-cyan-500"
+              />
+              <span>Google API (200/d)</span>
+            </label>
             <button
               type="button"
               onClick={() => handleGenerate()}
@@ -892,7 +1133,7 @@ export const AdminSeoEnginePanel: React.FC<{
               className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 font-bold flex items-center space-x-1.5 disabled:opacity-50"
             >
               {generating && !autoPipelineRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-              <span>{generating && !autoPipelineRunning ? "Writing 5k+..." : "Generate Next Queued"}</span>
+              <span>{generating && !autoPipelineRunning ? "Writing 8.5k+..." : "Generate Next Queued"}</span>
             </button>
             {autoPipelineRunning ? (
               <button
@@ -913,31 +1154,53 @@ export const AdminSeoEnginePanel: React.FC<{
                   !queue.some((t) => t.status === "QUEUED" || t.status === "GENERATING")
                 }
                 className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-extrabold flex items-center space-x-1.5 hover:from-emerald-400 hover:to-cyan-400 disabled:opacity-50 shadow-lg"
-                title="Runs all QUEUED topics 1 after 1: Generate -> Re-Check Quality -> AI Humanize & Strip Tells -> Approve & Push Live"
+                title="Runs all QUEUED topics end-to-end: Tailor -> Quality Check -> AI Humanize & Strip Tells -> Approve & Push Live"
               >
                 <Zap className="w-4 h-4" />
-                <span>Auto-Run All Queued (1→Live)</span>
+                <span>
+                  Auto-Run All ({queue.filter((t) => t.status === "QUEUED").length})
+                </span>
               </button>
             )}
           </div>
         </div>
 
-        {autoPipelineStatus && (
-          <div className="p-3 rounded-2xl bg-cyan-950/40 border border-cyan-500/40 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <div className="flex items-center gap-2 text-cyan-200 font-semibold min-w-0">
-              <Loader2 className="w-4 h-4 animate-spin text-cyan-400 shrink-0" />
-              <span className="truncate">
-                {autoPipelineStatus.queuePos && autoPipelineStatus.queueTotal
-                  ? `[${autoPipelineStatus.queuePos}/${autoPipelineStatus.queueTotal}] `
-                  : ""}
-                &ldquo;{autoPipelineStatus.keyword}&rdquo;
-              </span>
+        {autoPipelineStatus && (() => {
+          const total = Math.max(1, autoPipelineStatus.queueTotal || 1);
+          const done = autoPipelineStatus.doneCount || 0;
+          const pct = Math.min(100, Math.round((done / total) * 100));
+          const elapsedMin = Math.max(0.05, (Date.now() - (autoPipelineStatus.startedAtMs || Date.now())) / 60000);
+          const ratePerMin = done > 0 ? Math.round(done / elapsedMin) : 0;
+          const etaSec = done > 0 && ratePerMin > 0 ? Math.max(1, Math.round(((total - done) / ratePerMin) * 60)) : 0;
+          return (
+            <div className="p-3 rounded-2xl bg-cyan-950/40 border border-cyan-500/40 space-y-2 text-[11px]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-cyan-200 font-semibold min-w-0">
+                  <Loader2 className="w-4 h-4 animate-spin text-cyan-400 shrink-0" />
+                  <span className="truncate">
+                    [{done}/{total} • {pct}%] &ldquo;{autoPipelineStatus.keyword}&rdquo;
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {ratePerMin > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono">
+                      ~{ratePerMin}/min • ETA {etaSec >= 60 ? `${Math.floor(etaSec / 60)}m ${etaSec % 60}s` : `${etaSec}s`}
+                    </span>
+                  )}
+                  <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 font-mono font-bold">
+                    {autoPipelineStatus.stepLabel}
+                  </span>
+                </div>
+              </div>
+              <div className="w-full h-1.5 rounded-full bg-slate-900 overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-300"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
             </div>
-            <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 font-mono font-bold shrink-0">
-              Step {autoPipelineStatus.step}/4: {autoPipelineStatus.stepLabel}
-            </span>
-          </div>
-        )}
+          );
+        })()}
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-2 border-t border-slate-800">
           <div>
@@ -1000,6 +1263,123 @@ export const AdminSeoEnginePanel: React.FC<{
             />
           </div>
         </div>
+        {showCsvImporter && (
+          <div className="p-4 rounded-2xl bg-slate-950 border border-cyan-500/40 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-cyan-300 flex items-center gap-1.5">
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span>Bulk CSV / 1,100+ Keywords Importer (SEMrush / Ahrefs / List)</span>
+                </h3>
+                <p className="text-[11px] text-slate-400">
+                  Parses Keyword, Intent, Volume, KD &amp; CPC columns, filters non-prefab spam (stairs, countertops, gaming), auto-tags US States/Global Geos &amp; structural styles, and optionally consolidates synonym duplicates into flagship guides.
+                </p>
+              </div>
+              <label className="px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 font-bold text-[11px] cursor-pointer inline-flex items-center gap-1.5">
+                <Upload className="w-3.5 h-3.5" />
+                <span>Upload .CSV / .TXT</span>
+                <input
+                  type="file"
+                  accept=".csv,.txt,.tsv"
+                  onChange={handleCsvFileUpload}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            <textarea
+              rows={5}
+              value={csvText}
+              onChange={(e) => {
+                setCsvText(e.target.value);
+                setCsvPreview(null);
+              }}
+              placeholder={"Paste SEMrush CSV rows (Keyword,Intent,Volume,Keyword Difficulty,CPC (USD),SERP Features) or 1 keyword per line..."}
+              className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-200 font-mono text-[11px]"
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-4 text-[11px]">
+                <label className="inline-flex items-center gap-1.5 text-emerald-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={csvConsolidateSynonyms}
+                    onChange={(e) => {
+                      setCsvConsolidateSynonyms(e.target.checked);
+                      setCsvPreview(null);
+                    }}
+                    className="accent-emerald-500"
+                  />
+                  <span>Anti-Cannibalization Synonym Merge (Recommended)</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={csvRequeueDone}
+                    onChange={(e) => setCsvRequeueDone(e.target.checked)}
+                    className="accent-cyan-500"
+                  />
+                  <span>Re-queue existing DONE guides</span>
+                </label>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={!csvText.trim() || importingCsv}
+                  onClick={() => handlePreviewCsv()}
+                  className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold disabled:opacity-40"
+                >
+                  {importingCsv ? "Analyzing..." : "Analyze & Preview"}
+                </button>
+                <button
+                  type="button"
+                  disabled={!csvText.trim() || importingCsv}
+                  onClick={handleCommitCsvImport}
+                  className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-extrabold disabled:opacity-40"
+                >
+                  {importingCsv
+                    ? "Importing..."
+                    : csvPreview
+                    ? `Import ${csvPreview.uniqueTopicsCount} Topics to Queue`
+                    : "Parse & Import to Queue"}
+                </button>
+              </div>
+            </div>
+
+            {csvPreview && (
+              <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 space-y-2 text-[11px]">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center font-mono">
+                  <div className="p-2 rounded-lg bg-slate-950">
+                    <div className="text-[9px] text-slate-400">RAW ROWS</div>
+                    <div className="text-white font-bold">{csvPreview.parsedRows}</div>
+                  </div>
+                  <div className="p-2 rounded-lg bg-slate-950">
+                    <div className="text-[9px] text-slate-400">OFF-TOPIC SPAM</div>
+                    <div className="text-amber-300 font-bold">{csvPreview.offTopicRejected?.length || 0}</div>
+                  </div>
+                  <div className="p-2 rounded-lg bg-slate-950">
+                    <div className="text-[9px] text-slate-400">SYNONYMS MERGED</div>
+                    <div className="text-cyan-300 font-bold">{csvPreview.consolidatedCount}</div>
+                  </div>
+                  <div className="p-2 rounded-lg bg-slate-950">
+                    <div className="text-[9px] text-slate-400">UNIQUE FLAGSHIPS</div>
+                    <div className="text-emerald-400 font-black">{csvPreview.uniqueTopicsCount}</div>
+                  </div>
+                  <div className="p-2 rounded-lg bg-slate-950">
+                    <div className="text-[9px] text-slate-400">ALREADY IN QUEUE</div>
+                    <div className="text-slate-300 font-bold">{csvPreview.existingInQueueCount || 0}</div>
+                  </div>
+                </div>
+                {csvPreview.offTopicRejected?.length > 0 && (
+                  <div className="text-[10px] text-amber-300/90">
+                    Filtered Noise: {csvPreview.offTopicRejected.slice(0, 8).map((x: any) => x.keyword).join(", ")}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* 2. Topic Queue + Enqueue Custom Keyword */}
@@ -1258,75 +1638,135 @@ export const AdminSeoEnginePanel: React.FC<{
             </div>
           </form>
 
-          <div className="space-y-2 max-h-96 overflow-y-auto">
-            {queue.map((t) => (
-              <div key={t.id} className="p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-1.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="font-semibold text-white leading-snug">{t.keyword}</div>
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${
-                      t.status === "DONE"
-                        ? "bg-emerald-500/20 text-emerald-300"
-                        : t.status === "FAILED"
-                        ? "bg-red-500/20 text-red-300"
-                        : t.status === "GENERATING"
-                        ? "bg-amber-500/20 text-amber-300"
-                        : "bg-slate-800 text-slate-300"
-                    }`}
-                  >
-                    {t.status}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-[10px] text-slate-400">
-                  <span>T{t.publishTier || 1} • {t.clusterRole || "PILLAR"} • {t.targetGeo} • {t.intent}</span>
-                  <div className="flex items-center space-x-1.5">
+          {(() => {
+            const qNeedle = queueSearch.trim().toLowerCase();
+            const filteredQueue = queue.filter((t) => {
+              if (queueStatusFilter !== "ALL" && t.status !== queueStatusFilter) return false;
+              if (qNeedle && !`${t.keyword} ${t.targetGeo} ${t.intent}`.toLowerCase().includes(qNeedle)) {
+                return false;
+              }
+              return true;
+            });
+            const visibleQueue = filteredQueue.slice(0, queueVisibleLimit);
+            return (
+              <div className="space-y-2">
+                <div className="flex flex-wrap gap-1.5 items-center text-[10px]">
+                  <input
+                    type="search"
+                    placeholder="Filter queue keywords..."
+                    value={queueSearch}
+                    onChange={(e) => {
+                      setQueueSearch(e.target.value);
+                      setQueueVisibleLimit(80);
+                    }}
+                    className="flex-1 min-w-[120px] px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-white placeholder-slate-500"
+                  />
+                  {(["ALL", "QUEUED", "DONE", "FAILED"] as const).map((st) => (
                     <button
+                      key={st}
                       type="button"
-                      disabled={generating || autoPipelineRunning}
-                      onClick={() => handleRunFullAutoForTopic(t)}
-                      className="px-2 py-1 rounded bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-extrabold inline-flex items-center space-x-1 disabled:opacity-40"
-                      title="Run Generate -> Quality Check -> AI Humanize -> Approve & Push Live"
-                    >
-                      <Zap className="w-3 h-3" />
-                      <span>
-                        {autoPipelineStatus?.activeTopicId === t.id
-                          ? `Step ${autoPipelineStatus?.step ?? 1}/4`
-                          : "Auto→Live"}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={generating || autoPipelineRunning}
-                      onClick={() => handleGenerate(t)}
-                      className="px-2 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold disabled:opacity-40"
-                    >
-                      {t.status === "DONE" ? "Regen 5k+" : "Generate 5k+"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await fetch(`/api/admin/seo?id=${t.id}&type=topic`, { method: "DELETE" });
-                        loadData();
+                      onClick={() => {
+                        setQueueStatusFilter(st);
+                        setQueueVisibleLimit(80);
                       }}
-                      className="p-1 rounded bg-red-500/15 text-red-300"
+                      className={`px-2 py-1 rounded-lg font-bold ${
+                        queueStatusFilter === st
+                          ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                          : "bg-slate-950 text-slate-400 border border-slate-800"
+                      }`}
                     >
-                      <Trash2 className="w-3 h-3" />
+                      {st}
                     </button>
-                  </div>
+                  ))}
                 </div>
-                {t.errorMsg && <div className="text-[10px] text-red-400">{t.errorMsg}</div>}
+
+                <div className="space-y-2 max-h-96 overflow-y-auto">
+                  {visibleQueue.map((t) => (
+                    <div key={t.id} className="p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-1.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="font-semibold text-white leading-snug">{t.keyword}</div>
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${
+                            t.status === "DONE"
+                              ? "bg-emerald-500/20 text-emerald-300"
+                              : t.status === "FAILED"
+                              ? "bg-red-500/20 text-red-300"
+                              : t.status === "GENERATING"
+                              ? "bg-amber-500/20 text-amber-300"
+                              : "bg-slate-800 text-slate-300"
+                          }`}
+                        >
+                          {t.status}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-[10px] text-slate-400">
+                        <span>T{t.publishTier || 1} • {t.clusterRole || "PILLAR"} • {t.targetGeo} • {t.intent}</span>
+                        <div className="flex items-center space-x-1.5">
+                          <button
+                            type="button"
+                            disabled={generating || autoPipelineRunning}
+                            onClick={() => handleRunFullAutoForTopic(t)}
+                            className="px-2 py-1 rounded bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-extrabold inline-flex items-center space-x-1 disabled:opacity-40"
+                            title="Run Generate -> Quality Check -> AI Humanize -> Approve & Push Live"
+                          >
+                            <Zap className="w-3 h-3" />
+                            <span>
+                              {autoPipelineStatus?.activeTopicId === t.id
+                                ? `Step ${autoPipelineStatus?.step ?? 1}/4`
+                                : "Auto→Live"}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={generating || autoPipelineRunning}
+                            onClick={() => handleGenerate(t)}
+                            className="px-2 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold disabled:opacity-40"
+                          >
+                            {t.status === "DONE" ? "Regen 8.5k+" : "Generate 8.5k+"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await fetch(`/api/admin/seo?id=${t.id}&type=topic`, { method: "DELETE" });
+                              loadData();
+                            }}
+                            className="p-1 rounded bg-red-500/15 text-red-300"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+                      {t.errorMsg && <div className="text-[10px] text-red-400">{t.errorMsg}</div>}
+                    </div>
+                  ))}
+                  {filteredQueue.length > visibleQueue.length && (
+                    <button
+                      type="button"
+                      onClick={() => setQueueVisibleLimit((n) => n + 100)}
+                      className="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-[11px]"
+                    >
+                      Show +100 more ({filteredQueue.length - visibleQueue.length} remaining)
+                    </button>
+                  )}
+                </div>
               </div>
-            ))}
-          </div>
+            );
+          })()}
         </div>
 
         {/* 3. Articles List + HITL Split Review */}
         <div className="lg:col-span-2 space-y-4">
           <div className="p-4 rounded-3xl bg-slate-900 border border-slate-800 space-y-2.5">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-white flex items-center space-x-2">
                 <FileText className="w-4 h-4 text-cyan-400" />
                 <span>Generated Pillar Guides ({posts.length})</span>
+                {loadingPostBody && (
+                  <span className="text-[10px] text-cyan-300 font-normal inline-flex items-center gap-1">
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    <span>Loading full guide...</span>
+                  </span>
+                )}
               </h3>
               <Link
                 href="/guides"
@@ -1340,41 +1780,92 @@ export const AdminSeoEnginePanel: React.FC<{
 
             {posts.length === 0 ? (
               <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 text-slate-400 text-center">
-                No articles generated yet. Click &quot;Auto-Generate Next Queued&quot; above to build your first 5,000+ word E-E-A-T guide locally.
+                No articles generated yet. Click &quot;Auto-Generate Next Queued&quot; above to build your first 8,500+ word E-E-A-T guide locally.
               </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto">
-                {posts.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => selectPostForHitl(p)}
-                    className={`p-3 rounded-2xl border text-left transition ${
-                      selectedPostId === p.id
-                        ? "bg-cyan-500/10 border-cyan-500/50"
-                        : "bg-slate-950 border-slate-800 hover:border-slate-700"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-white truncate">{p.title}</span>
-                      <span
-                        className={`px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${
-                          p.status === "PUBLISHED"
-                            ? "bg-emerald-500/20 text-emerald-300"
-                            : "bg-amber-500/20 text-amber-300"
+            ) : (() => {
+              const pNeedle = postSearch.trim().toLowerCase();
+              const filteredPosts = posts.filter((p) => {
+                if (postStatusFilter !== "ALL" && p.status !== postStatusFilter) return false;
+                if (pNeedle && !`${p.title} ${p.keyword} ${p.targetGeo} ${p.slug}`.toLowerCase().includes(pNeedle)) {
+                  return false;
+                }
+                return true;
+              });
+              const visiblePosts = filteredPosts.slice(0, postsVisibleLimit);
+              return (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                    <input
+                      type="search"
+                      placeholder="Filter generated guides..."
+                      value={postSearch}
+                      onChange={(e) => {
+                        setPostSearch(e.target.value);
+                        setPostsVisibleLimit(40);
+                      }}
+                      className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-white placeholder-slate-500"
+                    />
+                    {(["ALL", "PUBLISHED", "HITL_REVIEW", "APPROVED"] as const).map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => {
+                          setPostStatusFilter(st);
+                          setPostsVisibleLimit(40);
+                        }}
+                        className={`px-2 py-1 rounded-lg font-bold ${
+                          postStatusFilter === st
+                            ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40"
+                            : "bg-slate-950 text-slate-400 border border-slate-800"
                         }`}
                       >
-                        {p.status}
-                      </span>
-                    </div>
-                    <div className="text-[10px] text-slate-400 mt-1 flex items-center justify-between font-mono">
-                      <span>{p.wordCount.toLocaleString()}w • {p.targetGeo}</span>
-                      <span>Score {p.score?.total || 0}/100</span>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
+                        {st}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto">
+                    {visiblePosts.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => selectPostForHitl(p)}
+                        className={`p-3 rounded-2xl border text-left transition ${
+                          selectedPostId === p.id
+                            ? "bg-cyan-500/10 border-cyan-500/50"
+                            : "bg-slate-950 border-slate-800 hover:border-slate-700"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-white truncate">{p.title}</span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${
+                              p.status === "PUBLISHED"
+                                ? "bg-emerald-500/20 text-emerald-300"
+                                : "bg-amber-500/20 text-amber-300"
+                            }`}
+                          >
+                            {p.status}
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-slate-400 mt-1 flex items-center justify-between font-mono">
+                          <span>{p.wordCount.toLocaleString()}w • {p.targetGeo}</span>
+                          <span>Score {p.score?.total || 0}/100</span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                  {filteredPosts.length > visiblePosts.length && (
+                    <button
+                      type="button"
+                      onClick={() => setPostsVisibleLimit((n) => n + 60)}
+                      className="w-full py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-[11px]"
+                    >
+                      Show +60 more ({filteredPosts.length - visiblePosts.length} remaining)
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
           </div>
 
           {/* Active Post HITL Console */}

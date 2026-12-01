@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { NextRequest, NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireRole, logAdminAction } from "@/lib/authGuard";
 import { detectLlmProviders, generateWithBestLlm, isLocalSeoEngineAllowed } from "@/lib/seoEngine/llmRouter";
@@ -12,6 +12,9 @@ import {
   buildSupplementalSection,
   generateFullSeoArticle,
 } from "@/lib/seoEngine/pipelineOrchestrator";
+import { parseAndClusterKeywordCsv, parseTopicNotesMetadata } from "@/lib/seoEngine/csvKeywordImporter";
+import { extractKeywordProfile } from "@/lib/seoEngine/keywordProfile";
+import { pushApprovedPostToLive } from "@/lib/seoEngine/livePublisher";
 import { loadGroundedCatalog } from "@/lib/seoEngine/catalogGrounder";
 import { countWords, scoreSeoPost, slugifySeo } from "@/lib/seoEngine/complianceScorer";
 import { getGuidesStorageDir, mapDbPostToBundle } from "@/lib/seoEngine/guideReader";
@@ -96,15 +99,207 @@ async function upsertTopicQueueEntry(input: Record<string, any>) {
       parentPillarSlug: input.parentPillarSlug ? String(input.parentPillarSlug).trim() : null,
       publishTier: Number(input.publishTier) || 1,
       priority: Number(input.priority) || 80,
-      notes: input.linkedPresetCode || input.notes || "terrace-room",
+      notes: input.notes || input.linkedPresetCode || "terrace-room",
     },
   });
 }
 
-export async function GET() {
+async function humanizeAndUpgradePostRow(
+  row: any,
+  overrides?: {
+    title?: string;
+    metaTitle?: string;
+    metaDesc?: string;
+    tldrAnswer?: string;
+    sections?: SeoSectionBlock[];
+    reviewerName?: string;
+    reviewerCreds?: string;
+  },
+  llmConfig?: any
+) {
+  const bundle = mapDbPostToBundle(row);
+  const rawSections: SeoSectionBlock[] = Array.isArray(overrides?.sections)
+    ? [...overrides.sections]
+    : [...bundle.sections];
+  const catalog = await loadGroundedCatalog((row.targetGeo as SeoGeoTarget) || "GLOBAL");
+  const profile = extractKeywordProfile(bundle.keyword, (row.targetGeo as SeoGeoTarget) || "GLOBAL");
+
+  const draftTldr = typeof overrides?.tldrAnswer === "string" ? overrides.tldrAnswer : bundle.tldrAnswer;
+  const requiredProseFloor = 8500;
+  const targetPreHumanizeFloor = requiredProseFloor + 450;
+  const countAuditProse = (s: string) =>
+    String(s || "")
+      .replace(/[#>*`|_\[\]()]/g, " ")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean).length;
+  const countProse = (secs: SeoSectionBlock[]) =>
+    countAuditProse([draftTldr, ...secs.map((s) => `## ${s.heading}\n\n${s.markdown}`)].join("\n\n"));
+
+  let extraIdx = 1;
+  while (countProse(rawSections) < targetPreHumanizeFloor && extraIdx <= 6) {
+    const sup = await buildSupplementalSection({
+      index: rawSections.length + extraIdx,
+      keyword: bundle.keyword,
+      targetGeo: (row.targetGeo as SeoGeoTarget) || "GLOBAL",
+      catalog,
+      llmConfig,
+      skipLlm: true,
+    });
+    rawSections.push(sup.section);
+    extraIdx++;
+  }
+
+  let humanPass = await humanizeSectionsWithAi(rawSections, {
+    keyword: bundle.keyword,
+    llmConfig,
+  });
+
+  const mergedFaqs = [...(bundle.faqs || [])];
+  if (mergedFaqs.length < 100) {
+    const seenQ = new Set(mergedFaqs.map((f) => f.question.trim().toLowerCase()));
+    for (const f of buildClusteredAeoFaqs(bundle.keyword, catalog, profile)) {
+      if (mergedFaqs.length >= 104) break;
+      if (!seenQ.has(f.question.trim().toLowerCase())) {
+        seenQ.add(f.question.trim().toLowerCase());
+        mergedFaqs.push(f);
+      }
+    }
+  }
+  const nextVendors = (bundle.vendors || []).length >= 3 ? bundle.vendors : catalog.vendors;
+  const nextCitations =
+    (bundle.citations || []).length >= 4 ? bundle.citations : catalog.authoritativeCitations;
+  const nextKeyStats = (bundle.keyStats || []).length >= 6 ? bundle.keyStats : catalog.keyStats;
+  const nextReviewerName =
+    overrides?.reviewerName?.trim() || row.reviewerName || "Dr. Priya Nair";
+  const nextReviewerCreds =
+    overrides?.reviewerCreds?.trim() ||
+    row.reviewerCreds ||
+    "Licensed Structural & Modular Reviewer (PE)";
+  const nextReviewedAt = row.reviewedAt || new Date();
+
+  const titleVal = typeof overrides?.title === "string" ? overrides.title : bundle.title;
+  const metaTitleVal = typeof overrides?.metaTitle === "string" ? overrides.metaTitle : bundle.metaTitle;
+  const metaDescVal = typeof overrides?.metaDesc === "string" ? overrides.metaDesc : bundle.metaDesc;
+
+  let compiled = compileHumanizedPostFields({
+    title: titleVal,
+    metaTitle: metaTitleVal,
+    metaDesc: metaDescVal,
+    tldrAnswer: draftTldr,
+    sections: humanPass.sections,
+    faqs: mergedFaqs,
+    keyStats: nextKeyStats,
+    targetGeo: row.targetGeo,
+    vendorCount: nextVendors.length,
+    avgWarrantyYears: catalog.avgWarrantyYears,
+  });
+
+  while (
+    countAuditProse(`${compiled.tldrAnswer}\n\n${compiled.contentMarkdown}`) < requiredProseFloor &&
+    extraIdx <= 10
+  ) {
+    const sup = await buildSupplementalSection({
+      index: humanPass.sections.length + extraIdx,
+      keyword: bundle.keyword,
+      targetGeo: (row.targetGeo as SeoGeoTarget) || "GLOBAL",
+      catalog,
+      llmConfig: { provider: "deterministic" },
+      skipLlm: true,
+    });
+    extraIdx++;
+    humanPass = await humanizeSectionsWithAi([...humanPass.sections, sup.section], {
+      keyword: bundle.keyword,
+      llmConfig: { provider: "deterministic" },
+    });
+    compiled = compileHumanizedPostFields({
+      title: titleVal,
+      metaTitle: metaTitleVal,
+      metaDesc: metaDescVal,
+      tldrAnswer: draftTldr,
+      sections: humanPass.sections,
+      faqs: mergedFaqs,
+      keyStats: nextKeyStats,
+      targetGeo: row.targetGeo,
+      vendorCount: nextVendors.length,
+      avgWarrantyYears: catalog.avgWarrantyYears,
+    });
+  }
+
+  const score = scoreSeoPost({
+    title: compiled.title,
+    slug: row.slug,
+    metaTitle: compiled.metaTitle,
+    metaDesc: compiled.metaDesc,
+    keyword: row.keyword,
+    tldrAnswer: compiled.tldrAnswer,
+    contentMarkdown: compiled.contentMarkdown,
+    faqs: compiled.faqs,
+    keyStats: compiled.keyStats,
+    citations: nextCitations,
+    vendors: nextVendors,
+    ymylDisclaimer: row.ymylDisclaimer,
+    sponsorshipDisclosure: row.sponsorshipDisclosure,
+    authorName: row.authorName,
+    reviewerName: nextReviewerName,
+  });
+
+  const updatedRow = await prisma.seoPost.update({
+    where: { id: row.id },
+    data: {
+      title: compiled.title,
+      metaTitle: compiled.metaTitle,
+      metaDesc: compiled.metaDesc,
+      tldrAnswer: compiled.tldrAnswer,
+      sectionsJson: JSON.stringify(compiled.sections),
+      faqJson: JSON.stringify(compiled.faqs),
+      keyStatsJson: JSON.stringify(compiled.keyStats),
+      citationsJson: JSON.stringify(nextCitations),
+      vendorSnapshotJson: JSON.stringify(nextVendors),
+      reviewerName: nextReviewerName,
+      reviewerCreds: nextReviewerCreds,
+      reviewedAt: nextReviewedAt,
+      contentMarkdown: compiled.contentMarkdown,
+      wordCount: score.wordCount,
+      readingMinutes: Math.max(20, Math.round(score.wordCount / 220)),
+      scoreJson: JSON.stringify(score),
+    },
+  });
+
+  const updatedBundle = mapDbPostToBundle(updatedRow);
+  syncPublishedGuideFileAndCache(updatedRow);
+  const qualityAudit = auditSeoPostQuality(updatedBundle);
+
+  return {
+    engineUsed: humanPass.engineUsed,
+    updatedRow,
+    updatedBundle,
+    qualityAudit,
+    score,
+  };
+}
+
+export async function GET(req: NextRequest) {
   try {
     const auth = await requireRole(["ADMIN"]);
     if (auth.error) return auth.error;
+
+    const url = new URL(req.url);
+    const singlePostId = url.searchParams.get("postId");
+    if (singlePostId) {
+      const row = await prisma.seoPost.findUnique({ where: { id: singlePostId } });
+      if (!row) return NextResponse.json({ error: "Post not found" }, { status: 404 });
+      const bundle = mapDbPostToBundle(row);
+      return NextResponse.json({
+        post: {
+          id: row.id,
+          ...bundle,
+          qualityAudit: auditSeoPostQuality(bundle),
+          updatedAt: row.updatedAt.toISOString(),
+          isSummary: false,
+        },
+      });
+    }
 
     // Auto-recover topics left stuck in GENERATING (>3 min old) after server restart/abort
     const staleCutoff = new Date(Date.now() - 3 * 60 * 1000);
@@ -144,17 +339,63 @@ export async function GET() {
       prisma.seoTopicQueue.findMany({
         orderBy: [{ status: "asc" }, { publishTier: "asc" }, { priority: "desc" }, { createdAt: "desc" }],
       }),
-      prisma.seoPost.findMany({ orderBy: [{ updatedAt: "desc" }] }),
+      prisma.seoPost.findMany({
+        orderBy: [{ updatedAt: "desc" }],
+        select: {
+          id: true,
+          slug: true,
+          title: true,
+          metaTitle: true,
+          metaDesc: true,
+          targetGeo: true,
+          keyword: true,
+          intent: true,
+          clusterRole: true,
+          parentPillarSlug: true,
+          status: true,
+          wordCount: true,
+          readingMinutes: true,
+          authorName: true,
+          reviewerName: true,
+          reviewerCreds: true,
+          reviewedAt: true,
+          pushedLiveAt: true,
+          updatedAt: true,
+          scoreJson: true,
+        },
+      }),
       detectLlmProviders(),
     ]);
 
     const posts = postRows.map((row) => {
-      const bundle = mapDbPostToBundle(row);
+      let score: any = { total: 0, wordCount: row.wordCount, wordFloorOk: row.wordCount >= 5000 };
+      try {
+        score = JSON.parse(row.scoreJson || "{}");
+      } catch {
+        // default lightweight score
+      }
       return {
         id: row.id,
-        ...bundle,
-        qualityAudit: auditSeoPostQuality(bundle),
+        slug: row.slug,
+        title: row.title,
+        metaTitle: row.metaTitle,
+        metaDesc: row.metaDesc,
+        targetGeo: row.targetGeo,
+        keyword: row.keyword,
+        intent: row.intent,
+        clusterRole: row.clusterRole || "PILLAR",
+        parentPillarSlug: row.parentPillarSlug || null,
+        status: row.status,
+        wordCount: row.wordCount,
+        readingMinutes: row.readingMinutes,
+        authorName: row.authorName,
+        reviewerName: row.reviewerName,
+        reviewerCreds: row.reviewerCreds,
+        reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
+        pushedLiveAt: row.pushedLiveAt ? row.pushedLiveAt.toISOString() : null,
+        score,
         updatedAt: row.updatedAt.toISOString(),
+        isSummary: true,
       };
     });
 
@@ -188,7 +429,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Select at least one topic to queue." }, { status: 400 });
       }
       const saved = [];
-      for (const entry of items.slice(0, 30)) {
+      for (const entry of items.slice(0, 150)) {
         if (String(entry?.keyword || "").trim()) {
           saved.push(await upsertTopicQueueEntry(entry));
         }
@@ -197,6 +438,127 @@ export async function POST(req: NextRequest) {
         added: saved.length,
       });
       return NextResponse.json({ success: true, count: saved.length, topics: saved });
+    }
+
+    if (action === "IMPORT_CSV") {
+      const csvText = String(body.csvText || "");
+      if (!csvText.trim()) {
+        return NextResponse.json({ error: "Paste keywords or upload a CSV file first." }, { status: 400 });
+      }
+      const consolidateSynonyms = body.consolidateSynonyms !== false;
+      const defaultGeo = body.defaultGeo ? (String(body.defaultGeo).toUpperCase() as SeoGeoTarget) : undefined;
+      const requeueDone = Boolean(body.requeueDone);
+
+      const existingQueue = await prisma.seoTopicQueue.findMany({
+        select: { slug: true, status: true, postId: true },
+      });
+      const existingStatusBySlug = new Map(existingQueue.map((q) => [q.slug, q.status]));
+
+      const parsed = parseAndClusterKeywordCsv(csvText, {
+        consolidateSynonyms,
+        defaultGeo,
+      });
+
+      if (parsed.topics.length === 0) {
+        return NextResponse.json(
+          {
+            error: "No valid prefab/modular room keywords found after filtering off-topic noise.",
+            rejectedCount: parsed.offTopicRejected.length,
+          },
+          { status: 400 }
+        );
+      }
+
+      if (body.previewOnly) {
+        return NextResponse.json({
+          success: true,
+          previewOnly: true,
+          ...parsed,
+          topics: parsed.topics.slice(0, 250),
+          existingInQueueCount: parsed.topics.filter((t) => existingStatusBySlug.has(t.slug)).length,
+        });
+      }
+
+      // Clear previous QUEUE_CLEARED marker if seeding fresh bulk CSV
+      await prisma.adminAuditLog.deleteMany({ where: { action: "SEO_QUEUE_CLEARED" } });
+
+      let insertedCount = 0;
+      let updatedCount = 0;
+      let skippedDoneCount = 0;
+
+      const CHUNK_SIZE = 25;
+      for (let i = 0; i < parsed.topics.length; i += CHUNK_SIZE) {
+        const chunk = parsed.topics.slice(i, i + CHUNK_SIZE);
+        await Promise.all(
+          chunk.map(async (t) => {
+            const existingStatus = existingStatusBySlug.get(t.slug);
+            if (!existingStatus) {
+              insertedCount++;
+              return prisma.seoTopicQueue.create({
+                data: {
+                  keyword: t.keyword,
+                  slug: t.slug,
+                  targetGeo: t.targetGeo,
+                  intent: t.intent,
+                  clusterRole: t.clusterRole,
+                  parentPillarSlug: t.parentPillarSlug,
+                  publishTier: t.publishTier,
+                  priority: t.priority,
+                  notes: t.notes,
+                  status: "QUEUED",
+                },
+              });
+            }
+            if (existingStatus === "DONE" && !requeueDone) {
+              skippedDoneCount++;
+              return prisma.seoTopicQueue.update({
+                where: { slug: t.slug },
+                data: { notes: t.notes, priority: t.priority, publishTier: t.publishTier },
+              });
+            }
+            updatedCount++;
+            return prisma.seoTopicQueue.update({
+              where: { slug: t.slug },
+              data: {
+                keyword: t.keyword,
+                targetGeo: t.targetGeo,
+                intent: t.intent,
+                clusterRole: t.clusterRole,
+                parentPillarSlug: t.parentPillarSlug,
+                publishTier: t.publishTier,
+                priority: t.priority,
+                notes: t.notes,
+                status: "QUEUED",
+                errorMsg: null,
+              },
+            });
+          })
+        );
+      }
+
+      await logAdminAction(auth.actor.id, "SEO_IMPORT_CSV", "SeoTopicQueue", undefined, {
+        totalLines: parsed.totalLines,
+        validRows: parsed.validRows,
+        rejectedCount: parsed.offTopicRejected.length,
+        uniqueTopicsCount: parsed.uniqueTopicsCount,
+        consolidatedCount: parsed.consolidatedCount,
+        insertedCount,
+        updatedCount,
+        skippedDoneCount,
+      });
+
+      return NextResponse.json({
+        success: true,
+        totalLines: parsed.totalLines,
+        validRows: parsed.validRows,
+        rejectedCount: parsed.offTopicRejected.length,
+        offTopicSample: parsed.offTopicRejected.slice(0, 10),
+        uniqueTopicsCount: parsed.uniqueTopicsCount,
+        consolidatedCount: parsed.consolidatedCount,
+        insertedCount,
+        updatedCount,
+        skippedDoneCount,
+      });
     }
 
     if (action === "CLEAR_QUEUE") {
@@ -330,166 +692,159 @@ export async function POST(req: NextRequest) {
       const row = await prisma.seoPost.findUnique({ where: { id: String(body.postId) } });
       if (!row) return NextResponse.json({ error: "Post not found" }, { status: 404 });
 
-      const bundle = mapDbPostToBundle(row);
-      const rawSections: SeoSectionBlock[] = Array.isArray(body.sections) ? [...body.sections] : [...bundle.sections];
-      const catalog = await loadGroundedCatalog((row.targetGeo as SeoGeoTarget) || "GLOBAL");
-
-      const draftTldr = typeof body.tldrAnswer === "string" ? body.tldrAnswer : bundle.tldrAnswer;
-      const requiredProseFloor = 8500;
-      const targetPreHumanizeFloor = requiredProseFloor + 450;
-      const countAuditProse = (s: string) =>
-        String(s || "")
-          .replace(/[#>*`|_\[\]()]/g, " ")
-          .trim()
-          .split(/\s+/)
-          .filter(Boolean).length;
-      const countProse = (secs: SeoSectionBlock[]) =>
-        countAuditProse(
-          [draftTldr, ...secs.map((s) => `## ${s.heading}\n\n${s.markdown}`)].join("\n\n")
-        );
-
-      let extraIdx = 1;
-      while (countProse(rawSections) < targetPreHumanizeFloor && extraIdx <= 6) {
-        const sup = await buildSupplementalSection({
-          index: rawSections.length + extraIdx,
-          keyword: bundle.keyword,
-          targetGeo: (row.targetGeo as SeoGeoTarget) || "GLOBAL",
-          catalog,
-          llmConfig: body.llmConfig,
-          skipLlm: true,
-        });
-        rawSections.push(sup.section);
-        extraIdx++;
-      }
-
-      let humanPass = await humanizeSectionsWithAi(rawSections, {
-        keyword: bundle.keyword,
-        llmConfig: body.llmConfig,
-      });
-
-      // Top up FAQs (>=100), vendors (>=3), citations (>=4), keyStats (>=6), and reviewer E-E-A-T sign-off
-      const mergedFaqs = [...(bundle.faqs || [])];
-      if (mergedFaqs.length < 100) {
-        const seenQ = new Set(mergedFaqs.map((f) => f.question.trim().toLowerCase()));
-        for (const f of buildClusteredAeoFaqs(bundle.keyword, catalog)) {
-          if (mergedFaqs.length >= 102) break;
-          if (!seenQ.has(f.question.trim().toLowerCase())) {
-            seenQ.add(f.question.trim().toLowerCase());
-            mergedFaqs.push(f);
-          }
-        }
-      }
-      const nextVendors =
-        (bundle.vendors || []).length >= 3 ? bundle.vendors : catalog.vendors;
-      const nextCitations =
-        (bundle.citations || []).length >= 4 ? bundle.citations : catalog.authoritativeCitations;
-      const nextKeyStats =
-        (bundle.keyStats || []).length >= 6 ? bundle.keyStats : catalog.keyStats;
-      const nextReviewerName = row.reviewerName || "Dr. Priya Nair";
-      const nextReviewerCreds =
-        row.reviewerCreds || "Licensed Structural & Modular Reviewer (PE)";
-      const nextReviewedAt = row.reviewedAt || new Date();
-
-      let compiled = compileHumanizedPostFields({
-        title: typeof body.title === "string" ? body.title : bundle.title,
-        metaTitle: typeof body.metaTitle === "string" ? body.metaTitle : bundle.metaTitle,
-        metaDesc: typeof body.metaDesc === "string" ? body.metaDesc : bundle.metaDesc,
-        tldrAnswer: draftTldr,
-        sections: humanPass.sections,
-        faqs: mergedFaqs,
-        keyStats: nextKeyStats,
-        targetGeo: row.targetGeo,
-        vendorCount: nextVendors.length,
-        avgWarrantyYears: catalog.avgWarrantyYears,
-      });
-
-      while (
-        countAuditProse(`${compiled.tldrAnswer}\n\n${compiled.contentMarkdown}`) < requiredProseFloor &&
-        extraIdx <= 10
-      ) {
-        const sup = await buildSupplementalSection({
-          index: humanPass.sections.length + extraIdx,
-          keyword: bundle.keyword,
-          targetGeo: (row.targetGeo as SeoGeoTarget) || "GLOBAL",
-          catalog,
-          llmConfig: { provider: "deterministic" },
-          skipLlm: true,
-        });
-        const augmentedSections = [...humanPass.sections, sup.section];
-        extraIdx++;
-        humanPass = await humanizeSectionsWithAi(augmentedSections, {
-          keyword: bundle.keyword,
-          llmConfig: { provider: "deterministic" },
-        });
-        compiled = compileHumanizedPostFields({
-          title: typeof body.title === "string" ? body.title : bundle.title,
-          metaTitle: typeof body.metaTitle === "string" ? body.metaTitle : bundle.metaTitle,
-          metaDesc: typeof body.metaDesc === "string" ? body.metaDesc : bundle.metaDesc,
-          tldrAnswer: draftTldr,
-          sections: humanPass.sections,
-          faqs: mergedFaqs,
-          keyStats: nextKeyStats,
-          targetGeo: row.targetGeo,
-          vendorCount: nextVendors.length,
-          avgWarrantyYears: catalog.avgWarrantyYears,
-        });
-      }
-
-      const score = scoreSeoPost({
-        title: compiled.title,
-        slug: row.slug,
-        metaTitle: compiled.metaTitle,
-        metaDesc: compiled.metaDesc,
-        keyword: row.keyword,
-        tldrAnswer: compiled.tldrAnswer,
-        contentMarkdown: compiled.contentMarkdown,
-        faqs: compiled.faqs,
-        keyStats: compiled.keyStats,
-        citations: nextCitations,
-        vendors: nextVendors,
-        ymylDisclaimer: row.ymylDisclaimer,
-        sponsorshipDisclosure: row.sponsorshipDisclosure,
-        authorName: row.authorName,
-        reviewerName: nextReviewerName,
-      });
-
-      const updatedRow = await prisma.seoPost.update({
-        where: { id: row.id },
-        data: {
-          title: compiled.title,
-          metaTitle: compiled.metaTitle,
-          metaDesc: compiled.metaDesc,
-          tldrAnswer: compiled.tldrAnswer,
-          sectionsJson: JSON.stringify(compiled.sections),
-          faqJson: JSON.stringify(compiled.faqs),
-          keyStatsJson: JSON.stringify(compiled.keyStats),
-          citationsJson: JSON.stringify(nextCitations),
-          vendorSnapshotJson: JSON.stringify(nextVendors),
-          reviewerName: nextReviewerName,
-          reviewerCreds: nextReviewerCreds,
-          reviewedAt: nextReviewedAt,
-          contentMarkdown: compiled.contentMarkdown,
-          wordCount: score.wordCount,
-          readingMinutes: Math.max(20, Math.round(score.wordCount / 220)),
-          scoreJson: JSON.stringify(score),
+      const result = await humanizeAndUpgradePostRow(
+        row,
+        {
+          title: typeof body.title === "string" ? body.title : undefined,
+          metaTitle: typeof body.metaTitle === "string" ? body.metaTitle : undefined,
+          metaDesc: typeof body.metaDesc === "string" ? body.metaDesc : undefined,
+          tldrAnswer: typeof body.tldrAnswer === "string" ? body.tldrAnswer : undefined,
+          sections: Array.isArray(body.sections) ? body.sections : undefined,
         },
-      });
+        body.llmConfig
+      );
 
-      const updatedBundle = mapDbPostToBundle(updatedRow);
-      syncPublishedGuideFileAndCache(updatedRow);
-
-      const qualityAudit = auditSeoPostQuality(updatedBundle);
       await logAdminAction(auth.actor.id, "SEO_AI_HUMANIZE_POST", "SeoPost", row.id, {
-        engineUsed: humanPass.engineUsed,
-        grade: qualityAudit.grade,
-        pct: qualityAudit.pct,
+        engineUsed: result.engineUsed,
+        grade: result.qualityAudit.grade,
+        pct: result.qualityAudit.pct,
       });
 
       return NextResponse.json({
         success: true,
-        engineUsed: humanPass.engineUsed,
-        post: { id: updatedRow.id, ...updatedBundle, qualityAudit },
+        engineUsed: result.engineUsed,
+        post: { id: result.updatedRow.id, ...result.updatedBundle, qualityAudit: result.qualityAudit },
       });
+    }
+
+    if (action === "AUTO_PIPELINE_ONE") {
+      let topicRow: any = null;
+      if (body.topicId) {
+        topicRow = await prisma.seoTopicQueue.findUnique({ where: { id: String(body.topicId) } });
+        if (!topicRow) {
+          return NextResponse.json({ error: "Topic not found in queue." }, { status: 404 });
+        }
+      } else {
+        topicRow = await prisma.seoTopicQueue.findFirst({
+          where: { status: "QUEUED" },
+          orderBy: [{ publishTier: "asc" }, { priority: "desc" }, { createdAt: "asc" }],
+        });
+        if (!topicRow) {
+          return NextResponse.json({ error: "No QUEUED topics left in Topic Queue." }, { status: 404 });
+        }
+      }
+
+      const keyword = String(topicRow.keyword || "").trim();
+      const noteMeta = parseTopicNotesMetadata(topicRow.notes);
+
+      await prisma.seoTopicQueue.update({
+        where: { id: topicRow.id },
+        data: { status: "GENERATING", errorMsg: null },
+      });
+
+      try {
+        // Step 1: Generate topic-tailored 20-chapter + 100+ FAQ authority guide
+        const gen = await generateFullSeoArticle({
+          keyword,
+          slug: topicRow.slug,
+          targetGeo: (topicRow.targetGeo || "GLOBAL") as SeoGeoTarget,
+          intent: (topicRow.intent || "COST") as SeoIntentType,
+          clusterRole: (topicRow.clusterRole || "PILLAR") as any,
+          parentPillarSlug: topicRow.parentPillarSlug || null,
+          linkedPresetCode: noteMeta.preset || "terrace-room",
+          secondaryKeywords: noteMeta.secondaryKeywords,
+          minWords: Math.max(8500, Number(body.minWords) || 8500),
+          authorName: body.authorName,
+          authorRole: body.authorRole,
+          llmConfig: body.llmConfig,
+          skipLlmHumanize: true,
+        });
+
+        // Step 2: Quality check + AI humanizer + zero-tell cleanup + ensure reviewer sign-off
+        const postRow = await prisma.seoPost.findUnique({ where: { id: gen.postId } });
+        if (!postRow) throw new Error("Generated post missing after upsert.");
+
+        const hum = await humanizeAndUpgradePostRow(
+          postRow,
+          {
+            reviewerName: body.reviewerName ? String(body.reviewerName) : undefined,
+            reviewerCreds: body.reviewerCreds ? String(body.reviewerCreds) : undefined,
+          },
+          body.llmConfig
+        );
+
+        await prisma.seoPost.update({
+          where: { id: postRow.id },
+          data: { status: "APPROVED" },
+        });
+
+        // Step 3: Push Approved Guide Live (optional remote webhook sync + IndexNow, preserving daily Google quota unless explicitly enabled)
+        const pushRes = await pushApprovedPostToLive({
+          postId: postRow.id,
+          webhookUrl: body.webhookUrl ? String(body.webhookUrl) : undefined,
+          gitPush: Boolean(body.gitPush),
+          pingIndexers: Boolean(body.pingIndexers),
+          pingGoogle: Boolean(body.pingGoogle),
+        });
+
+        revalidateTag("guides");
+        revalidateGuidePaths(pushRes.slug);
+
+        await prisma.seoTopicQueue.update({
+          where: { id: topicRow.id },
+          data: { status: "DONE", postId: postRow.id, errorMsg: null },
+        });
+
+        await logAdminAction(auth.actor.id, "SEO_AUTO_PIPELINE_ONE", "SeoPost", postRow.id, {
+          topicId: topicRow.id,
+          slug: pushRes.slug,
+          wordCount: hum.score.wordCount,
+          scoreTotal: hum.score.total,
+          grade: hum.qualityAudit.grade,
+        });
+
+        return NextResponse.json({
+          success: true,
+          topicId: topicRow.id,
+          postId: postRow.id,
+          slug: pushRes.slug,
+          wordCount: hum.score.wordCount,
+          scoreTotal: hum.score.total,
+          grade: hum.qualityAudit.grade,
+          pct: hum.qualityAudit.pct,
+          webhookSynced: pushRes.webhookSynced,
+          postSummary: {
+            id: hum.updatedRow.id,
+            slug: hum.updatedRow.slug,
+            title: hum.updatedRow.title,
+            metaTitle: hum.updatedRow.metaTitle,
+            metaDesc: hum.updatedRow.metaDesc,
+            targetGeo: hum.updatedRow.targetGeo,
+            keyword: hum.updatedRow.keyword,
+            intent: hum.updatedRow.intent,
+            clusterRole: hum.updatedRow.clusterRole,
+            parentPillarSlug: hum.updatedRow.parentPillarSlug,
+            status: "PUBLISHED",
+            wordCount: hum.score.wordCount,
+            readingMinutes: hum.updatedRow.readingMinutes,
+            authorName: hum.updatedRow.authorName,
+            reviewerName: hum.updatedRow.reviewerName,
+            reviewerCreds: hum.updatedRow.reviewerCreds,
+            score: hum.score,
+            updatedAt: new Date().toISOString(),
+            isSummary: true,
+          },
+        });
+      } catch (pipeErr: any) {
+        await prisma.seoTopicQueue.update({
+          where: { id: topicRow.id },
+          data: {
+            status: "FAILED",
+            errorMsg: String(pipeErr?.message || pipeErr).slice(0, 240),
+          },
+        });
+        throw pipeErr;
+      }
     }
 
     if (action === "APPEND_SECTION") {
@@ -590,6 +945,7 @@ export async function POST(req: NextRequest) {
     }
 
     try {
+      const noteMeta = parseTopicNotesMetadata(topicRow?.notes);
       const result = await generateFullSeoArticle({
         keyword,
         slug: topicRow?.slug || body.slug,
@@ -597,7 +953,8 @@ export async function POST(req: NextRequest) {
         intent: (topicRow?.intent || body.intent || "COST") as SeoIntentType,
         clusterRole: (topicRow?.clusterRole || body.clusterRole || "PILLAR") as any,
         parentPillarSlug: topicRow?.parentPillarSlug || body.parentPillarSlug || null,
-        linkedPresetCode: topicRow?.notes || body.linkedPresetCode || "terrace-room",
+        linkedPresetCode: noteMeta.preset || body.linkedPresetCode || "terrace-room",
+        secondaryKeywords: noteMeta.secondaryKeywords,
         minWords: Number(body.minWords) || 8500,
         authorName: body.authorName,
         authorRole: body.authorRole,

@@ -16,6 +16,7 @@ export interface PushLiveOptions {
   webhookUrl?: string;
   gitPush?: boolean;
   pingIndexers?: boolean;
+  pingGoogle?: boolean;
   commitMessage?: string;
 }
 
@@ -155,7 +156,13 @@ export async function pushApprovedPostToLive(opts: PushLiveOptions): Promise<{
     try {
       const cfg = await getPublicSiteSeoConfig();
       const targetPageUrl = `${cfg.siteUrl}/guides/${publishedBundle.slug}`;
-      indexingResult = await broadcastUrlsToIndexers([targetPageUrl, `${cfg.siteUrl}/guides`], "URL_UPDATED", true);
+      const urlsToPing =
+        opts.pingGoogle === false ? [targetPageUrl] : [targetPageUrl, `${cfg.siteUrl}/guides`];
+      indexingResult = await broadcastUrlsToIndexers(
+        urlsToPing,
+        "URL_UPDATED",
+        opts.pingGoogle !== false
+      );
     } catch (idxErr: any) {
       indexingResult = { error: idxErr?.message || "Indexer ping failed" };
     }
