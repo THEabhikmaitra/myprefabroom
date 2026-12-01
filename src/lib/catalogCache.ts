@@ -25,9 +25,16 @@ export const getCachedHomeData = unstable_cache(
 
     return {
       siteCfg,
-      presets: presetsRes || [],
+      presets: (presetsRes || []).map((p) => ({
+        ...p,
+        createdAt: p.createdAt instanceof Date ? p.createdAt.toISOString() : String(p.createdAt || ""),
+        updatedAt: p.updatedAt instanceof Date ? p.updatedAt.toISOString() : String(p.updatedAt || ""),
+      })),
       guides: guidesRes.slice(0, 8),
-      approvedVendors: approvedVendorsRes || [],
+      approvedVendors: (approvedVendorsRes || []).map((v) => ({
+        rating: v.rating,
+        updatedAt: v.updatedAt instanceof Date ? v.updatedAt.toISOString() : String(v.updatedAt || ""),
+      })),
     };
   },
   ["home-studio-data-v1"],

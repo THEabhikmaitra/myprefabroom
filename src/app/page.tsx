@@ -10,11 +10,10 @@ export default async function HomeStudioPage() {
   const { siteCfg, presets, guides, approvedVendors: approvedVendorsRes } = await getCachedHomeData();
   const siteUrl = siteCfg.siteUrl;
   const vendorRatings = approvedVendorsRes.map((v) => v.rating);
-  const latestUpdateIso =
-    [...presets.map((p) => p.updatedAt), ...(approvedVendorsRes || []).map((v) => v.updatedAt)]
-      .filter(Boolean)
-      .sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0]
-      ?.toISOString() || new Date().toISOString();
+  const latestRaw = [...presets.map((p) => p.updatedAt), ...(approvedVendorsRes || []).map((v) => v.updatedAt)]
+    .filter(Boolean)
+    .sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0];
+  const latestUpdateIso = latestRaw ? new Date(latestRaw).toISOString() : new Date().toISOString();
 
   const presetBudgets = presets
     .map((p) => Number(p.targetBudget))
