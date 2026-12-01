@@ -4,8 +4,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { verifyHmacSignature } from "@/lib/adminSync";
-import { countWords } from "@/lib/seoEngine/complianceScorer";
+import { countWords, scoreSeoPost } from "@/lib/seoEngine/complianceScorer";
 import { getGuidesStorageDir } from "@/lib/seoEngine/guideReader";
+import { auditSeoPostQuality, evaluatePublishQualityGate } from "@/lib/seoEngine/qualityAuditor";
 
 export async function POST(req: NextRequest) {
   try {
@@ -40,6 +41,53 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error: `Rejected: HITL requires >= 5,000 verified words (got ${serverWordCount}) & signed reviewerName.`,
+        },
+        { status: 400 }
+      );
+    }
+
+    const syncScore = scoreSeoPost({
+      title: String(bundle.title || ""),
+      slug: cleanSlug,
+      metaTitle: String(bundle.metaTitle || ""),
+      metaDesc: String(bundle.metaDesc || ""),
+      keyword: String(bundle.keyword || bundle.title || ""),
+      tldrAnswer: String(bundle.tldrAnswer || ""),
+      contentMarkdown: String(bundle.contentMarkdown || ""),
+      faqs,
+      keyStats: Array.isArray(bundle.keyStats) ? bundle.keyStats : [],
+      citations: Array.isArray(bundle.citations) ? bundle.citations : [],
+      vendors: Array.isArray(bundle.vendors) ? bundle.vendors : [],
+      ymylDisclaimer: String(bundle.ymylDisclaimer || ""),
+      sponsorshipDisclosure: String(bundle.sponsorshipDisclosure || ""),
+      authorName: String(bundle.authorName || ""),
+      reviewerName: String(bundle.reviewerName || ""),
+    });
+    const syncAudit = auditSeoPostQuality({
+      title: String(bundle.title || ""),
+      metaTitle: String(bundle.metaTitle || ""),
+      metaDesc: String(bundle.metaDesc || ""),
+      keyword: String(bundle.keyword || bundle.title || ""),
+      tldrAnswer: String(bundle.tldrAnswer || ""),
+      contentMarkdown: String(bundle.contentMarkdown || ""),
+      sections,
+      faqs,
+      keyStats: Array.isArray(bundle.keyStats) ? bundle.keyStats : [],
+      citations: Array.isArray(bundle.citations) ? bundle.citations : [],
+      vendors: Array.isArray(bundle.vendors) ? bundle.vendors : [],
+      ymylDisclaimer: String(bundle.ymylDisclaimer || ""),
+      sponsorshipDisclosure: String(bundle.sponsorshipDisclosure || ""),
+      priceVerifiedDate: bundle.priceVerifiedDate ? String(bundle.priceVerifiedDate) : null,
+      authorName: String(bundle.authorName || ""),
+      reviewerName: String(bundle.reviewerName || ""),
+      reviewerCreds: bundle.reviewerCreds ? String(bundle.reviewerCreds) : null,
+      reviewedAt: bundle.reviewedAt ? String(bundle.reviewedAt) : null,
+    });
+    const syncGate = evaluatePublishQualityGate(syncAudit, syncScore);
+    if (!syncGate.ok) {
+      return NextResponse.json(
+        {
+          error: `Rejected by Quality & Humanization Gate (Grade ${syncAudit.grade} ${syncAudit.pct}% • Score ${syncScore.total}/100): ${syncGate.reasons.slice(0, 4).join(" | ")}`,
         },
         { status: 400 }
       );

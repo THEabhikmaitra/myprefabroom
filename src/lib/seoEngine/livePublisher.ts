@@ -6,6 +6,7 @@ import { promisify } from "util";
 import { prisma } from "@/lib/prisma";
 import { getGuidesStorageDir, mapDbPostToBundle } from "./guideReader";
 import { scoreSeoPost } from "./complianceScorer";
+import { auditSeoPostQuality, evaluatePublishQualityGate } from "./qualityAuditor";
 import { getPublicSiteSeoConfig } from "./siteConfigReader";
 import { broadcastUrlsToIndexers } from "./indexingService";
 
@@ -62,6 +63,14 @@ export async function pushApprovedPostToLive(opts: PushLiveOptions): Promise<{
     );
   }
 
+  const qualityAudit = auditSeoPostQuality(bundle);
+  const qualityGate = evaluatePublishQualityGate(qualityAudit, latestScore);
+  if (!qualityGate.ok) {
+    throw new Error(
+      `Quality & Humanization Gate Blocked (Grade ${qualityAudit.grade} • ${qualityAudit.pct}% • Score ${latestScore.total}/100): ${qualityGate.reasons.slice(0, 4).join(" | ")}. Run AI Humanize & Strip Tells first.`
+    );
+  }
+
   const targetUrl = (opts.webhookUrl || process.env.LIVE_SYNC_URL || "").trim();
   const syncSecret = (process.env.SEO_SYNC_SECRET || process.env.NEXTAUTH_SECRET || "").trim();
   if (targetUrl && !syncSecret) {
@@ -100,6 +109,7 @@ export async function pushApprovedPostToLive(opts: PushLiveOptions): Promise<{
         "x-seo-signature": sig,
       },
       body: payload,
+      signal: AbortSignal.timeout(45000),
     });
     if (!syncRes.ok) {
       const errTxt = await syncRes.text().catch(() => "");

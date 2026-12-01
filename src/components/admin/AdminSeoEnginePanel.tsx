@@ -912,9 +912,24 @@ export const AdminSeoEnginePanel: React.FC<{
           }));
 
           try {
-            const resData = await executeAutoPipelineOne(topic, {
-              pingGoogle: pingGoogleBatch && pingIndexersOnPush,
-            });
+            let resData: any = null;
+            let lastErr: any = null;
+            for (let attempt = 0; attempt < 2; attempt++) {
+              try {
+                resData = await executeAutoPipelineOne(topic, {
+                  pingGoogle: pingGoogleBatch && pingIndexersOnPush,
+                });
+                lastErr = null;
+                break;
+              } catch (attemptErr: any) {
+                lastErr = attemptErr;
+                if (autoStopRequestedRef.current || attemptErr?.name === "AbortError") break;
+                if (attempt === 0) {
+                  await new Promise((r) => setTimeout(r, 1200));
+                }
+              }
+            }
+            if (lastErr) throw lastErr;
             publishedCount++;
             setQueue((prev) =>
               prev.map((q) =>
@@ -1066,14 +1081,14 @@ export const AdminSeoEnginePanel: React.FC<{
   return (
     <div className="space-y-6 text-xs">
       {/* 1. Local LLM & Pipeline Controls */}
-      <div className="p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-4">
+      <div className="p-5 rounded-3xl bg-white border border-slate-200 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-white flex items-center space-x-2">
-              <Bot className="w-5 h-5 text-emerald-400" />
+            <h2 className="text-base font-bold text-slate-900 flex items-center space-x-2">
+              <Bot className="w-5 h-5 text-emerald-800" />
               <span>Local 5,000+ Word SEO / AEO / GEO / E-E-A-T / YMYL Engine (HITL)</span>
             </h2>
-            <p className="text-[11px] text-slate-400 mt-0.5">
+            <p className="text-[11px] text-slate-600 mt-0.5">
               Runs locally on $0 Ollama or free BYOK providers. Minimum 5,000 words enforced with zero upper word cap. Push approved static bundles live anytime.
             </p>
           </div>
@@ -1081,8 +1096,8 @@ export const AdminSeoEnginePanel: React.FC<{
             <span
               className={`px-2.5 py-1 rounded-full border text-[11px] font-mono ${
                 providers?.ollama?.online
-                  ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300"
-                  : "bg-slate-800 border-slate-700 text-slate-400"
+                  ? "bg-emerald-50 border-emerald-300 text-emerald-800"
+                  : "bg-slate-100 border-slate-300 text-slate-600"
               }`}
             >
               Ollama: {providers?.ollama?.online ? providers.ollama.installedModels.join(", ") || "online" : "offline (fallback ready)"}
@@ -1093,7 +1108,7 @@ export const AdminSeoEnginePanel: React.FC<{
               className={`px-3 py-1.5 rounded-xl border text-[11px] font-bold inline-flex items-center gap-1.5 transition ${
                 showCsvImporter
                   ? "bg-cyan-500 text-slate-950 border-cyan-400"
-                  : "bg-slate-800 hover:bg-slate-700 border-slate-700 text-cyan-300"
+                  : "bg-slate-100 hover:bg-slate-200 border-slate-300 text-cyan-800"
               }`}
               title="Import 1,100+ SEMrush/Ahrefs CSV or keyword list with anti-cannibalization clustering"
             >
@@ -1102,8 +1117,8 @@ export const AdminSeoEnginePanel: React.FC<{
             </button>
             {!hasCloudProvider && (
               <label
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-[11px] text-emerald-300 cursor-pointer select-none"
-                title="Run 3x parallel grounded+humanized workers (~3-5 guides/sec, keeps Grade A & 100/100)"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 border border-slate-300 text-[11px] text-emerald-800 cursor-pointer select-none"
+                title="Runs Full Editorial Humanizer + Grade A Quality Gate across 3x workers (skips slow CPU Ollama only — never bypasses humanizer or quality gates)"
               >
                 <input
                   type="checkbox"
@@ -1111,11 +1126,17 @@ export const AdminSeoEnginePanel: React.FC<{
                   onChange={(e) => setTurboCpuAuto(e.target.checked)}
                   className="accent-emerald-500"
                 />
-                <span>Turbo 3x Batch</span>
+                <span>Fast 3x + Full Humanizer</span>
               </label>
             )}
+            <span
+              className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold"
+              title="Every live guide MUST pass Grade A (>=92%), Score >=95/100, >=8,500 words, >=100 FAQs, 0 underscores & 0 AI tells"
+            >
+              Gate A + Humanizer Enforced
+            </span>
             <label
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-[11px] text-slate-300 cursor-pointer select-none"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 border border-slate-300 text-[11px] text-slate-700 cursor-pointer select-none"
               title="Keep unchecked for large 1,100+ batches so IndexNow pings all URLs without hitting Google's 200/day API cap"
             >
               <input
@@ -1130,7 +1151,7 @@ export const AdminSeoEnginePanel: React.FC<{
               type="button"
               onClick={() => handleGenerate()}
               disabled={generating || loading || autoPipelineRunning}
-              className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 font-bold flex items-center space-x-1.5 disabled:opacity-50"
+              className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-emerald-800 font-bold flex items-center space-x-1.5 disabled:opacity-50"
             >
               {generating && !autoPipelineRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
               <span>{generating && !autoPipelineRunning ? "Writing 8.5k+..." : "Generate Next Queued"}</span>
@@ -1173,26 +1194,26 @@ export const AdminSeoEnginePanel: React.FC<{
           const ratePerMin = done > 0 ? Math.round(done / elapsedMin) : 0;
           const etaSec = done > 0 && ratePerMin > 0 ? Math.max(1, Math.round(((total - done) / ratePerMin) * 60)) : 0;
           return (
-            <div className="p-3 rounded-2xl bg-cyan-950/40 border border-cyan-500/40 space-y-2 text-[11px]">
+            <div className="p-3 rounded-2xl bg-cyan-50 border border-cyan-300 space-y-2 text-[11px]">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-cyan-200 font-semibold min-w-0">
-                  <Loader2 className="w-4 h-4 animate-spin text-cyan-400 shrink-0" />
+                <div className="flex items-center gap-2 text-cyan-800 font-semibold min-w-0">
+                  <Loader2 className="w-4 h-4 animate-spin text-cyan-800 shrink-0" />
                   <span className="truncate">
                     [{done}/{total} • {pct}%] &ldquo;{autoPipelineStatus.keyword}&rdquo;
                   </span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   {ratePerMin > 0 && (
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-mono">
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 font-mono">
                       ~{ratePerMin}/min • ETA {etaSec >= 60 ? `${Math.floor(etaSec / 60)}m ${etaSec % 60}s` : `${etaSec}s`}
                     </span>
                   )}
-                  <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 font-mono font-bold">
+                  <span className="px-2.5 py-0.5 rounded-full bg-cyan-50 text-cyan-800 font-mono font-bold">
                     {autoPipelineStatus.stepLabel}
                   </span>
                 </div>
               </div>
-              <div className="w-full h-1.5 rounded-full bg-slate-900 overflow-hidden">
+              <div className="w-full h-1.5 rounded-full bg-white overflow-hidden">
                 <div
                   className="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-300"
                   style={{ width: `${pct}%` }}
@@ -1202,13 +1223,13 @@ export const AdminSeoEnginePanel: React.FC<{
           );
         })()}
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-2 border-t border-slate-800">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-2 border-t border-slate-200">
           <div>
-            <label className="block text-[10px] text-slate-400 mb-1">LLM Engine (Local / Free $0)</label>
+            <label className="block text-[10px] text-slate-600 mb-1">LLM Engine (Local / Free $0)</label>
             <select
               value={provider}
               onChange={(e) => setProvider(e.target.value as LlmProviderType)}
-              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900"
             >
               <option value="auto">Auto (Free Key / Local Ollama / Grounded)</option>
               <option value="ollama">Local Ollama ($0 Offline)</option>
@@ -1220,7 +1241,7 @@ export const AdminSeoEnginePanel: React.FC<{
             </select>
           </div>
           <div>
-            <label className="block text-[10px] text-slate-400 mb-1">Model Override (Optional)</label>
+            <label className="block text-[10px] text-slate-600 mb-1">Model Override (Optional)</label>
             <input
               type="text"
               name="seo-llm-model-override"
@@ -1232,11 +1253,11 @@ export const AdminSeoEnginePanel: React.FC<{
               placeholder="qwen2.5:3b | llama-3.3-70b-instruct"
               value={modelName}
               onChange={(e) => setModelName(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white font-mono placeholder-slate-600"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 font-mono placeholder-slate-600"
             />
           </div>
           <div>
-            <label className="block text-[10px] text-slate-400 mb-1">Optional Session API Key (NIM / Gemini)</label>
+            <label className="block text-[10px] text-slate-600 mb-1">Optional Session API Key (NIM / Gemini)</label>
             <input
               type="password"
               name="seo-session-api-key"
@@ -1248,34 +1269,34 @@ export const AdminSeoEnginePanel: React.FC<{
               placeholder="Leave blank to use .env or local Ollama"
               value={runtimeApiKey}
               onChange={(e) => setRuntimeApiKey(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white font-mono placeholder-slate-600"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 font-mono placeholder-slate-600"
             />
           </div>
           <div>
-            <label className="block text-[10px] text-slate-400 mb-1">Min Words Floor (&gt;=5,000, No Max)</label>
+            <label className="block text-[10px] text-slate-600 mb-1">Min Words Floor (&gt;=5,000, No Max)</label>
             <input
               type="number"
               min={5000}
               step={500}
               value={minWords}
               onChange={(e) => setMinWords(Math.max(5000, Number(e.target.value) || 5000))}
-              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-emerald-300 font-mono font-bold"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-emerald-800 font-mono font-bold"
             />
           </div>
         </div>
         {showCsvImporter && (
-          <div className="p-4 rounded-2xl bg-slate-950 border border-cyan-500/40 space-y-3">
+          <div className="p-4 rounded-2xl bg-slate-50 border border-cyan-300 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-bold text-cyan-300 flex items-center gap-1.5">
+                <h3 className="text-sm font-bold text-cyan-800 flex items-center gap-1.5">
                   <FileSpreadsheet className="w-4 h-4" />
                   <span>Bulk CSV / 1,100+ Keywords Importer (SEMrush / Ahrefs / List)</span>
                 </h3>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-slate-600">
                   Parses Keyword, Intent, Volume, KD &amp; CPC columns, filters non-prefab spam (stairs, countertops, gaming), auto-tags US States/Global Geos &amp; structural styles, and optionally consolidates synonym duplicates into flagship guides.
                 </p>
               </div>
-              <label className="px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 font-bold text-[11px] cursor-pointer inline-flex items-center gap-1.5">
+              <label className="px-3 py-1.5 rounded-xl bg-cyan-50 hover:bg-cyan-500/25 border border-cyan-300 text-cyan-800 font-bold text-[11px] cursor-pointer inline-flex items-center gap-1.5">
                 <Upload className="w-3.5 h-3.5" />
                 <span>Upload .CSV / .TXT</span>
                 <input
@@ -1295,12 +1316,12 @@ export const AdminSeoEnginePanel: React.FC<{
                 setCsvPreview(null);
               }}
               placeholder={"Paste SEMrush CSV rows (Keyword,Intent,Volume,Keyword Difficulty,CPC (USD),SERP Features) or 1 keyword per line..."}
-              className="w-full p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-200 font-mono text-[11px]"
+              className="w-full p-2.5 rounded-xl bg-white border border-slate-200 text-slate-800 font-mono text-[11px]"
             />
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-4 text-[11px]">
-                <label className="inline-flex items-center gap-1.5 text-emerald-300 cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 text-emerald-800 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={csvConsolidateSynonyms}
@@ -1312,7 +1333,7 @@ export const AdminSeoEnginePanel: React.FC<{
                   />
                   <span>Anti-Cannibalization Synonym Merge (Recommended)</span>
                 </label>
-                <label className="inline-flex items-center gap-1.5 text-slate-300 cursor-pointer">
+                <label className="inline-flex items-center gap-1.5 text-slate-700 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={csvRequeueDone}
@@ -1328,7 +1349,7 @@ export const AdminSeoEnginePanel: React.FC<{
                   type="button"
                   disabled={!csvText.trim() || importingCsv}
                   onClick={() => handlePreviewCsv()}
-                  className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold disabled:opacity-40"
+                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-900 font-bold disabled:opacity-40"
                 >
                   {importingCsv ? "Analyzing..." : "Analyze & Preview"}
                 </button>
@@ -1348,31 +1369,31 @@ export const AdminSeoEnginePanel: React.FC<{
             </div>
 
             {csvPreview && (
-              <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 space-y-2 text-[11px]">
+              <div className="p-3 rounded-xl bg-white border border-slate-200 space-y-2 text-[11px]">
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center font-mono">
-                  <div className="p-2 rounded-lg bg-slate-950">
-                    <div className="text-[9px] text-slate-400">RAW ROWS</div>
-                    <div className="text-white font-bold">{csvPreview.parsedRows}</div>
+                  <div className="p-2 rounded-lg bg-slate-50">
+                    <div className="text-[9px] text-slate-600">RAW ROWS</div>
+                    <div className="text-slate-900 font-bold">{csvPreview.parsedRows}</div>
                   </div>
-                  <div className="p-2 rounded-lg bg-slate-950">
-                    <div className="text-[9px] text-slate-400">OFF-TOPIC SPAM</div>
-                    <div className="text-amber-300 font-bold">{csvPreview.offTopicRejected?.length || 0}</div>
+                  <div className="p-2 rounded-lg bg-slate-50">
+                    <div className="text-[9px] text-slate-600">OFF-TOPIC SPAM</div>
+                    <div className="text-amber-800 font-bold">{csvPreview.offTopicRejected?.length || 0}</div>
                   </div>
-                  <div className="p-2 rounded-lg bg-slate-950">
-                    <div className="text-[9px] text-slate-400">SYNONYMS MERGED</div>
-                    <div className="text-cyan-300 font-bold">{csvPreview.consolidatedCount}</div>
+                  <div className="p-2 rounded-lg bg-slate-50">
+                    <div className="text-[9px] text-slate-600">SYNONYMS MERGED</div>
+                    <div className="text-cyan-800 font-bold">{csvPreview.consolidatedCount}</div>
                   </div>
-                  <div className="p-2 rounded-lg bg-slate-950">
-                    <div className="text-[9px] text-slate-400">UNIQUE FLAGSHIPS</div>
-                    <div className="text-emerald-400 font-black">{csvPreview.uniqueTopicsCount}</div>
+                  <div className="p-2 rounded-lg bg-slate-50">
+                    <div className="text-[9px] text-slate-600">UNIQUE FLAGSHIPS</div>
+                    <div className="text-emerald-800 font-black">{csvPreview.uniqueTopicsCount}</div>
                   </div>
-                  <div className="p-2 rounded-lg bg-slate-950">
-                    <div className="text-[9px] text-slate-400">ALREADY IN QUEUE</div>
-                    <div className="text-slate-300 font-bold">{csvPreview.existingInQueueCount || 0}</div>
+                  <div className="p-2 rounded-lg bg-slate-50">
+                    <div className="text-[9px] text-slate-600">ALREADY IN QUEUE</div>
+                    <div className="text-slate-700 font-bold">{csvPreview.existingInQueueCount || 0}</div>
                   </div>
                 </div>
                 {csvPreview.offTopicRejected?.length > 0 && (
-                  <div className="text-[10px] text-amber-300/90">
+                  <div className="text-[10px] text-amber-800/90">
                     Filtered Noise: {csvPreview.offTopicRejected.slice(0, 8).map((x: any) => x.keyword).join(", ")}
                   </div>
                 )}
@@ -1384,7 +1405,7 @@ export const AdminSeoEnginePanel: React.FC<{
 
       {/* 2. Topic Queue + Enqueue Custom Keyword */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-3">
+        <div className="p-5 rounded-3xl bg-white border border-slate-200 space-y-3">
           {(() => {
             const doneCount = queue.filter((q) => q.status === "DONE").length;
             const failedCount = queue.filter((q) => q.status === "FAILED").length;
@@ -1393,14 +1414,14 @@ export const AdminSeoEnginePanel: React.FC<{
             return (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold text-white">Topic Queue ({queue.length})</h3>
+                  <h3 className="text-sm font-bold text-slate-900">Topic Queue ({queue.length})</h3>
                   <div className="flex flex-wrap items-center gap-1 text-[10px]">
                     {(stuckCount > 0 || failedCount > 0) && (
                       <button
                         type="button"
                         disabled={clearingQueue || autoPipelineRunning}
                         onClick={handleResetStuckTopics}
-                        className="px-2 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 font-semibold disabled:opacity-40"
+                        className="px-2 py-1 rounded-lg bg-cyan-50 hover:bg-cyan-500/25 text-cyan-800 font-semibold disabled:opacity-40"
                         title="Re-queue stuck GENERATING or FAILED items"
                       >
                         Reset Stuck ({stuckCount + failedCount})
@@ -1411,7 +1432,7 @@ export const AdminSeoEnginePanel: React.FC<{
                         type="button"
                         disabled={clearingQueue || autoPipelineRunning}
                         onClick={handlePurgeOffTopic}
-                        className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold disabled:opacity-40"
+                        className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold disabled:opacity-40"
                         title="Remove off-topic non-prefab Google search suggestions (pizza, toilets, docks, etc.)"
                       >
                         Clean Off-Topic
@@ -1422,7 +1443,7 @@ export const AdminSeoEnginePanel: React.FC<{
                         type="button"
                         disabled={clearingQueue}
                         onClick={() => handleClearQueue("DONE")}
-                        className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 font-semibold disabled:opacity-40"
+                        className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-emerald-800 font-semibold disabled:opacity-40"
                         title="Remove completed DONE topics from queue"
                       >
                         Clear Done ({doneCount})
@@ -1433,7 +1454,7 @@ export const AdminSeoEnginePanel: React.FC<{
                         type="button"
                         disabled={clearingQueue}
                         onClick={() => handleClearQueue("FAILED")}
-                        className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 font-semibold disabled:opacity-40"
+                        className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-amber-800 font-semibold disabled:opacity-40"
                         title="Remove FAILED topics from queue"
                       >
                         Clear Failed ({failedCount})
@@ -1454,7 +1475,7 @@ export const AdminSeoEnginePanel: React.FC<{
                         type="button"
                         disabled={clearingQueue}
                         onClick={handleSeedDefaults}
-                        className="px-2 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 font-semibold disabled:opacity-40"
+                        className="px-2 py-1 rounded-lg bg-cyan-50 hover:bg-cyan-500/25 text-cyan-800 font-semibold disabled:opacity-40"
                       >
                         Restore Defaults
                       </button>
@@ -1463,13 +1484,13 @@ export const AdminSeoEnginePanel: React.FC<{
                 </div>
 
                 {/* Google Search Topic Discovery */}
-                <div className="p-3 rounded-2xl bg-slate-950/90 border border-emerald-500/25 space-y-2">
+                <div className="p-3 rounded-2xl bg-slate-50 border border-emerald-500/25 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-emerald-300 flex items-center gap-1.5">
+                    <span className="text-[11px] font-bold text-emerald-800 flex items-center gap-1.5">
                       <Search className="w-3.5 h-3.5" />
                       <span>Google Search Topic Finder</span>
                     </span>
-                    <span className="text-[9px] text-slate-500">Live Autocomplete</span>
+                    <span className="text-[9px] text-slate-600">Live Autocomplete</span>
                   </div>
                   <div className="flex gap-1.5">
                     <input
@@ -1477,12 +1498,12 @@ export const AdminSeoEnginePanel: React.FC<{
                       placeholder="Seed (optional, e.g. rooftop portacabin)"
                       value={googleSeed}
                       onChange={(e) => setGoogleSeed(e.target.value)}
-                      className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-white placeholder-slate-500"
+                      className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-[11px] text-slate-900 placeholder-slate-500"
                     />
                     <select
                       value={googleGeo}
                       onChange={(e) => setGoogleGeo(e.target.value as SeoGeoTarget)}
-                      className="px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-white"
+                      className="px-2 py-1.5 rounded-lg bg-white border border-slate-200 text-[11px] text-slate-900"
                     >
                       {["GLOBAL", "IN", "US", "UK", "AU"].map((g) => (
                         <option key={g}>{g}</option>
@@ -1500,9 +1521,9 @@ export const AdminSeoEnginePanel: React.FC<{
                   </div>
 
                   {discoveredTopics.length > 0 && (
-                    <div className="space-y-1.5 pt-1 border-t border-slate-800/80">
+                    <div className="space-y-1.5 pt-1 border-t border-slate-200">
                       <div className="flex items-center justify-between text-[10px]">
-                        <span className="text-slate-400">
+                        <span className="text-slate-600">
                           {discoveredTopics.length} new Google queries
                         </span>
                         <div className="flex items-center gap-1.5">
@@ -1521,7 +1542,7 @@ export const AdminSeoEnginePanel: React.FC<{
                           <button
                             type="button"
                             onClick={() => setDiscoveredTopics([])}
-                            className="text-slate-500 hover:text-slate-300"
+                            className="text-slate-600 hover:text-slate-700"
                           >
                             Dismiss
                           </button>
@@ -1531,7 +1552,7 @@ export const AdminSeoEnginePanel: React.FC<{
                         {discoveredTopics.map((item) => (
                           <div
                             key={item.slug}
-                            className="flex items-center justify-between gap-2 p-1.5 rounded-lg bg-slate-900/90 border border-slate-800/80 text-[10px]"
+                            className="flex items-center justify-between gap-2 p-1.5 rounded-lg bg-white border border-slate-200 text-[10px]"
                           >
                             <label className="flex items-start gap-1.5 min-w-0 flex-1 cursor-pointer">
                               <input
@@ -1546,10 +1567,10 @@ export const AdminSeoEnginePanel: React.FC<{
                                 className="mt-0.5 shrink-0"
                               />
                               <div className="min-w-0">
-                                <div className="text-white font-medium leading-tight truncate">
+                                <div className="text-slate-900 font-medium leading-tight truncate">
                                   {item.keyword}
                                 </div>
-                                <div className="text-[9px] text-slate-400">
+                                <div className="text-[9px] text-slate-600">
                                   {item.intent} • {item.clusterRole} • T{item.publishTier} • P{item.priority}
                                 </div>
                               </div>
@@ -1558,7 +1579,7 @@ export const AdminSeoEnginePanel: React.FC<{
                               type="button"
                               disabled={queueingBatch}
                               onClick={() => handleEnqueueDiscovered([item])}
-                              className="px-1.5 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold shrink-0"
+                              className="px-1.5 py-0.5 rounded bg-emerald-50 hover:bg-emerald-500/30 text-emerald-800 font-bold shrink-0"
                             >
                               + Queue
                             </button>
@@ -1571,20 +1592,20 @@ export const AdminSeoEnginePanel: React.FC<{
               </>
             );
           })()}
-          <form onSubmit={handleAddTopic} className="space-y-2 pb-3 border-b border-slate-800">
+          <form onSubmit={handleAddTopic} className="space-y-2 pb-3 border-b border-slate-200">
             <input
               type="text"
               required
               placeholder="Target SEO keyword (e.g. prefab guest house adu cost)"
               value={newKeyword}
               onChange={(e) => setNewKeyword(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900"
             />
             <div className="grid grid-cols-3 gap-1.5">
               <select
                 value={newGeo}
                 onChange={(e) => setNewGeo(e.target.value as SeoGeoTarget)}
-                className="px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-white"
+                className="px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-900"
               >
                 {["GLOBAL", "US", "UK", "AU", "IN"].map((g) => (
                   <option key={g}>{g}</option>
@@ -1593,7 +1614,7 @@ export const AdminSeoEnginePanel: React.FC<{
               <select
                 value={newIntent}
                 onChange={(e) => setNewIntent(e.target.value as SeoIntentType)}
-                className="px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-white"
+                className="px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-900"
               >
                 {["COST", "PERMIT", "FINANCE", "GUIDE", "COMPARISON"].map((i) => (
                   <option key={i}>{i}</option>
@@ -1611,7 +1632,7 @@ export const AdminSeoEnginePanel: React.FC<{
               <select
                 value={newClusterRole}
                 onChange={(e) => setNewClusterRole(e.target.value as SeoClusterRole)}
-                className="px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-200"
+                className="px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-800"
               >
                 <option value="PILLAR">PILLAR</option>
                 <option value="SPOKE_COST">SPOKE_COST</option>
@@ -1622,7 +1643,7 @@ export const AdminSeoEnginePanel: React.FC<{
               <select
                 value={newPublishTier}
                 onChange={(e) => setNewPublishTier(Number(e.target.value))}
-                className="px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-200"
+                className="px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-800"
               >
                 <option value={1}>Priority Tier 1</option>
                 <option value={2}>Priority Tier 2</option>
@@ -1633,7 +1654,7 @@ export const AdminSeoEnginePanel: React.FC<{
                 placeholder="Parent Pillar Slug"
                 value={newParentPillar}
                 onChange={(e) => setNewParentPillar(e.target.value)}
-                className="px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-200 font-mono"
+                className="px-2 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-800 font-mono"
               />
             </div>
           </form>
@@ -1659,7 +1680,7 @@ export const AdminSeoEnginePanel: React.FC<{
                       setQueueSearch(e.target.value);
                       setQueueVisibleLimit(80);
                     }}
-                    className="flex-1 min-w-[120px] px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-white placeholder-slate-500"
+                    className="flex-1 min-w-[120px] px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-500"
                   />
                   {(["ALL", "QUEUED", "DONE", "FAILED"] as const).map((st) => (
                     <button
@@ -1671,8 +1692,8 @@ export const AdminSeoEnginePanel: React.FC<{
                       }}
                       className={`px-2 py-1 rounded-lg font-bold ${
                         queueStatusFilter === st
-                          ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-                          : "bg-slate-950 text-slate-400 border border-slate-800"
+                          ? "bg-emerald-50 text-emerald-800 border border-emerald-300"
+                          : "bg-slate-50 text-slate-600 border border-slate-200"
                       }`}
                     >
                       {st}
@@ -1682,24 +1703,24 @@ export const AdminSeoEnginePanel: React.FC<{
 
                 <div className="space-y-2 max-h-96 overflow-y-auto">
                   {visibleQueue.map((t) => (
-                    <div key={t.id} className="p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-1.5">
+                    <div key={t.id} className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
                       <div className="flex items-start justify-between gap-2">
-                        <div className="font-semibold text-white leading-snug">{t.keyword}</div>
+                        <div className="font-semibold text-slate-900 leading-snug">{t.keyword}</div>
                         <span
                           className={`px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${
                             t.status === "DONE"
-                              ? "bg-emerald-500/20 text-emerald-300"
+                              ? "bg-emerald-50 text-emerald-800"
                               : t.status === "FAILED"
                               ? "bg-red-500/20 text-red-300"
                               : t.status === "GENERATING"
-                              ? "bg-amber-500/20 text-amber-300"
-                              : "bg-slate-800 text-slate-300"
+                              ? "bg-amber-50 text-amber-800"
+                              : "bg-slate-100 text-slate-700"
                           }`}
                         >
                           {t.status}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between text-[10px] text-slate-400">
+                      <div className="flex items-center justify-between text-[10px] text-slate-600">
                         <span>T{t.publishTier || 1} • {t.clusterRole || "PILLAR"} • {t.targetGeo} • {t.intent}</span>
                         <div className="flex items-center space-x-1.5">
                           <button
@@ -1720,7 +1741,7 @@ export const AdminSeoEnginePanel: React.FC<{
                             type="button"
                             disabled={generating || autoPipelineRunning}
                             onClick={() => handleGenerate(t)}
-                            className="px-2 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-bold disabled:opacity-40"
+                            className="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-500/30 text-emerald-800 font-bold disabled:opacity-40"
                           >
                             {t.status === "DONE" ? "Regen 8.5k+" : "Generate 8.5k+"}
                           </button>
@@ -1743,7 +1764,7 @@ export const AdminSeoEnginePanel: React.FC<{
                     <button
                       type="button"
                       onClick={() => setQueueVisibleLimit((n) => n + 100)}
-                      className="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-[11px]"
+                      className="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-cyan-800 font-bold text-[11px]"
                     >
                       Show +100 more ({filteredQueue.length - visibleQueue.length} remaining)
                     </button>
@@ -1756,13 +1777,13 @@ export const AdminSeoEnginePanel: React.FC<{
 
         {/* 3. Articles List + HITL Split Review */}
         <div className="lg:col-span-2 space-y-4">
-          <div className="p-4 rounded-3xl bg-slate-900 border border-slate-800 space-y-2.5">
+          <div className="p-4 rounded-3xl bg-white border border-slate-200 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-white flex items-center space-x-2">
-                <FileText className="w-4 h-4 text-cyan-400" />
+              <h3 className="text-sm font-bold text-slate-900 flex items-center space-x-2">
+                <FileText className="w-4 h-4 text-cyan-800" />
                 <span>Generated Pillar Guides ({posts.length})</span>
                 {loadingPostBody && (
-                  <span className="text-[10px] text-cyan-300 font-normal inline-flex items-center gap-1">
+                  <span className="text-[10px] text-cyan-800 font-normal inline-flex items-center gap-1">
                     <Loader2 className="w-3 h-3 animate-spin" />
                     <span>Loading full guide...</span>
                   </span>
@@ -1771,7 +1792,7 @@ export const AdminSeoEnginePanel: React.FC<{
               <Link
                 href="/guides"
                 target="_blank"
-                className="text-[11px] text-emerald-300 hover:underline inline-flex items-center space-x-1"
+                className="text-[11px] text-emerald-800 hover:underline inline-flex items-center space-x-1"
               >
                 <span>Open Public /guides</span>
                 <ExternalLink className="w-3 h-3" />
@@ -1779,7 +1800,7 @@ export const AdminSeoEnginePanel: React.FC<{
             </div>
 
             {posts.length === 0 ? (
-              <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 text-slate-400 text-center">
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-slate-600 text-center">
                 No articles generated yet. Click &quot;Auto-Generate Next Queued&quot; above to build your first 8,500+ word E-E-A-T guide locally.
               </div>
             ) : (() => {
@@ -1803,7 +1824,7 @@ export const AdminSeoEnginePanel: React.FC<{
                         setPostSearch(e.target.value);
                         setPostsVisibleLimit(40);
                       }}
-                      className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-white placeholder-slate-500"
+                      className="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-500"
                     />
                     {(["ALL", "PUBLISHED", "HITL_REVIEW", "APPROVED"] as const).map((st) => (
                       <button
@@ -1815,8 +1836,8 @@ export const AdminSeoEnginePanel: React.FC<{
                         }}
                         className={`px-2 py-1 rounded-lg font-bold ${
                           postStatusFilter === st
-                            ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40"
-                            : "bg-slate-950 text-slate-400 border border-slate-800"
+                            ? "bg-cyan-50 text-cyan-800 border border-cyan-300"
+                            : "bg-slate-50 text-slate-600 border border-slate-200"
                         }`}
                       >
                         {st}
@@ -1831,23 +1852,23 @@ export const AdminSeoEnginePanel: React.FC<{
                         onClick={() => selectPostForHitl(p)}
                         className={`p-3 rounded-2xl border text-left transition ${
                           selectedPostId === p.id
-                            ? "bg-cyan-500/10 border-cyan-500/50"
-                            : "bg-slate-950 border-slate-800 hover:border-slate-700"
+                            ? "bg-cyan-50 border-cyan-500/50"
+                            : "bg-slate-50 border-slate-200 hover:border-slate-300"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-white truncate">{p.title}</span>
+                          <span className="font-bold text-slate-900 truncate">{p.title}</span>
                           <span
                             className={`px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${
                               p.status === "PUBLISHED"
-                                ? "bg-emerald-500/20 text-emerald-300"
-                                : "bg-amber-500/20 text-amber-300"
+                                ? "bg-emerald-50 text-emerald-800"
+                                : "bg-amber-50 text-amber-800"
                             }`}
                           >
                             {p.status}
                           </span>
                         </div>
-                        <div className="text-[10px] text-slate-400 mt-1 flex items-center justify-between font-mono">
+                        <div className="text-[10px] text-slate-600 mt-1 flex items-center justify-between font-mono">
                           <span>{p.wordCount.toLocaleString()}w • {p.targetGeo}</span>
                           <span>Score {p.score?.total || 0}/100</span>
                         </div>
@@ -1858,7 +1879,7 @@ export const AdminSeoEnginePanel: React.FC<{
                     <button
                       type="button"
                       onClick={() => setPostsVisibleLimit((n) => n + 60)}
-                      className="w-full py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-[11px]"
+                      className="w-full py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-cyan-800 font-bold text-[11px]"
                     >
                       Show +60 more ({filteredPosts.length - visiblePosts.length} remaining)
                     </button>
@@ -1870,45 +1891,45 @@ export const AdminSeoEnginePanel: React.FC<{
 
           {/* Active Post HITL Console */}
           {selectedPost && (
-            <div className="p-5 rounded-3xl bg-slate-900 border border-slate-800 space-y-4">
+            <div className="p-5 rounded-3xl bg-white border border-slate-200 space-y-4">
               {/* Compliance Scorecard */}
               <div className="grid grid-cols-3 sm:grid-cols-7 gap-2 text-center">
-                <div className="p-2 rounded-xl bg-slate-950 border border-slate-800">
-                  <div className="text-[9px] text-slate-400">WORDS (&gt;=5k)</div>
-                  <div className={`font-black font-mono ${selectedPost.score?.wordFloorOk ? "text-emerald-400" : "text-red-400"}`}>
+                <div className="p-2 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="text-[9px] text-slate-600">WORDS (&gt;=5k)</div>
+                  <div className={`font-black font-mono ${selectedPost.score?.wordFloorOk ? "text-emerald-800" : "text-red-400"}`}>
                     {selectedPost.wordCount.toLocaleString()}
                   </div>
                 </div>
-                <div className="p-2 rounded-xl bg-slate-950 border border-slate-800">
-                  <div className="text-[9px] text-slate-400">TOTAL</div>
-                  <div className="font-black font-mono text-cyan-400">{selectedPost.score?.total || 0}/100</div>
+                <div className="p-2 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="text-[9px] text-slate-600">TOTAL</div>
+                  <div className="font-black font-mono text-cyan-800">{selectedPost.score?.total || 0}/100</div>
                 </div>
-                <div className="p-2 rounded-xl bg-slate-950 border border-slate-800">
-                  <div className="text-[9px] text-slate-400">E-E-A-T</div>
-                  <div className="font-bold font-mono text-white">{selectedPost.score?.eeat || 0}/25</div>
+                <div className="p-2 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="text-[9px] text-slate-600">E-E-A-T</div>
+                  <div className="font-bold font-mono text-slate-900">{selectedPost.score?.eeat || 0}/25</div>
                 </div>
-                <div className="p-2 rounded-xl bg-slate-950 border border-slate-800">
-                  <div className="text-[9px] text-slate-400">YMYL</div>
-                  <div className="font-bold font-mono text-white">{selectedPost.score?.ymyl || 0}/20</div>
+                <div className="p-2 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="text-[9px] text-slate-600">YMYL</div>
+                  <div className="font-bold font-mono text-slate-900">{selectedPost.score?.ymyl || 0}/20</div>
                 </div>
-                <div className="p-2 rounded-xl bg-slate-950 border border-slate-800">
-                  <div className="text-[9px] text-slate-400">AEO</div>
-                  <div className="font-bold font-mono text-white">{selectedPost.score?.aeo || 0}/20</div>
+                <div className="p-2 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="text-[9px] text-slate-600">AEO</div>
+                  <div className="font-bold font-mono text-slate-900">{selectedPost.score?.aeo || 0}/20</div>
                 </div>
-                <div className="p-2 rounded-xl bg-slate-950 border border-slate-800">
-                  <div className="text-[9px] text-slate-400">GEO</div>
-                  <div className="font-bold font-mono text-white">{selectedPost.score?.geo || 0}/20</div>
+                <div className="p-2 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="text-[9px] text-slate-600">GEO</div>
+                  <div className="font-bold font-mono text-slate-900">{selectedPost.score?.geo || 0}/20</div>
                 </div>
-                <div className="p-2 rounded-xl bg-slate-950 border border-slate-800">
-                  <div className="text-[9px] text-slate-400">SEO</div>
-                  <div className="font-bold font-mono text-white">{selectedPost.score?.seo || 0}/15</div>
+                <div className="p-2 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="text-[9px] text-slate-600">SEO</div>
+                  <div className="font-bold font-mono text-slate-900">{selectedPost.score?.seo || 0}/15</div>
                 </div>
               </div>
 
               {selectedPost.score?.flags?.length > 0 && (
-                <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-1">
+                <div className="p-3 rounded-2xl bg-amber-50 border border-amber-300 space-y-1">
                   {selectedPost.score.flags.map((f: string, idx: number) => (
-                    <div key={idx} className="text-[11px] text-amber-300 flex items-center space-x-1.5">
+                    <div key={idx} className="text-[11px] text-amber-800 flex items-center space-x-1.5">
                       <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                       <span>{f}</span>
                     </div>
@@ -1924,21 +1945,21 @@ export const AdminSeoEnginePanel: React.FC<{
                     : selectedPost.qualityAudit;
                 if (!audit) return null;
                 return (
-                  <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-3">
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center space-x-2">
                         <span
                           className={`px-2 py-0.5 rounded-lg text-xs font-black font-mono ${
                             audit.grade === "A"
-                              ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                              ? "bg-emerald-50 text-emerald-800 border border-emerald-300"
                               : audit.grade === "B"
-                              ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40"
-                              : "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                              ? "bg-cyan-50 text-cyan-800 border border-cyan-300"
+                              : "bg-amber-50 text-amber-800 border border-amber-300"
                           }`}
                         >
                           GRADE {audit.grade} • {audit.pct}%
                         </span>
-                        <span className="text-[11px] font-bold text-slate-200">
+                        <span className="text-[11px] font-bold text-slate-800">
                           Real-Time Quality &amp; AI-Tell Audit ({audit.totalScore}/{audit.maxScore})
                         </span>
                       </div>
@@ -1947,7 +1968,7 @@ export const AdminSeoEnginePanel: React.FC<{
                           type="button"
                           onClick={handleAuditQualityNow}
                           disabled={auditingQuality || humanizing || autoPipelineRunning}
-                          className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold disabled:opacity-50"
+                          className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold disabled:opacity-50"
                         >
                           {auditingQuality ? "Checking..." : "Re-Check Quality"}
                         </button>
@@ -1955,7 +1976,7 @@ export const AdminSeoEnginePanel: React.FC<{
                           type="button"
                           onClick={handleAiHumanizeAll}
                           disabled={humanizing || auditingQuality || autoPipelineRunning}
-                          className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/40 text-[11px] font-bold disabled:opacity-50"
+                          className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-emerald-800 border border-emerald-300 text-[11px] font-bold disabled:opacity-50"
                         >
                           {humanizing ? "AI Polishing..." : "AI Humanize & Strip Tells"}
                         </button>
@@ -1974,11 +1995,11 @@ export const AdminSeoEnginePanel: React.FC<{
 
                     <div className="grid grid-cols-2 sm:grid-cols-6 gap-1.5">
                       {(audit.categories || []).map((cat: any) => (
-                        <div key={cat.category} className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-center">
-                          <div className="text-[9px] text-slate-400 uppercase truncate">{cat.category}</div>
+                        <div key={cat.category} className="p-2 rounded-xl bg-white border border-slate-200 text-center">
+                          <div className="text-[9px] text-slate-600 uppercase truncate">{cat.category}</div>
                           <div
                             className={`text-xs font-black font-mono ${
-                              cat.pct >= 90 ? "text-emerald-400" : cat.pct >= 75 ? "text-cyan-300" : "text-amber-300"
+                              cat.pct >= 90 ? "text-emerald-800" : cat.pct >= 75 ? "text-cyan-800" : "text-amber-800"
                             }`}
                           >
                             {cat.pct}%
@@ -1989,11 +2010,11 @@ export const AdminSeoEnginePanel: React.FC<{
 
                     {audit.topFixes?.length > 0 && (
                       <div className="space-y-1">
-                        <div className="text-[10px] font-bold text-amber-300 uppercase">Priority Fixes ({audit.topFixes.length})</div>
+                        <div className="text-[10px] font-bold text-amber-800 uppercase">Priority Fixes ({audit.topFixes.length})</div>
                         {audit.topFixes.slice(0, 4).map((fix: any, idx: number) => (
-                          <div key={idx} className="text-[11px] text-slate-300 flex items-center justify-between gap-2">
+                          <div key={idx} className="text-[11px] text-slate-700 flex items-center justify-between gap-2">
                             <span className="truncate">• [{fix.category}] {fix.check}</span>
-                            <span className="text-amber-300 font-mono text-[10px] shrink-0">{fix.detail}</span>
+                            <span className="text-amber-800 font-mono text-[10px] shrink-0">{fix.detail}</span>
                           </div>
                         ))}
                       </div>
@@ -2003,7 +2024,7 @@ export const AdminSeoEnginePanel: React.FC<{
                       <button
                         type="button"
                         onClick={() => setShowAllAuditChecks((v) => !v)}
-                        className="text-[10px] font-bold text-cyan-400 hover:underline"
+                        className="text-[10px] font-bold text-cyan-800 hover:underline"
                       >
                         {showAllAuditChecks ? "Hide full checklist" : `Show all ${audit.checks?.length || 0} quality checks`}
                       </button>
@@ -2011,10 +2032,10 @@ export const AdminSeoEnginePanel: React.FC<{
                         <div className="mt-2 max-h-52 overflow-y-auto space-y-1 pr-1">
                           {(audit.checks || []).map((c: any, idx: number) => (
                             <div key={idx} className="text-[10px] flex items-center justify-between gap-2 py-0.5 border-b border-slate-900">
-                              <span className={c.status === "PASS" ? "text-emerald-400" : c.status === "WARN" ? "text-amber-300" : "text-red-400"}>
+                              <span className={c.status === "PASS" ? "text-emerald-800" : c.status === "WARN" ? "text-amber-800" : "text-red-400"}>
                                 {c.status} • [{c.category}] {c.check}
                               </span>
-                              <span className="text-slate-400 font-mono truncate max-w-[45%]">{c.detail}</span>
+                              <span className="text-slate-600 font-mono truncate max-w-[45%]">{c.detail}</span>
                             </div>
                           ))}
                         </div>
@@ -2031,7 +2052,7 @@ export const AdminSeoEnginePanel: React.FC<{
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
                   placeholder="Article H1 Title"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white font-bold"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 font-bold"
                 />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
@@ -2039,27 +2060,27 @@ export const AdminSeoEnginePanel: React.FC<{
                     value={editMetaTitle}
                     onChange={(e) => setEditMetaTitle(e.target.value)}
                     placeholder="SEO Meta Title"
-                    className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-200"
+                    className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800"
                   />
                   <input
                     type="text"
                     value={editMetaDesc}
                     onChange={(e) => setEditMetaDesc(e.target.value)}
                     placeholder="SEO Meta Description"
-                    className="px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-200"
+                    className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] text-slate-400 mb-1">AEO Featured-Snippet Direct Answer (40–75 words)</label>
+                  <label className="block text-[10px] text-slate-600 mb-1">AEO Featured-Snippet Direct Answer (40–75 words)</label>
                   <textarea
                     rows={2}
                     value={editTldr}
                     onChange={(e) => setEditTldr(e.target.value)}
-                    className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-200"
+                    className="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800"
                   />
                 </div>
-                <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
-                  <div className="text-[11px] font-bold text-cyan-300 flex items-center space-x-1.5">
+                <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                  <div className="text-[11px] font-bold text-cyan-800 flex items-center space-x-1.5">
                     <ImageIcon className="w-3.5 h-3.5" />
                     <span>Original Guide Images &amp; Diagrams (ImageObject JSON-LD • {editImages.length})</span>
                   </div>
@@ -2071,7 +2092,7 @@ export const AdminSeoEnginePanel: React.FC<{
                         placeholder="Image Alt & Caption (e.g. Rooftop I-Beam Load Spreader Diagram)"
                         value={pendingImageCaption}
                         onChange={(e) => setPendingImageCaption(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-white text-[11px]"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-900 text-[11px]"
                       />
                       <button
                         type="button"
@@ -2089,7 +2110,7 @@ export const AdminSeoEnginePanel: React.FC<{
                           setPendingImageUrl("");
                           setPendingImageCaption("");
                         }}
-                        className="w-full py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold text-[11px] disabled:opacity-40"
+                        className="w-full py-1.5 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-800 font-bold text-[11px] disabled:opacity-40"
                       >
                         + Attach Visual to Guide
                       </button>
@@ -2098,9 +2119,9 @@ export const AdminSeoEnginePanel: React.FC<{
                   {editImages.length > 0 && (
                     <div className="flex flex-wrap gap-2 pt-1">
                       {editImages.map((img, idx) => (
-                        <div key={idx} className="flex items-center space-x-2 p-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[10px]">
+                        <div key={idx} className="flex items-center space-x-2 p-1.5 rounded-lg bg-white border border-slate-300 text-[10px]">
                           <img src={img.url} alt={img.alt} className="w-10 h-8 rounded object-cover" />
-                          <span className="max-w-[140px] truncate text-slate-300">{img.caption || img.alt}</span>
+                          <span className="max-w-[140px] truncate text-slate-700">{img.caption || img.alt}</span>
                           <button
                             type="button"
                             onClick={() => setEditImages((prev) => prev.filter((_, i) => i !== idx))}
@@ -2114,12 +2135,12 @@ export const AdminSeoEnginePanel: React.FC<{
                   )}
                 </div>
                 <div>
-                  <label className="block text-[10px] text-slate-400 mb-1">Ranking &amp; Commercial Sponsorship Disclosure (E-E-A-T)</label>
+                  <label className="block text-[10px] text-slate-600 mb-1">Ranking &amp; Commercial Sponsorship Disclosure (E-E-A-T)</label>
                   <textarea
                     rows={2}
                     value={editSponsorship}
                     onChange={(e) => setEditSponsorship(e.target.value)}
-                    className="w-full p-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-300 text-[11px]"
+                    className="w-full p-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-[11px]"
                   />
                 </div>
               </div>
@@ -2134,19 +2155,19 @@ export const AdminSeoEnginePanel: React.FC<{
                       onClick={() => setActiveSectionId(sec.id)}
                       className={`w-full p-2 rounded-xl text-left text-[11px] border transition ${
                         activeSection?.id === sec.id
-                          ? "bg-emerald-500/15 border-emerald-500/40 text-white font-semibold"
-                          : "bg-slate-950 border-slate-800 text-slate-300"
+                          ? "bg-emerald-50 border-emerald-300 text-slate-900 font-semibold"
+                          : "bg-slate-50 border-slate-200 text-slate-700"
                       }`}
                     >
                       <div className="truncate">{idx + 1}. {sec.heading}</div>
-                      <div className="text-[9px] text-slate-400 font-mono">{sec.wordCount} words</div>
+                      <div className="text-[9px] text-slate-600 font-mono">{sec.wordCount} words</div>
                     </button>
                   ))}
                   <button
                     type="button"
                     disabled={generating}
                     onClick={handleAppendDeepSection}
-                    className="w-full py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 font-bold text-[11px] flex items-center justify-center space-x-1"
+                    className="w-full py-2 rounded-xl bg-cyan-50 hover:bg-cyan-500/25 border border-cyan-300 text-cyan-800 font-bold text-[11px] flex items-center justify-center space-x-1"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Append Deep Section (+700w)</span>
@@ -2164,13 +2185,13 @@ export const AdminSeoEnginePanel: React.FC<{
                             prev.map((s) => (s.id === activeSection.id ? { ...s, heading: e.target.value } : s))
                           );
                         }}
-                        className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-white font-semibold"
+                        className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-900 font-semibold"
                       />
                       <button
                         type="button"
                         disabled={generating}
                         onClick={() => handleRegenSection(activeSection.id)}
-                        className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 font-semibold flex items-center space-x-1 shrink-0"
+                        className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-cyan-800 font-semibold flex items-center space-x-1 shrink-0"
                       >
                         <RefreshCw className={`w-3 h-3 ${generating ? "animate-spin" : ""}`} />
                         <span>AI Rewrite H2</span>
@@ -2185,15 +2206,15 @@ export const AdminSeoEnginePanel: React.FC<{
                           prev.map((s) => (s.id === activeSection.id ? { ...s, markdown: val } : s))
                         );
                       }}
-                      className="w-full p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-200 font-mono text-[11px]"
+                      className="w-full p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 font-mono text-[11px]"
                     />
                   </div>
                 )}
               </div>
 
               {/* HITL Sign-off & Push to Live */}
-              <div className="p-4 rounded-2xl bg-slate-950 border border-emerald-500/30 space-y-3">
-                <div className="flex items-center space-x-2 font-bold text-emerald-300">
+              <div className="p-4 rounded-2xl bg-slate-50 border border-emerald-300 space-y-3">
+                <div className="flex items-center space-x-2 font-bold text-emerald-800">
                   <ShieldCheck className="w-4 h-4" />
                   <span>HITL Engineering Review Sign-Off &amp; Push to Live (myprefabroom.com)</span>
                 </div>
@@ -2203,14 +2224,14 @@ export const AdminSeoEnginePanel: React.FC<{
                     placeholder="Reviewer Full Name * (e.g. Er. Vikram Deshmukh)"
                     value={editReviewer}
                     onChange={(e) => setEditReviewer(e.target.value)}
-                    className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white placeholder-slate-500"
+                    className="px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder-slate-500"
                   />
                   <input
                     type="text"
                     placeholder="Credentials (e.g. B.E. Civil, Modular Consultant)"
                     value={editReviewerCreds}
                     onChange={(e) => setEditReviewerCreds(e.target.value)}
-                    className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white placeholder-slate-500"
+                    className="px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder-slate-500"
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
@@ -2219,9 +2240,9 @@ export const AdminSeoEnginePanel: React.FC<{
                     placeholder="Optional Remote Webhook URL (https://myprefabroom.com/api/guides/sync)"
                     value={webhookUrl}
                     onChange={(e) => setWebhookUrl(e.target.value)}
-                    className="px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 font-mono text-[11px]"
+                    className="px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-800 font-mono text-[11px]"
                   />
-                  <label className="flex items-center space-x-2 text-slate-300 px-2">
+                  <label className="flex items-center space-x-2 text-slate-700 px-2">
                     <input
                       type="checkbox"
                       checked={gitPushEnabled}
@@ -2230,7 +2251,7 @@ export const AdminSeoEnginePanel: React.FC<{
                     />
                     <span>Commit &amp; push to git</span>
                   </label>
-                  <label className="flex items-center space-x-2 text-emerald-300 px-2">
+                  <label className="flex items-center space-x-2 text-emerald-800 px-2">
                     <input
                       type="checkbox"
                       checked={pingIndexersOnPush}
@@ -2246,16 +2267,16 @@ export const AdminSeoEnginePanel: React.FC<{
                     <button
                       type="button"
                       onClick={() => handleSaveHitl(false)}
-                      className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold flex items-center space-x-1.5"
+                      className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 font-bold flex items-center space-x-1.5"
                     >
-                      <CheckCircle2 className="w-3.5 h-3.5 text-cyan-400" />
+                      <CheckCircle2 className="w-3.5 h-3.5 text-cyan-800" />
                       <span>Save HITL Changes</span>
                     </button>
                     {selectedPost.status === "PUBLISHED" && (
                       <Link
                         href={`/guides/${selectedPost.slug}`}
                         target="_blank"
-                        className="px-3 py-2 rounded-xl bg-slate-800 text-emerald-300 font-semibold inline-flex items-center space-x-1"
+                        className="px-3 py-2 rounded-xl bg-slate-100 text-emerald-800 font-semibold inline-flex items-center space-x-1"
                       >
                         <span>View Live /guides/{selectedPost.slug}</span>
                         <ExternalLink className="w-3 h-3" />

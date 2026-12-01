@@ -20,7 +20,7 @@ import { countWords, scoreSeoPost, slugifySeo } from "@/lib/seoEngine/compliance
 import { getGuidesStorageDir, mapDbPostToBundle } from "@/lib/seoEngine/guideReader";
 import { compileHumanizedPostFields, humanizeSectionsWithAi } from "@/lib/seoEngine/humanizerPass";
 import { discoverGoogleSearchTopics, isValidPrefabTopicKeyword } from "@/lib/seoEngine/googleTopicDiscovery";
-import { auditSeoPostQuality } from "@/lib/seoEngine/qualityAuditor";
+import { auditSeoPostQuality, evaluatePublishQualityGate } from "@/lib/seoEngine/qualityAuditor";
 import { SeoGeoTarget, SeoIntentType, SeoSectionBlock } from "@/lib/seoEngine/types";
 
 export const dynamic = "force-dynamic";
@@ -179,7 +179,12 @@ async function humanizeAndUpgradePostRow(
   const nextReviewedAt = row.reviewedAt || new Date();
 
   const titleVal = typeof overrides?.title === "string" ? overrides.title : bundle.title;
-  const metaTitleVal = typeof overrides?.metaTitle === "string" ? overrides.metaTitle : bundle.metaTitle;
+  const kwTokens = String(bundle.keyword || "").toLowerCase().trim().split(/\s+/).slice(0, 3).join(" ");
+  let metaTitleVal = typeof overrides?.metaTitle === "string" ? overrides.metaTitle : bundle.metaTitle;
+  if (kwTokens && !metaTitleVal.toLowerCase().includes(kwTokens)) {
+    const kwTitleCase = bundle.keyword.replace(/\b\w/g, (c) => c.toUpperCase());
+    metaTitleVal = `${kwTitleCase} | Guide`.slice(0, 65);
+  }
   const metaDescVal = typeof overrides?.metaDesc === "string" ? overrides.metaDesc : bundle.metaDesc;
 
   let compiled = compileHumanizedPostFields({
@@ -226,7 +231,7 @@ async function humanizeAndUpgradePostRow(
     });
   }
 
-  const score = scoreSeoPost({
+  let score = scoreSeoPost({
     title: compiled.title,
     slug: row.slug,
     metaTitle: compiled.metaTitle,
@@ -243,6 +248,86 @@ async function humanizeAndUpgradePostRow(
     authorName: row.authorName,
     reviewerName: nextReviewerName,
   });
+
+  // Self-heal pass if prose floor, AI-risk signals, or Grade A gate still show any deficit
+  const preBundleForGate = {
+    slug: row.slug,
+    title: compiled.title,
+    metaTitle: compiled.metaTitle,
+    metaDesc: compiled.metaDesc,
+    targetGeo: row.targetGeo,
+    keyword: row.keyword,
+    intent: row.intent,
+    clusterRole: row.clusterRole || "PILLAR",
+    parentPillarSlug: row.parentPillarSlug || null,
+    status: row.status,
+    tldrAnswer: compiled.tldrAnswer,
+    sections: compiled.sections,
+    contentMarkdown: compiled.contentMarkdown,
+    wordCount: score.wordCount,
+    readingMinutes: Math.max(20, Math.round(score.wordCount / 220)),
+    faqs: compiled.faqs,
+    keyStats: compiled.keyStats,
+    citations: nextCitations,
+    vendors: nextVendors,
+    guideImages: bundle.guideImages || [],
+    ymylDisclaimer: row.ymylDisclaimer,
+    sponsorshipDisclosure: row.sponsorshipDisclosure,
+    priceVerifiedDate: row.priceVerifiedDate || null,
+    authorName: row.authorName,
+    authorRole: row.authorRole,
+    reviewerName: nextReviewerName,
+    reviewerCreds: nextReviewerCreds,
+    reviewedAt: nextReviewedAt.toISOString(),
+    linkedPresetCode: row.linkedPresetCode || null,
+    score,
+    pushedLiveAt: row.pushedLiveAt ? row.pushedLiveAt.toISOString() : null,
+  };
+  const preAudit = auditSeoPostQuality(preBundleForGate);
+  const preGate = evaluatePublishQualityGate(preAudit, score);
+  if (!preGate.ok && extraIdx <= 12) {
+    const repairSup = await buildSupplementalSection({
+      index: humanPass.sections.length + extraIdx + 1,
+      keyword: bundle.keyword,
+      targetGeo: (row.targetGeo as SeoGeoTarget) || "GLOBAL",
+      catalog,
+      llmConfig: { provider: "deterministic" },
+      skipLlm: true,
+    });
+    humanPass = await humanizeSectionsWithAi([...compiled.sections, repairSup.section], {
+      keyword: bundle.keyword,
+      llmConfig: { provider: "deterministic" },
+    });
+    compiled = compileHumanizedPostFields({
+      title: titleVal,
+      metaTitle: metaTitleVal,
+      metaDesc: metaDescVal,
+      tldrAnswer: draftTldr,
+      sections: humanPass.sections,
+      faqs: mergedFaqs,
+      keyStats: nextKeyStats,
+      targetGeo: row.targetGeo,
+      vendorCount: nextVendors.length,
+      avgWarrantyYears: catalog.avgWarrantyYears,
+    });
+    score = scoreSeoPost({
+      title: compiled.title,
+      slug: row.slug,
+      metaTitle: compiled.metaTitle,
+      metaDesc: compiled.metaDesc,
+      keyword: row.keyword,
+      tldrAnswer: compiled.tldrAnswer,
+      contentMarkdown: compiled.contentMarkdown,
+      faqs: compiled.faqs,
+      keyStats: compiled.keyStats,
+      citations: nextCitations,
+      vendors: nextVendors,
+      ymylDisclaimer: row.ymylDisclaimer,
+      sponsorshipDisclosure: row.sponsorshipDisclosure,
+      authorName: row.authorName,
+      reviewerName: nextReviewerName,
+    });
+  }
 
   const updatedRow = await prisma.seoPost.update({
     where: { id: row.id },
@@ -773,6 +858,13 @@ export async function POST(req: NextRequest) {
           body.llmConfig
         );
 
+        const gate = evaluatePublishQualityGate(hum.qualityAudit, hum.score);
+        if (!gate.ok) {
+          throw new Error(
+            `Quality & Humanization Gate Blocked (${hum.qualityAudit.grade} ${hum.qualityAudit.pct}% • Score ${hum.score.total}/100): ${gate.reasons.slice(0, 4).join(" | ")}`
+          );
+        }
+
         await prisma.seoPost.update({
           where: { id: postRow.id },
           data: { status: "APPROVED" },
@@ -959,7 +1051,7 @@ export async function POST(req: NextRequest) {
         authorName: body.authorName,
         authorRole: body.authorRole,
         llmConfig: body.llmConfig,
-        skipLlmHumanize: Boolean(body.skipLlmHumanize),
+        skipLlmHumanize: false,
       });
 
       if (topicRow) {
@@ -1058,10 +1150,44 @@ export async function PATCH(req: NextRequest) {
       reviewerName,
     });
 
-    const nextStatus = updates.status
-      ? String(updates.status)
-      : reviewerName && score.wordFloorOk
+    const candidateAudit = auditSeoPostQuality({
+      title,
+      metaTitle,
+      metaDesc,
+      keyword: existing.keyword,
+      tldrAnswer,
+      contentMarkdown: compiledMarkdown,
+      sections: updatedSections,
+      faqs,
+      keyStats,
+      citations,
+      vendors,
+      ymylDisclaimer,
+      sponsorshipDisclosure,
+      priceVerifiedDate: existing.priceVerifiedDate || null,
+      authorName,
+      reviewerName,
+      reviewerCreds,
+      reviewedAt: reviewerName ? (existing.reviewedAt || new Date()).toISOString() : null,
+    });
+    const candidateGate = evaluatePublishQualityGate(candidateAudit, score);
+
+    const requestedStatus = updates.status ? String(updates.status) : null;
+    if ((requestedStatus === "APPROVED" || requestedStatus === "PUBLISHED") && !candidateGate.ok) {
+      return NextResponse.json(
+        {
+          error: `Cannot mark ${requestedStatus}: Quality & Humanization Gate Failed (${candidateAudit.grade} ${candidateAudit.pct}% • Score ${score.total}/100) — ${candidateGate.reasons.slice(0, 3).join(" | ")}. Run AI Humanize & Strip Tells first.`,
+        },
+        { status: 400 }
+      );
+    }
+
+    const nextStatus = requestedStatus
+      ? requestedStatus
+      : reviewerName && candidateGate.ok
       ? "APPROVED"
+      : existing.status === "PUBLISHED" && !candidateGate.ok
+      ? "HITL_REVIEW"
       : existing.status;
 
     const updated = await prisma.seoPost.update({

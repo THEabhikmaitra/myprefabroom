@@ -2,6 +2,7 @@ import {
   SeoCitation,
   SeoFaqItem,
   SeoKeyStat,
+  SeoScoreBreakdown,
   SeoSectionBlock,
   SeoVendorSnapshot,
 } from "./types";
@@ -272,6 +273,17 @@ export function auditSeoPostQuality(input: QualityAuditInput): ContentQualityAud
     6
   );
 
+  const proseWithoutUrls = allTextForTells.replace(/\]\([^)]+\)|https?:\/\/[^\s)>]+/g, " ");
+  const underscoreCount = count(proseWithoutUrls, /_/g);
+  add(
+    "AI Risk",
+    "Zero raw underscores (_) in prose",
+    underscoreCount === 0,
+    `${underscoreCount} raw underscores`,
+    6,
+    6
+  );
+
   // 4. E-E-A-T
   add("E-E-A-T", "Named author", (input.authorName || "").trim().length > 2, `Author: ${input.authorName || "none"}`, 8, 8);
   add("E-E-A-T", "Named technical reviewer", Boolean(input.reviewerName && input.reviewerName.trim().length > 2), `Reviewer: ${input.reviewerName || "pending"}`, 8, 8);
@@ -325,4 +337,63 @@ export function auditSeoPostQuality(input: QualityAuditInput): ContentQualityAud
     .sort((a, b) => b.maxScore - b.score - (a.maxScore - a.score));
 
   return { totalScore, maxScore, pct, grade, categories, checks, topFixes };
+}
+
+const MANDATORY_HUMANIZED_GATE_CHECKS = new Set([
+  "Prose word count >=5,000",
+  "Prose word count >=8,500 (pillar)",
+  "Sections >=15",
+  "Sections >=20 (full blueprint)",
+  "Internal links >=3",
+  "Avg sentence length <=22 words",
+  "Passive voice <15%",
+  "Transition words >=20",
+  "Short sentences (<=10w) >=10%",
+  "Zero/low AI filler phrases (<8)",
+  "First-person authority voice (>=3)",
+  "Natural contractions (>=10)",
+  "Editorial opinions (>=3)",
+  "Zero big hyphens (—/–) & arrows (→)",
+  "Zero AI icons / stars / emojis",
+  "Zero HR divider lines (---)",
+  "Zero raw underscores (_) in prose",
+  "Named technical reviewer",
+  "Reviewer credentials & date",
+  "Authoritative citations >=4",
+  "YMYL disclaimer >=80 chars",
+  "FAQs >=50",
+  "FAQs >=100 (authority bank)",
+  "TL;DR direct answer 40-80 words",
+  "Vendor profiles >=3",
+]);
+
+/**
+ * Non-bypassable release gate validating full quality parameters + humanization metrics.
+ */
+export function evaluatePublishQualityGate(
+  audit: ContentQualityAuditReport,
+  score: SeoScoreBreakdown
+): { ok: boolean; reasons: string[] } {
+  const reasons: string[] = [];
+
+  if (!score.wordFloorOk || score.wordCount < 8500) {
+    reasons.push(`Total word count ${score.wordCount} below 8,500 pillar floor`);
+  }
+  if (!score.reviewerSignedOff) {
+    reasons.push("Missing E-E-A-T Reviewer Name sign-off");
+  }
+  if (score.total < 95) {
+    reasons.push(`Compliance score ${score.total}/100 below mandatory 95/100`);
+  }
+  if (audit.grade !== "A" || audit.pct < 92) {
+    reasons.push(`Quality Audit Grade ${audit.grade} (${audit.pct}%) below mandatory Grade A (>=92%)`);
+  }
+
+  for (const c of audit.checks) {
+    if (c.status === "FAIL" && MANDATORY_HUMANIZED_GATE_CHECKS.has(c.check)) {
+      reasons.push(`${c.check}: ${c.detail}`);
+    }
+  }
+
+  return { ok: reasons.length === 0, reasons };
 }
