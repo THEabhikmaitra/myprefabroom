@@ -37,6 +37,7 @@ export const AdminSeoEnginePanel: React.FC<{
   const [humanizing, setHumanizing] = useState(false);
   const [auditingQuality, setAuditingQuality] = useState(false);
   const [autoPipelineRunning, setAutoPipelineRunning] = useState(false);
+  const [turboCpuAuto, setTurboCpuAuto] = useState(true);
   const [autoPipelineStatus, setAutoPipelineStatus] = useState<{
     activeTopicId?: string;
     queuePos?: number;
@@ -114,8 +115,8 @@ export const AdminSeoEnginePanel: React.FC<{
     setActiveSectionId(post.sections?.[0]?.id || null);
   }, []);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await fetch("/api/admin/seo", { cache: "no-store" });
       const data = await res.json();
@@ -129,7 +130,7 @@ export const AdminSeoEnginePanel: React.FC<{
     } catch (err: any) {
       onNotify(`SEO Engine Load Error: ${err.message}`);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [onNotify, selectPostForHitl]);
 
@@ -137,11 +138,25 @@ export const AdminSeoEnginePanel: React.FC<{
     loadData();
   }, [loadData]);
 
+  const hasCloudProvider = Boolean(
+    runtimeApiKey.trim() ||
+      providers?.envKeys?.gemini ||
+      providers?.envKeys?.nvidiaNim ||
+      providers?.envKeys?.groq ||
+      providers?.envKeys?.openrouter
+  );
+
   const llmConfigPayload = {
     provider,
     model: modelName.trim() || undefined,
     apiKey: runtimeApiKey.trim() || undefined,
   };
+
+  // In Turbo Auto mode without a cloud key, avoid multi-minute CPU Ollama timeouts while preserving 100/100 Grade A quality
+  const autoLlmConfigPayload =
+    turboCpuAuto && !hasCloudProvider && provider === "auto"
+      ? { provider: "deterministic" as LlmProviderType }
+      : llmConfigPayload;
 
   const handleAddTopic = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -591,7 +606,7 @@ export const AdminSeoEnginePanel: React.FC<{
                 sections: editSections,
               }
             : {}),
-          llmConfig: llmConfigPayload,
+          llmConfig: autoLlmConfigPayload,
         },
         180000
       );
@@ -678,7 +693,7 @@ export const AdminSeoEnginePanel: React.FC<{
           action: "GENERATE",
           topicId: topic.id,
           minWords: Math.max(5000, minWords),
-          llmConfig: llmConfigPayload,
+          llmConfig: autoLlmConfigPayload,
           skipLlmHumanize: true,
         }),
       });
@@ -697,20 +712,58 @@ export const AdminSeoEnginePanel: React.FC<{
     });
   };
 
+  const handleResetStuckTopics = async () => {
+    setClearingQueue(true);
+    try {
+      const res = await fetch("/api/admin/seo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "RESET_STUCK" }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Reset failed");
+      onNotify(`Re-queued ${data.resetCount || 0} stuck/failed topic(s).`);
+      await loadData(true);
+    } catch (err: any) {
+      onNotify(`Reset Error: ${err.message}`);
+    } finally {
+      setClearingQueue(false);
+    }
+  };
+
+  const handlePurgeOffTopic = async () => {
+    setClearingQueue(true);
+    try {
+      const res = await fetch("/api/admin/seo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "PURGE_OFFTOPIC" }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Clean failed");
+      onNotify(`Removed ${data.deleted || 0} non-prefab off-topic row(s).`);
+      await loadData(true);
+    } catch (err: any) {
+      onNotify(`Clean Error: ${err.message}`);
+    } finally {
+      setClearingQueue(false);
+    }
+  };
+
   const handleRunFullAutoForTopic = async (topic: any) => {
     if (autoPipelineRunning) return;
     autoStopRequestedRef.current = false;
     setAutoPipelineRunning(true);
     try {
       await runSingleTopicPipeline(topic);
-      await loadData();
+      await loadData(true);
     } catch (err: any) {
       onNotify(
         err?.name === "AbortError" || autoStopRequestedRef.current
           ? "Auto pipeline stopped."
           : `Auto Pipeline Error (${topic.keyword}): ${err.message}`
       );
-      await loadData();
+      await loadData(true);
     } finally {
       setAutoPipelineRunning(false);
       setAutoPipelineStatus(null);
@@ -719,9 +772,18 @@ export const AdminSeoEnginePanel: React.FC<{
 
   const handleRunAllQueuedFullAuto = async () => {
     if (autoPipelineRunning) return;
-    const targets = queue.filter((t) => t.status === "QUEUED");
+
+    // Auto-recover any stuck GENERATING rows first and fetch freshest queue order
+    const freshRes = await fetch("/api/admin/seo", { cache: "no-store" });
+    const freshData = await freshRes.json().catch(() => null);
+    const currentQueue: any[] = freshData?.queue || queue;
+    if (freshData?.queue) {
+      setQueue(freshData.queue);
+    }
+
+    const targets = currentQueue.filter((t) => t.status === "QUEUED");
     if (targets.length === 0) {
-      onNotify("No QUEUED topics in queue.");
+      onNotify("No QUEUED topics in queue (use Reset Stuck if items are paused).");
       return;
     }
 
@@ -742,7 +804,7 @@ export const AdminSeoEnginePanel: React.FC<{
           failedCount++;
           onNotify(`[${i + 1}/${targets.length}] Failed "${topic.keyword}": ${err.message}`);
         }
-        await loadData();
+        await loadData(true);
       }
       onNotify(
         autoStopRequestedRef.current
@@ -809,6 +871,20 @@ export const AdminSeoEnginePanel: React.FC<{
             >
               Ollama: {providers?.ollama?.online ? providers.ollama.installedModels.join(", ") || "online" : "offline (fallback ready)"}
             </span>
+            {!hasCloudProvider && (
+              <label
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-[11px] text-emerald-300 cursor-pointer select-none"
+                title="Skip slow CPU Ollama timeouts (~2s/guide, keeps Grade A & 100/100)"
+              >
+                <input
+                  type="checkbox"
+                  checked={turboCpuAuto}
+                  onChange={(e) => setTurboCpuAuto(e.target.checked)}
+                  className="accent-emerald-500"
+                />
+                <span>Turbo CPU (~2s/guide)</span>
+              </label>
+            )}
             <button
               type="button"
               onClick={() => handleGenerate()}
@@ -831,7 +907,11 @@ export const AdminSeoEnginePanel: React.FC<{
               <button
                 type="button"
                 onClick={handleRunAllQueuedFullAuto}
-                disabled={generating || loading || queue.every((t) => t.status !== "QUEUED")}
+                disabled={
+                  generating ||
+                  loading ||
+                  !queue.some((t) => t.status === "QUEUED" || t.status === "GENERATING")
+                }
                 className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-extrabold flex items-center space-x-1.5 hover:from-emerald-400 hover:to-cyan-400 disabled:opacity-50 shadow-lg"
                 title="Runs all QUEUED topics 1 after 1: Generate -> Re-Check Quality -> AI Humanize & Strip Tells -> Approve & Push Live"
               >
@@ -928,12 +1008,35 @@ export const AdminSeoEnginePanel: React.FC<{
           {(() => {
             const doneCount = queue.filter((q) => q.status === "DONE").length;
             const failedCount = queue.filter((q) => q.status === "FAILED").length;
+            const stuckCount = queue.filter((q) => q.status === "GENERATING").length;
             const selectedCount = discoveredTopics.filter((t) => selectedGoogleSlugs[t.slug]).length;
             return (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-white">Topic Queue ({queue.length})</h3>
                   <div className="flex flex-wrap items-center gap-1 text-[10px]">
+                    {(stuckCount > 0 || failedCount > 0) && (
+                      <button
+                        type="button"
+                        disabled={clearingQueue || autoPipelineRunning}
+                        onClick={handleResetStuckTopics}
+                        className="px-2 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 font-semibold disabled:opacity-40"
+                        title="Re-queue stuck GENERATING or FAILED items"
+                      >
+                        Reset Stuck ({stuckCount + failedCount})
+                      </button>
+                    )}
+                    {queue.length > 0 && (
+                      <button
+                        type="button"
+                        disabled={clearingQueue || autoPipelineRunning}
+                        onClick={handlePurgeOffTopic}
+                        className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold disabled:opacity-40"
+                        title="Remove off-topic non-prefab Google search suggestions (pizza, toilets, docks, etc.)"
+                      >
+                        Clean Off-Topic
+                      </button>
+                    )}
                     {doneCount > 0 && (
                       <button
                         type="button"

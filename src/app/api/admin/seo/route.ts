@@ -204,6 +204,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, ...res });
     }
 
+    if (action === "RESET_STUCK") {
+      const resetRes = await prisma.seoTopicQueue.updateMany({
+        where: { status: { in: ["GENERATING", "FAILED"] } },
+        data: { status: "QUEUED", errorMsg: null },
+      });
+      return NextResponse.json({ success: true, resetCount: resetRes.count });
+    }
+
+    if (action === "PURGE_OFFTOPIC") {
+      const rows = await prisma.seoTopicQueue.findMany({
+        where: { status: { in: ["QUEUED", "FAILED", "GENERATING"] } },
+        select: { id: true, keyword: true },
+      });
+      const invalidIds = rows.filter((r) => !isValidPrefabTopicKeyword(r.keyword)).map((r) => r.id);
+      if (invalidIds.length > 0) {
+        await prisma.seoTopicQueue.deleteMany({ where: { id: { in: invalidIds } } });
+      }
+      return NextResponse.json({ success: true, deleted: invalidIds.length });
+    }
+
     if (action === "SEED_DEFAULTS") {
       await prisma.adminAuditLog.deleteMany({ where: { action: "SEO_QUEUE_CLEARED" } });
       let seeded = 0;
