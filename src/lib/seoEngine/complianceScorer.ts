@@ -11,13 +11,15 @@ export function countWords(text: string): number {
 }
 
 export function slugifySeo(input: string): string {
-  return String(input || "")
+  const dashed = String(input || "")
     .trim()
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+/, "")
-    .replace(/-+$/, "")
-    .slice(0, 80);
+    .replace(/[^a-z0-9]+/g, "-");
+  let start = 0;
+  let end = dashed.length;
+  while (start < end && dashed[start] === "-") start++;
+  while (end > start && dashed[end - 1] === "-") end--;
+  return dashed.slice(start, end).slice(0, 80);
 }
 
 export interface ScoreInput {
@@ -96,7 +98,9 @@ export function scoreSeoPost(input: ScoreInput): SeoScoreBreakdown {
     aeo += Math.min(5, input.faqs.length);
     flags.push(`AEO: Only ${input.faqs.length} FAQs (authority target >= 40 clustered AEO queries).`);
   }
-  const h2Questions = (input.contentMarkdown.match(/^## +[^\n]*\?/gm) || []).length;
+  const h2Questions = input.contentMarkdown
+    .split("\n")
+    .filter((line) => line.startsWith("## ") && line.includes("?")).length;
   if (h2Questions >= 3) aeo += 4;
 
   // 4. GEO (/20)

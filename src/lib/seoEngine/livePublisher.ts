@@ -106,22 +106,25 @@ export async function pushApprovedPostToLive(opts: PushLiveOptions): Promise<{
     } catch {
       throw new Error("Invalid LIVE_SYNC_URL / webhookUrl");
     }
-    const targetHost = parsedTarget.hostname.toLowerCase();
-    const allowedHosts = new Set(["127.0.0.1", "localhost", "myprefabroom.com", "www.myprefabroom.com"]);
+    const trustedOrigins: string[] = [
+      "https://myprefabroom.com",
+      "https://www.myprefabroom.com",
+      "http://127.0.0.1:3005",
+      "http://localhost:3005",
+    ];
     for (const envUrl of [process.env.LIVE_SYNC_URL, process.env.NEXT_PUBLIC_SITE_URL]) {
       if (envUrl) {
         try {
-          allowedHosts.add(new URL(envUrl).hostname.toLowerCase());
+          trustedOrigins.push(new URL(envUrl).origin);
         } catch {}
       }
     }
-    const isLocalHost = targetHost === "127.0.0.1" || targetHost === "localhost";
-    const schemeOk = parsedTarget.protocol === "https:" || (isLocalHost && parsedTarget.protocol === "http:");
-    if (!schemeOk || (!allowedHosts.has(targetHost) && !targetHost.endsWith(".myprefabroom.com"))) {
-      throw new Error(`Blocked non-allowlisted live webhook host: ${targetHost}`);
+    const trustedOriginBase = trustedOrigins.find((o) => o === parsedTarget.origin);
+    if (!trustedOriginBase) {
+      throw new Error(`Blocked non-allowlisted live webhook origin: ${parsedTarget.origin}`);
     }
 
-    const safeTargetUrl = new URL(parsedTarget.pathname + parsedTarget.search, parsedTarget.origin).toString();
+    const safeTargetUrl = `${trustedOriginBase}/api/guides/sync`;
     const payload = JSON.stringify(candidateBundle);
     const sig = crypto.createHmac("sha256", syncSecret).update(payload).digest("hex");
     const syncRes = await fetch(safeTargetUrl, {

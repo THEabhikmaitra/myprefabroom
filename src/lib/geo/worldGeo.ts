@@ -30,13 +30,16 @@ export interface WorldCity {
 }
 
 export function toGeoSlug(raw: string): string {
-  return String(raw || "")
+  const dashed = String(raw || "")
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+/, "")
-    .replace(/-+$/, "") || "loc";
+    .replace(/[^a-z0-9]+/g, "-");
+  let start = 0;
+  let end = dashed.length;
+  while (start < end && dashed[start] === "-") start++;
+  while (end > start && dashed[end - 1] === "-") end--;
+  return dashed.slice(start, end) || "loc";
 }
 
 function numCoord(v: string | null | undefined, fallback = 0): number {

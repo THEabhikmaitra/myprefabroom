@@ -59,18 +59,52 @@ function stripBlockTag(input: string, tagName: string): string {
   return current;
 }
 
+function stripInlineEventAttributes(svg: string): string {
+  let out = "";
+  let i = 0;
+  while (i < svg.length) {
+    if (svg[i] !== "<") {
+      out += svg[i++];
+      continue;
+    }
+    // Find closing '>' outside quoted attribute values
+    let j = i + 1;
+    let quote: string | null = null;
+    while (j < svg.length) {
+      const ch = svg[j];
+      if (quote) {
+        if (ch === quote) quote = null;
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === ">") {
+        break;
+      }
+      j++;
+    }
+    if (j >= svg.length) {
+      out += svg.slice(i);
+      break;
+    }
+    const rawTag = svg.slice(i, j + 1);
+    const cleanedTag = rawTag
+      .replace(/\s+[oO][nN][a-zA-Z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s/>]+)/g, "")
+      .replace(/\/[oO][nN][a-zA-Z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s/>]+)/g, "");
+    out += cleanedTag;
+    i = j + 1;
+  }
+  return out;
+}
+
 /** Strips executable scripts, foreignObject tags, and event handlers from SVG uploads. */
 export function sanitizeSvgContent(svgRaw: string): string {
   let clean = String(svgRaw || "");
   let prev = "";
-  for (let pass = 0; pass < 10 && clean !== prev; pass++) {
+  while (clean !== prev) {
     prev = clean;
     for (const tag of ["script", "foreignObject", "iframe", "object", "embed"]) {
       clean = stripBlockTag(clean, tag);
     }
-    clean = clean
-      .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-      .replace(/(?:javascript|vbscript|data\s*:\s*text\/html)\s*:/gi, "");
+    clean = stripInlineEventAttributes(clean).replace(/(?:javascript|vbscript|data\s*:\s*text\/html)\s*:/gi, "");
   }
   return clean;
 }
