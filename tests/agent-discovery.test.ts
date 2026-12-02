@@ -69,7 +69,7 @@ describe("WebMCP, ARD Manifest & Common Crawl Readiness", () => {
     }
   });
 
-  it("allows Common Crawl (CCBot), AI bots, and Agentmap ARD discovery in robots.txt and ai.txt", async () => {
+  it("allows Common Crawl (CCBot), AI bots, and ARD path in robots.txt without non-standard directives, plus ai.txt", async () => {
     const robotsRes = await getRobotsTxt();
     expect(robotsRes.status).toBe(200);
     const robotsBody = await robotsRes.text();
@@ -77,7 +77,7 @@ describe("WebMCP, ARD Manifest & Common Crawl Readiness", () => {
     expect(robotsBody).toContain("User-agent: GPTBot");
     expect(robotsBody).toContain("User-agent: PerplexityBot");
     expect(robotsBody).toContain("Allow: /.well-known/ard.json");
-    expect(robotsBody).toContain("Agentmap: https://myprefabroom.com/.well-known/ard.json");
+    expect(robotsBody).not.toContain("Agentmap:");
     expect(robotsBody).toContain("Sitemap: https://myprefabroom.com/sitemap.xml");
 
     const aiRes = await getAiTxt();

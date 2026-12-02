@@ -55,7 +55,6 @@ export async function GET() {
     "Disallow: /admin",
     "Disallow: /api/",
     "",
-    `Agentmap: ${baseUrl}/.well-known/ard.json`,
     `Sitemap: ${baseUrl}/sitemap.xml`,
     `Sitemap: ${baseUrl}/sitemap-locations.xml`,
     "",
