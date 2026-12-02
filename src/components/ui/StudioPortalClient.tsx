@@ -23,10 +23,6 @@ const FloatingPillCustomizer = dynamic(
   () => import("@/components/ui/FloatingPillCustomizer").then((m) => m.FloatingPillCustomizer),
   { ssr: false }
 );
-const StudioHelpOverlay = dynamic(
-  () => import("@/components/ui/StudioHelpOverlay").then((m) => m.StudioHelpOverlay),
-  { ssr: false }
-);
 
 const ChallengesDrawer = dynamic(
   () => import("@/components/ui/ChallengesDrawer").then((m) => m.ChallengesDrawer),
@@ -310,12 +306,7 @@ export const StudioPortalClient: React.FC<{ initialPresets?: CatalogPresetItem[]
       {activeDrawer === "quotes" && <LiveBrandQuoteDrawer />}
       {activeDrawer === "bom" && <BomDrawer />}
       {activeDrawer === "logistics" && <SiteLogisticsDrawer />}
-      {shouldMountCanvas && (
-        <>
-          <BuildReplayBar />
-          <StudioHelpOverlay />
-        </>
-      )}
+      {shouldMountCanvas && <BuildReplayBar />}
 
       {/* 8. On-Demand Modals */}
       {isEquipmentPickerOpen && (

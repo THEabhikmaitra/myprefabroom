@@ -127,6 +127,16 @@ html.light .text-indigo-300 { color: #3730a3 !important; }
   contain: layout style;
 }
 
+/* Top-layer modal backdrop scroll containment */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
 /* Custom Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

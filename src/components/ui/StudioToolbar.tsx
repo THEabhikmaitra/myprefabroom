@@ -6,6 +6,7 @@ import { useStudioStore } from "@/store/useStudioStore";
 import { EnvironmentType, CameraMode } from "@/types";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { CurrencySwitcher } from "@/components/ui/CurrencySwitcher";
+import { StudioHelpOverlay } from "@/components/ui/StudioHelpOverlay";
 import {
   Sun,
   Moon,
@@ -48,6 +49,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
   onOpenSaveModal,
 }) => {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const [isCurrencyOpen, setIsCurrencyOpen] = useState(false);
   const [isEditingBudget, setIsEditingBudget] = useState(false);
   const [budgetInput, setBudgetInput] = useState("");
   const { data: session } = useSession();
@@ -145,15 +147,10 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
         />
       )}
 
-      {/* Top-Left Currency & Region Pill */}
-      <div className="fixed top-3 left-[68px] z-30 pointer-events-auto">
-        <CurrencySwitcher compact align="left" />
-      </div>
-
-      {/* Left-Side-Only 6-Icon Hover Rail */}
+      {/* Left-Side Unified Navigation Rail */}
       <aside
         aria-label="Portal Controls"
-        className="fixed top-3 left-3 z-40 flex flex-col items-center gap-1.5 p-1.5 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-lg text-slate-800"
+        className="fixed top-3 left-3 z-40 flex flex-col items-center gap-1 sm:gap-1.5 p-1.5 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-lg text-slate-800"
       >
         {/* 1. Brand / Ideas & Guides */}
         <div
@@ -712,7 +709,50 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
 
         <div className="w-6 h-px bg-slate-200 my-0.5" />
 
-        {/* 6. Profile Picture Avatar */}
+        {/* 7. Currency & Region Switcher */}
+        <div
+          className="relative"
+          onMouseEnter={() => {
+            if (!isCurrencyOpen) setOpenMenu("currency");
+          }}
+          onMouseLeave={() => setOpenMenu((m) => (m === "currency" ? null : m))}
+        >
+          <CurrencySwitcher
+            variant="rail"
+            onOpenChange={(isOpen) => {
+              setIsCurrencyOpen(isOpen);
+              if (isOpen) setOpenMenu(null);
+            }}
+          />
+          {!isCurrencyOpen && (
+            <div className={flyoutClass("currency")}>
+              <div className="whitespace-nowrap bg-white/95 backdrop-blur-xl border border-slate-200 rounded-xl shadow-xl px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 pointer-events-none">
+                Currency ({currency}) — Click to switch
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* 8. 3D Controls & Shortcuts */}
+        <div
+          className="relative"
+          onMouseEnter={() => setOpenMenu("controls")}
+          onMouseLeave={() => setOpenMenu((m) => (m === "controls" ? null : m))}
+        >
+          <StudioHelpOverlay
+            variant="rail"
+            onBeforeOpen={() => setOpenMenu(null)}
+          />
+          <div className={flyoutClass("controls", true)}>
+            <div className="whitespace-nowrap bg-white/95 backdrop-blur-xl border border-slate-200 rounded-xl shadow-xl px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 pointer-events-none">
+              3D Controls &amp; Shortcuts
+            </div>
+          </div>
+        </div>
+
+        <div className="w-6 h-px bg-slate-200 my-0.5" />
+
+        {/* 9. Profile Picture Avatar */}
         <div
           className="relative"
           onMouseEnter={() => setOpenMenu("profile")}
