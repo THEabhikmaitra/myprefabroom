@@ -440,6 +440,21 @@ export async function humanizeSectionsWithAi(
 }
 
 /**
+ * Clamps meta description to SEO-safe 110..158 chars cleanly on word boundaries.
+ */
+export function clampMetaDesc(raw: string): string {
+  const plain = humanizeTextPlain(raw);
+  const expanded =
+    plain.length >= 110 ? plain : `${plain} Compare verified makers, cranes & permits.`;
+  if (expanded.length <= 158) return expanded;
+
+  const slice = expanded.slice(0, 158);
+  const lastSpace = slice.lastIndexOf(" ");
+  const cut = lastSpace >= 110 ? slice.slice(0, lastSpace) : slice;
+  return cut.replace(/[,;:\s\-&]+$/, "");
+}
+
+/**
  * Plain-text polishes metadata/FAQs/keyStats and compiles canonical guide Markdown
  * after `humanizeSectionsWithAi`.
  */
@@ -470,11 +485,7 @@ export function compileHumanizedPostFields(input: {
   }));
   const title = humanizeTextPlain(input.title);
   const metaTitle = humanizeTextPlain(input.metaTitle);
-  const rawMetaDesc = humanizeTextPlain(input.metaDesc);
-  const metaDesc =
-    rawMetaDesc.length >= 110
-      ? rawMetaDesc.slice(0, 162)
-      : `${rawMetaDesc} Compare verified makers, cranes & permits.`.slice(0, 162);
+  const metaDesc = clampMetaDesc(input.metaDesc);
   let tldrAnswer = humanizeTextPlain(input.tldrAnswer);
   const tldrWords = tldrAnswer.split(/\s+/).filter(Boolean);
   if (tldrWords.length < 42) {

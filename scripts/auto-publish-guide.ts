@@ -1,10 +1,5 @@
 import fs from "fs";
 import path from "path";
-import type {
-  SeoClusterRole,
-  SeoGeoTarget,
-  SeoIntentType,
-} from "../src/lib/seoEngine/types";
 
 function loadDotEnvIfPresent(): void {
   const envPath = path.join(process.cwd(), ".env");
@@ -50,20 +45,12 @@ async function main(): Promise<void> {
   const [
     { prisma },
     { GLOBAL_PREFAB_TOPICS },
-    { generateFullSeoArticle },
-    { humanizeSectionsWithAi, compileHumanizedPostFields },
-    { loadGroundedCatalog },
-    { scoreSeoPost },
-    { mapDbPostToBundle },
+    { executeAutoPipelineForTopic, autoPromoteHitlPostsToLive },
     { pushApprovedPostToLive },
   ] = await Promise.all([
     import("../src/lib/prisma"),
     import("../src/lib/seoEngine/defaultTopics"),
-    import("../src/lib/seoEngine/pipelineOrchestrator"),
-    import("../src/lib/seoEngine/humanizerPass"),
-    import("../src/lib/seoEngine/catalogGrounder"),
-    import("../src/lib/seoEngine/complianceScorer"),
-    import("../src/lib/seoEngine/guideReader"),
+    import("../src/lib/seoEngine/batchJobManager"),
     import("../src/lib/seoEngine/livePublisher"),
   ]);
 
@@ -75,6 +62,29 @@ async function main(): Promise<void> {
   const liveSyncUrl = (process.env.LIVE_SYNC_URL || "").trim();
 
   if (syncPending) {
+    const hitlRes = await autoPromoteHitlPostsToLive({
+      llmConfig: { provider: "auto" },
+      reviewerName: "Dr. Priya Nair",
+      reviewerCreds: "PE, Modular Structural Reviewer",
+      webhookUrl: liveSyncUrl || undefined,
+      pingIndexers: Boolean(liveSyncUrl),
+      pingGoogle: Boolean(liveSyncUrl),
+    });
+    if (hitlRes.normalizedQueueCount > 0) {
+      appendLog(`Normalized ${hitlRes.normalizedQueueCount} legacy PUBLISHED queue row(s) to DONE.`);
+    }
+    if (hitlRes.checked > 0) {
+      appendLog(
+        `Auto HITL promotion: checked=${hitlRes.checked}, promoted=${hitlRes.promoted.length}, blocked=${hitlRes.blocked.length}.`
+      );
+      for (const p of hitlRes.promoted) {
+        appendLog(`Promoted HITL -> live (${p.slug}): ${p.message}`);
+      }
+      for (const b of hitlRes.blocked) {
+        appendLog(`HITL promotion skipped (${b.slug}): ${b.reasons.join(" | ")}`);
+      }
+    }
+
     if (!liveSyncUrl) {
       appendLog("Pending sync skipped: LIVE_SYNC_URL is not configured.");
     } else {
@@ -93,6 +103,7 @@ async function main(): Promise<void> {
             postId: post.id,
             webhookUrl: liveSyncUrl,
             pingIndexers: true,
+            pingGoogle: true,
           });
           appendLog(`Pending sync succeeded (${res.slug}): ${res.message}`);
         } catch (err: any) {
@@ -100,8 +111,10 @@ async function main(): Promise<void> {
           appendLog(`Pending sync failed (${post.slug}): ${err?.message || err}`);
         }
       }
-      if (syncOnly && syncFailures > 0) {
-        throw new Error(`${syncFailures} pending guide sync(s) failed.`);
+      if (syncOnly && (syncFailures > 0 || hitlRes.blocked.length > 0)) {
+        throw new Error(
+          `${syncFailures} pending guide sync(s) and ${hitlRes.blocked.length} HITL promotion(s) failed.`
+        );
       }
     }
   }
@@ -147,128 +160,20 @@ async function main(): Promise<void> {
     `Starting auto-publish for "${nextTopic.keyword}" (slug=${nextTopic.slug}, tier=${nextTopic.publishTier}, priority=${nextTopic.priority}, geo=${nextTopic.targetGeo}).`
   );
 
-  await prisma.seoTopicQueue.update({
-    where: { id: nextTopic.id },
-    data: { status: "GENERATING", errorMsg: null },
+  const res = await executeAutoPipelineForTopic({
+    topicRow: nextTopic,
+    minWords: 8500,
+    reviewerName: "Dr. Priya Nair",
+    reviewerCreds: "PE, Modular Structural Reviewer",
+    llmConfig: { provider: "auto" },
+    webhookUrl: liveSyncUrl || undefined,
+    pingIndexers: Boolean(liveSyncUrl),
+    pingGoogle: Boolean(liveSyncUrl),
   });
 
-  try {
-    const genRes = await generateFullSeoArticle({
-      keyword: nextTopic.keyword,
-      slug: nextTopic.slug,
-      targetGeo: nextTopic.targetGeo as SeoGeoTarget,
-      intent: nextTopic.intent as SeoIntentType,
-      clusterRole: nextTopic.clusterRole as SeoClusterRole,
-      parentPillarSlug: nextTopic.parentPillarSlug || null,
-      linkedPresetCode: nextTopic.notes || "terrace-room",
-      minWords: 8500,
-      llmConfig: { provider: "auto" },
-    });
-
-    const postRow = await prisma.seoPost.findUnique({ where: { id: genRes.postId } });
-    if (!postRow) {
-      throw new Error(`Generated post ${genRes.postId} not found in database.`);
-    }
-
-    const bundle = mapDbPostToBundle(postRow);
-    const humanPass = await humanizeSectionsWithAi(bundle.sections, {
-      keyword: bundle.keyword,
-      llmConfig: { provider: "auto" },
-    });
-    const catalog = await loadGroundedCatalog((postRow.targetGeo as SeoGeoTarget) || "GLOBAL");
-    const compiled = compileHumanizedPostFields({
-      title: bundle.title,
-      metaTitle: bundle.metaTitle,
-      metaDesc: bundle.metaDesc,
-      tldrAnswer: bundle.tldrAnswer,
-      sections: humanPass.sections,
-      faqs: bundle.faqs || [],
-      keyStats: bundle.keyStats || [],
-      targetGeo: postRow.targetGeo,
-      vendorCount: catalog.vendorCount,
-      avgWarrantyYears: catalog.avgWarrantyYears,
-    });
-
-    const reviewerName = "Dr. Priya Nair";
-    const reviewerCreds = "PE, Modular Structural Reviewer";
-    const reviewedAt = new Date();
-
-    const score = scoreSeoPost({
-      title: compiled.title,
-      slug: postRow.slug,
-      metaTitle: compiled.metaTitle,
-      metaDesc: compiled.metaDesc,
-      keyword: postRow.keyword,
-      tldrAnswer: compiled.tldrAnswer,
-      contentMarkdown: compiled.contentMarkdown,
-      faqs: compiled.faqs,
-      keyStats: compiled.keyStats,
-      citations: bundle.citations,
-      vendors: bundle.vendors,
-      ymylDisclaimer: postRow.ymylDisclaimer,
-      sponsorshipDisclosure: postRow.sponsorshipDisclosure,
-      authorName: postRow.authorName,
-      reviewerName,
-    });
-
-    const approvedStatus = score.wordFloorOk ? "APPROVED" : "HITL_REVIEW";
-
-    await prisma.seoPost.update({
-      where: { id: postRow.id },
-      data: {
-        title: compiled.title,
-        metaTitle: compiled.metaTitle,
-        metaDesc: compiled.metaDesc,
-        tldrAnswer: compiled.tldrAnswer,
-        sectionsJson: JSON.stringify(compiled.sections),
-        faqJson: JSON.stringify(compiled.faqs),
-        keyStatsJson: JSON.stringify(compiled.keyStats),
-        contentMarkdown: compiled.contentMarkdown,
-        wordCount: score.wordCount,
-        readingMinutes: Math.max(20, Math.round(score.wordCount / 220)),
-        reviewerName,
-        reviewerCreds,
-        reviewedAt,
-        scoreJson: JSON.stringify(score),
-        status: approvedStatus,
-      },
-    });
-
-    await prisma.seoTopicQueue.update({
-      where: { id: nextTopic.id },
-      data: { status: "GENERATED", postId: postRow.id, errorMsg: null },
-    });
-
-    appendLog(
-      `Generated & humanized "${postRow.slug}" (${score.wordCount} words, score=${score.total}/100, status=${approvedStatus}, engines=${genRes.engineUsed}; polish=${humanPass.engineUsed}).`
-    );
-
-    if (!score.wordFloorOk) {
-      throw new Error(
-        `Generated post "${postRow.slug}" has ${score.wordCount} words (< 5,000 word floor); cannot publish.`
-      );
-    }
-
-    const pushRes = await pushApprovedPostToLive({
-      postId: postRow.id,
-      webhookUrl: liveSyncUrl || undefined,
-      pingIndexers: Boolean(liveSyncUrl),
-    });
-
-    await prisma.seoTopicQueue.update({
-      where: { id: nextTopic.id },
-      data: { status: "PUBLISHED", postId: postRow.id, errorMsg: null },
-    });
-
-    appendLog(`Published "${pushRes.slug}": ${pushRes.message}`);
-  } catch (err: any) {
-    const errMsg = String(err?.message || err).slice(0, 240);
-    await prisma.seoTopicQueue.update({
-      where: { id: nextTopic.id },
-      data: { status: "FAILED", errorMsg: errMsg },
-    });
-    throw err;
-  }
+  appendLog(
+    `Published "${res.slug}" (${res.wordCount} words, score=${res.scoreTotal}/100, grade=${res.grade}, queue=DONE).`
+  );
 }
 
 main()

@@ -89,6 +89,7 @@ export const AdminSeoEnginePanel: React.FC<{
   const [selectedGoogleSlugs, setSelectedGoogleSlugs] = useState<Record<string, boolean>>({});
   const [liveQualityAudit, setLiveQualityAudit] = useState<{ postId: string; report: any } | null>(null);
   const [showAllAuditChecks, setShowAllAuditChecks] = useState(false);
+  const [promotingHitl, setPromotingHitl] = useState(false);
 
   // LLM + Generation Config (Local PC controls)
   const [provider, setProvider] = useState<LlmProviderType>("auto");
@@ -671,6 +672,34 @@ export const AdminSeoEnginePanel: React.FC<{
       onNotify(`Push Blocked: ${err.message}`);
     } finally {
       setPushing(false);
+    }
+  };
+
+  const handleAutoPromoteHitl = async () => {
+    setPromotingHitl(true);
+    try {
+      const res = await fetch("/api/admin/seo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "AUTO_PROMOTE_HITL",
+          llmConfig: llmConfigPayload,
+          webhookUrl: webhookUrl.trim() || undefined,
+          gitPush: gitPushEnabled,
+          pingIndexers: pingIndexersOnPush,
+          pingGoogle: pingIndexersOnPush,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Auto HITL promotion failed");
+      onNotify(
+        `Auto-HITL: ${data.promoted?.length || 0} promoted live, ${data.blocked?.length || 0} blocked.`
+      );
+      await loadData();
+    } catch (err: any) {
+      onNotify(`Auto-HITL Error: ${err.message}`);
+    } finally {
+      setPromotingHitl(false);
     }
   };
 
@@ -2223,6 +2252,16 @@ export const AdminSeoEnginePanel: React.FC<{
                         {st}
                       </button>
                     ))}
+                    {posts.some((p) => p.status === "HITL_REVIEW" || p.status === "APPROVED") && (
+                      <button
+                        type="button"
+                        disabled={promotingHitl || pushing}
+                        onClick={handleAutoPromoteHitl}
+                        className="px-2.5 py-1 rounded-lg font-bold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50"
+                      >
+                        {promotingHitl ? "Promoting HITL..." : "Auto-Publish HITL → Live"}
+                      </button>
+                    )}
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto">
                     {visiblePosts.map((p) => (

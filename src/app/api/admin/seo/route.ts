@@ -12,6 +12,7 @@ import {
 } from "@/lib/seoEngine/pipelineOrchestrator";
 import { parseAndClusterKeywordCsv, parseTopicNotesMetadata } from "@/lib/seoEngine/csvKeywordImporter";
 import {
+  autoPromoteHitlPostsToLive,
   cancelServerBatchJob,
   clearBatchJobConsole,
   executeAutoPipelineForTopic,
@@ -646,6 +647,28 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, ...res });
     }
 
+    if (action === "AUTO_PROMOTE_HITL") {
+      const res = await autoPromoteHitlPostsToLive({
+        llmConfig: body.llmConfig,
+        reviewerName: body.reviewerName ? String(body.reviewerName) : undefined,
+        reviewerCreds: body.reviewerCreds ? String(body.reviewerCreds) : undefined,
+        webhookUrl: body.webhookUrl ? String(body.webhookUrl) : undefined,
+        gitPush: Boolean(body.gitPush),
+        pingIndexers: body.pingIndexers !== false,
+        pingGoogle: body.pingGoogle !== false,
+        postIds: Array.isArray(body.postIds) ? body.postIds.map(String) : undefined,
+      });
+
+      await logAdminAction(auth.actor.id, "SEO_AUTO_PROMOTE_HITL", "SeoPost", undefined, {
+        checked: res.checked,
+        promotedCount: res.promoted.length,
+        blockedCount: res.blocked.length,
+        normalizedQueueCount: res.normalizedQueueCount,
+      });
+
+      return NextResponse.json({ success: true, ...res });
+    }
+
     if (action === "APPEND_SECTION") {
       const result = await appendDeepSectionToPost(String(body.postId), body.customHeading, body.llmConfig);
       const updatedRow = await prisma.seoPost.findUnique({ where: { id: String(body.postId) } });
@@ -768,8 +791,28 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      await logAdminAction(auth.actor.id, "SEO_GENERATE_5K", "SeoPost", result.postId, result);
-      return NextResponse.json({ success: true, ...result });
+      const promotedRes = body.autoPublish
+        ? await autoPromoteHitlPostsToLive({
+            postIds: [result.postId],
+            llmConfig: body.llmConfig,
+            reviewerName: body.reviewerName ? String(body.reviewerName) : undefined,
+            reviewerCreds: body.reviewerCreds ? String(body.reviewerCreds) : undefined,
+            webhookUrl: body.webhookUrl ? String(body.webhookUrl) : undefined,
+            gitPush: Boolean(body.gitPush),
+            pingIndexers: body.pingIndexers !== false,
+            pingGoogle: body.pingGoogle !== false,
+          })
+        : null;
+
+      await logAdminAction(auth.actor.id, "SEO_GENERATE_5K", "SeoPost", result.postId, {
+        ...result,
+        autoPublished: Boolean(promotedRes && promotedRes.promoted.length > 0),
+      });
+      return NextResponse.json({
+        success: true,
+        ...result,
+        ...(promotedRes ? { autoPromote: promotedRes } : {}),
+      });
     } catch (genErr: any) {
       if (topicRow) {
         await prisma.seoTopicQueue.update({

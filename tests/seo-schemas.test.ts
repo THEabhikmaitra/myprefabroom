@@ -17,6 +17,7 @@ import {
   searchWorldGeo,
 } from "@/lib/geo/worldGeo";
 import { buildSchemaJsonLd } from "@/lib/seoEngine/guideReader";
+import { clampMetaDesc, compileHumanizedPostFields } from "@/lib/seoEngine/humanizerPass";
 
 describe("SEO & Structured Schema Helpers", () => {
   it("computes grounded Product review + aggregateRating with and without DB vendors", () => {
@@ -132,5 +133,34 @@ describe("SEO & Structured Schema Helpers", () => {
     expect(article?.mentions?.[0]?.["@type"]).toBe("LocalBusiness");
     expect(article?.mentions?.[0]?.telephone).toBeTruthy();
     expect(article?.mentions?.[0]?.address?.postalCode).toBeTruthy();
+  });
+
+  it("clamps metaDesc to <= 158 chars on word boundaries and injects >=4 internal sub-links", () => {
+    const short = clampMetaDesc("Tiny prefab costs.");
+    expect(short.length).toBeGreaterThanOrEqual(40);
+    expect(short.length).toBeLessThanOrEqual(158);
+
+    const longInput =
+      "Complete modular cabin buyer pricing guide covering factory PUF walls, crane transport fees, municipal permits, structural slabs, off-grid solar battery backup, and regional maker warranties across major metros.";
+    const clamped = clampMetaDesc(longInput);
+    expect(clamped.length).toBeGreaterThanOrEqual(110);
+    expect(clamped.length).toBeLessThanOrEqual(158);
+    expect(clamped).not.toMatch(/[,;:\s\-&]$/);
+
+    const compiled = compileHumanizedPostFields({
+      title: "Modular Cabin Cost Guide",
+      metaTitle: "Modular Cabin Cost Guide",
+      metaDesc: longInput,
+      tldrAnswer: "Modular cabins cost less than brick construction.",
+      sections: [{ id: "s1", heading: "Costs", markdown: "Base steel cabins start fast.", wordCount: 5 }],
+      faqs: [],
+      keyStats: [],
+      targetGeo: "GLOBAL",
+      vendorCount: 3,
+      avgWarrantyYears: 5,
+    });
+    expect(compiled.metaDesc.length).toBeLessThanOrEqual(158);
+    const subLinks = compiled.contentMarkdown.match(/\[[^\]\n]{1,200}\]\(\/[^\s)\n]{1,200}\)/g) || [];
+    expect(subLinks.length).toBeGreaterThanOrEqual(4);
   });
 });

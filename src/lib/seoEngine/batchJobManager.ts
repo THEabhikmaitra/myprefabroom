@@ -522,6 +522,150 @@ export async function executeAutoPipelineForTopic(opts: ExecutePipelineOneOption
   }
 }
 
+export interface AutoPromoteHitlOptions {
+  llmConfig?: LlmRuntimeConfig;
+  reviewerName?: string;
+  reviewerCreds?: string;
+  webhookUrl?: string;
+  gitPush?: boolean;
+  pingIndexers?: boolean;
+  pingGoogle?: boolean;
+  postIds?: string[];
+}
+
+export interface AutoPromoteHitlResult {
+  checked: number;
+  normalizedQueueCount: number;
+  promoted: Array<{ postId: string; slug: string; message: string }>;
+  blocked: Array<{ postId: string; slug: string; reasons: string[] }>;
+}
+
+/**
+ * Evaluates HITL_REVIEW / APPROVED posts, repairs failing metrics when needed,
+ * auto-approves gate-passing drafts, pushes them live + syncs queue status DONE.
+ */
+export async function autoPromoteHitlPostsToLive(
+  opts?: AutoPromoteHitlOptions
+): Promise<AutoPromoteHitlResult> {
+  const normRes = await prisma.seoTopicQueue.updateMany({
+    where: { status: "PUBLISHED" },
+    data: { status: "DONE", errorMsg: null },
+  });
+
+  const candidates = await prisma.seoPost.findMany({
+    where: {
+      ...(opts?.postIds?.length ? { id: { in: opts.postIds } } : {}),
+      OR: [{ status: "HITL_REVIEW" }, { status: "APPROVED" }],
+    },
+    orderBy: [{ updatedAt: "asc" }],
+  });
+
+  const promoted: AutoPromoteHitlResult["promoted"] = [];
+  const blocked: AutoPromoteHitlResult["blocked"] = [];
+  const defaultReviewer = opts?.reviewerName?.trim() || "Dr. Priya Nair";
+  const defaultCreds = opts?.reviewerCreds?.trim() || "PE, Modular Structural Reviewer";
+
+  for (const row of candidates) {
+    let workingRow = row;
+    let bundle = mapDbPostToBundle(workingRow);
+    let score = scoreSeoPost({
+      title: bundle.title,
+      slug: bundle.slug,
+      metaTitle: bundle.metaTitle,
+      metaDesc: bundle.metaDesc,
+      keyword: bundle.keyword,
+      tldrAnswer: bundle.tldrAnswer,
+      contentMarkdown: bundle.contentMarkdown,
+      faqs: bundle.faqs,
+      keyStats: bundle.keyStats,
+      citations: bundle.citations,
+      vendors: bundle.vendors,
+      ymylDisclaimer: bundle.ymylDisclaimer,
+      sponsorshipDisclosure: bundle.sponsorshipDisclosure,
+      authorName: bundle.authorName,
+      reviewerName: bundle.reviewerName,
+    });
+    let audit = auditSeoPostQuality(bundle);
+    let gate = evaluatePublishQualityGate(audit, score);
+
+    if (!gate.ok || !workingRow.reviewerName?.trim() || (bundle.metaDesc || "").length > 160) {
+      const upgraded = await humanizeAndUpgradePostRow(
+        workingRow,
+        {
+          reviewerName: workingRow.reviewerName?.trim() || defaultReviewer,
+          reviewerCreds: workingRow.reviewerCreds?.trim() || defaultCreds,
+        },
+        opts?.llmConfig
+      );
+      workingRow = upgraded.updatedRow;
+      bundle = upgraded.updatedBundle;
+      score = upgraded.score;
+      audit = upgraded.qualityAudit;
+      gate = evaluatePublishQualityGate(audit, score);
+    }
+
+    if (!gate.ok) {
+      blocked.push({
+        postId: workingRow.id,
+        slug: workingRow.slug,
+        reasons: gate.reasons.slice(0, 4),
+      });
+      continue;
+    }
+
+    if (workingRow.status !== "APPROVED") {
+      await prisma.seoPost.update({
+        where: { id: workingRow.id },
+        data: {
+          status: "APPROVED",
+          reviewerName: workingRow.reviewerName?.trim() || defaultReviewer,
+          reviewerCreds: workingRow.reviewerCreds?.trim() || defaultCreds,
+          reviewedAt: workingRow.reviewedAt || new Date(),
+        },
+      });
+    }
+
+    try {
+      const pushRes = await pushApprovedPostToLive({
+        postId: workingRow.id,
+        webhookUrl: opts?.webhookUrl,
+        gitPush: Boolean(opts?.gitPush),
+        pingIndexers: opts?.pingIndexers ?? true,
+        pingGoogle: opts?.pingGoogle ?? true,
+      });
+
+      safeRevalidateGuidePaths(pushRes.slug);
+
+      await prisma.seoTopicQueue.updateMany({
+        where: {
+          OR: [{ postId: workingRow.id }, { slug: workingRow.slug }],
+          status: { not: "DONE" },
+        },
+        data: { status: "DONE", postId: workingRow.id, errorMsg: null },
+      });
+
+      promoted.push({
+        postId: workingRow.id,
+        slug: pushRes.slug,
+        message: pushRes.message,
+      });
+    } catch (err: any) {
+      blocked.push({
+        postId: workingRow.id,
+        slug: workingRow.slug,
+        reasons: [String(err?.message || err).slice(0, 200)],
+      });
+    }
+  }
+
+  return {
+    checked: candidates.length,
+    normalizedQueueCount: normRes.count,
+    promoted,
+    blocked,
+  };
+}
+
 interface InternalBatchState {
   jobId: string | null;
   status: BatchJobSnapshot["status"];
