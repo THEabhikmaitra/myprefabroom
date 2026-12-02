@@ -30,6 +30,8 @@ describe("PWA Manifest, Icons & Service Worker", () => {
     }
 
     const requiredPngs = [
+      { src: "/icons/icon-48.png", purpose: "any", size: 48 },
+      { src: "/icons/icon-96.png", purpose: "any", size: 96 },
       { src: "/icons/icon-192.png", purpose: "any", size: 192 },
       { src: "/icons/icon-512.png", purpose: "any", size: 512 },
       { src: "/icons/icon-maskable-192.png", purpose: "maskable", size: 192 },
@@ -45,6 +47,11 @@ describe("PWA Manifest, Icons & Service Worker", () => {
       const dims = readPngDimensions(path.join(PUBLIC_DIR, req.src.slice(1)));
       expect(dims).toEqual({ width: req.size, height: req.size });
     }
+
+    const icoBuf = fs.readFileSync(path.join(PUBLIC_DIR, "favicon.ico"));
+    expect(icoBuf.readUInt16LE(0)).toBe(0);
+    expect(icoBuf.readUInt16LE(2)).toBe(1);
+    expect(icoBuf.readUInt16LE(4)).toBeGreaterThanOrEqual(3);
 
     const appleDims = readPngDimensions(path.join(PUBLIC_DIR, "icons", "apple-touch-icon.png"));
     expect(appleDims).toEqual({ width: 180, height: 180 });

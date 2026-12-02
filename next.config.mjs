@@ -13,10 +13,6 @@ const nextConfig = {
   async rewrites() {
     return [
       {
-        source: "/favicon.ico",
-        destination: "/icon.svg",
-      },
-      {
         source: "/uploads/:path*",
         destination: "/api/uploads/:path*",
       },
@@ -97,6 +93,14 @@ const nextConfig = {
         source: "/:asset(brand-logo\\.png|og-prefab-studio\\.png|icon\\.svg)",
         headers: [
           { key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" },
+          { key: "X-Robots-Tag", value: "index, follow" },
+        ],
+      },
+      {
+        source: "/favicon.ico",
+        headers: [
+          { key: "Content-Type", value: "image/x-icon" },
+          { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=3600" },
           { key: "X-Robots-Tag", value: "index, follow" },
         ],
       },

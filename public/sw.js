@@ -54,6 +54,7 @@ function isStaticAsset(pathname) {
     pathname.startsWith("/icons/") ||
     pathname.startsWith("/assets/") ||
     pathname.startsWith("/authors/") ||
+    pathname === "/favicon.ico" ||
     pathname === "/icon.svg" ||
     pathname === "/brand-logo.png" ||
     pathname === "/og-prefab-studio.png" ||
