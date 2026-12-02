@@ -276,7 +276,12 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
             </div>
           </div>
         ) : (
-          <form onSubmit={handleSave} className="p-6 space-y-4">
+          <form
+            onSubmit={handleSave}
+            toolname="save_prefab_design"
+            tooldescription="Save the current 3D prefab room layout to your account with a title, notes, and shareable link preference."
+            className="p-6 space-y-4"
+          >
             {error && (
               <div className="p-3 rounded-xl bg-red-950/40 border border-red-800 text-xs text-red-300">
                 {error}
@@ -295,8 +300,10 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
               <label className="block text-xs font-medium text-slate-700 mb-1">Name Your Room</label>
               <input
                 type="text"
+                name="title"
                 required
                 placeholder="e.g. Terrace Guest Room"
+                toolparamdescription="Short descriptive name for the saved 3D prefab room layout."
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 className="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-300 rounded-xl text-xs text-slate-900 placeholder-slate-500 focus:outline-none focus:border-emerald-500"
@@ -306,8 +313,10 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Notes (Optional)</label>
               <textarea
+                name="description"
                 rows={2}
                 placeholder="e.g. For 2nd floor roof, need delivery before summer..."
+                toolparamdescription="Optional placement notes, delivery window, or site constraints."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 className="w-full px-3.5 py-2 bg-slate-100 border border-slate-300 rounded-xl text-xs text-slate-900 placeholder-slate-500 focus:outline-none focus:border-emerald-500"

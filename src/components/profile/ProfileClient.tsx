@@ -345,11 +345,18 @@ export const ProfileClient: React.FC<{
           </div>
         </div>
 
-        <form onSubmit={handleSaveProfile} className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+        <form
+          onSubmit={handleSaveProfile}
+          toolname="update_user_profile"
+          tooldescription="Update the signed-in user's display name and phone number."
+          className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end"
+        >
           <div>
             <label className="block text-[11px] text-slate-600 mb-1">Display Name</label>
             <input
               type="text"
+              name="name"
+              toolparamdescription="Updated display name for the account."
               value={editName}
               onChange={(e) => setEditName(e.target.value)}
               placeholder="Your name"
@@ -360,6 +367,8 @@ export const ProfileClient: React.FC<{
             <label className="block text-[11px] text-slate-600 mb-1">Phone</label>
             <input
               type="text"
+              name="phone"
+              toolparamdescription="Updated phone number for quote updates."
               value={editPhone}
               onChange={(e) => setEditPhone(e.target.value)}
               placeholder="+91 ..."

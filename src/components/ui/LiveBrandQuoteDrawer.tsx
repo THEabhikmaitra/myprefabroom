@@ -330,7 +330,12 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
 
           {!activeQuoteId ? (
             // Structured Actual Quote Intake Form
-            <form onSubmit={handleSubmitQuoteForm} className="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
+            <form
+              onSubmit={handleSubmitQuoteForm}
+              toolname="request_verified_maker_quote"
+              tooldescription="Submit your contact details, delivery address, and optional target offer to request an itemized prefab quote from the selected verified manufacturer."
+              className="flex-1 overflow-y-auto p-4 space-y-4 text-xs"
+            >
               {formError && (
                 <div className="p-3 rounded-xl bg-red-950/50 border border-red-700 text-red-200 text-xs">
                   {formError}
@@ -346,16 +351,22 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input
                     type="text"
+                    name="fullName"
                     required
                     placeholder="Full Name *"
+                    aria-label="Full Name"
+                    toolparamdescription="Buyer full name for the quote request."
                     value={customerContact.fullName}
                     onChange={(e) => updateCustomerContact({ fullName: e.target.value })}
                     className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-500 focus:outline-none focus:border-emerald-400"
                   />
                   <input
                     type="tel"
+                    name="phone"
                     required
                     placeholder="Mobile / WhatsApp *"
+                    aria-label="Mobile or WhatsApp number"
+                    toolparamdescription="Buyer mobile or WhatsApp contact number with country/area code."
                     value={customerContact.phone}
                     onChange={(e) => updateCustomerContact({ phone: e.target.value })}
                     className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-900 font-mono placeholder-slate-500 focus:outline-none focus:border-emerald-400"
@@ -363,7 +374,10 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
                 </div>
                 <input
                   type="email"
+                  name="email"
                   placeholder="Email (for tracking your quote)"
+                  aria-label="Email address"
+                  toolparamdescription="Optional buyer email address for quote status updates."
                   value={customerContact.email}
                   onChange={(e) => updateCustomerContact({ email: e.target.value })}
                   className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-500 focus:outline-none focus:border-emerald-400"
@@ -428,16 +442,22 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
                   <div className="grid grid-cols-2 gap-2">
                     <input
                       type="text"
+                      name="city"
                       required
                       placeholder="City / Town *"
+                      aria-label="Delivery city or town"
+                      toolparamdescription="Destination city or town for prefab room delivery."
                       value={customerContact.city}
                       onChange={(e) => updateCustomerContact({ city: e.target.value })}
                       className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-500 focus:outline-none focus:border-amber-400"
                     />
                     <input
                       type="text"
+                      name="pincode"
                       required
                       placeholder="6-Digit PIN Code *"
+                      aria-label="Postal or PIN code"
+                      toolparamdescription="Delivery postal, ZIP, or 6-digit PIN code."
                       value={customerContact.pincode}
                       onChange={(e) => updateCustomerContact({ pincode: e.target.value })}
                       className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-900 font-mono placeholder-slate-500 focus:outline-none focus:border-amber-400"
@@ -446,8 +466,11 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
 
                   <input
                     type="text"
+                    name="addressLine"
                     required
                     placeholder="Full Street / House / Plot Address *"
+                    aria-label="Street address"
+                    toolparamdescription="Full street, house, plot, or site address for truck/crane routing."
                     value={customerContact.addressLine}
                     onChange={(e) => updateCustomerContact({ addressLine: e.target.value })}
                     className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-500 focus:outline-none focus:border-amber-400"
@@ -455,7 +478,10 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
 
                   <input
                     type="text"
+                    name="landmark"
                     placeholder="Nearby Landmark (optional)"
+                    aria-label="Nearby landmark"
+                    toolparamdescription="Optional nearby landmark or street access reference."
                     value={customerContact.landmark}
                     onChange={(e) => updateCustomerContact({ landmark: e.target.value })}
                     className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-500 focus:outline-none focus:border-amber-400"
@@ -516,14 +542,20 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="text"
+                  name="targetOffer"
                   placeholder={`Target Offer (${activeVendor.currency || "INR"}, opt.)`}
+                  aria-label="Target budget offer"
+                  toolparamdescription={`Optional target budget offer in ${activeVendor.currency || "INR"}.`}
                   value={offerInput}
                   onChange={(e) => setOfferInput(e.target.value)}
                   className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-mono placeholder-slate-500 focus:outline-none focus:border-emerald-400"
                 />
                 <input
                   type="text"
+                  name="buyerQuestion"
                   placeholder="Any question for maker..."
+                  aria-label="Question for manufacturer"
+                  toolparamdescription="Optional technical, permit, crane, or delivery question for the maker."
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
                   className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-500 focus:outline-none focus:border-emerald-400"
@@ -576,10 +608,19 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
                 ))}
               </div>
 
-              <form onSubmit={handleFollowUpMessage} className="p-4 bg-slate-50 border-t border-slate-200 flex items-center space-x-2">
+              <form
+                onSubmit={handleFollowUpMessage}
+                toolname="send_quote_followup_message"
+                tooldescription="Send a follow-up message or specification question to the manufacturer on this quote thread."
+                className="p-4 bg-slate-50 border-t border-slate-200 flex items-center space-x-2"
+              >
                 <input
                   type="text"
+                  name="message"
+                  required
                   placeholder="Write follow-up message..."
+                  aria-label="Follow-up message"
+                  toolparamdescription="Follow-up message text or clarification for the maker."
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
                   className="flex-1 px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 placeholder-slate-500 focus:outline-none focus:border-emerald-500"

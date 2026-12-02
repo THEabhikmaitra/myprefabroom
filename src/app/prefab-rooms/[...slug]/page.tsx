@@ -313,6 +313,9 @@ export default async function GlobalGeoCatchAllPage({
           <form
             action={resolved.canonicalPath}
             method="get"
+            toolname="filter_region_prefab_cities"
+            tooldescription={`Filter supported prefab delivery and pricing cities within ${state.name}.`}
+            toolautosubmit=""
             className="flex flex-wrap gap-2 bg-white border border-slate-200 rounded-2xl p-3"
           >
             <div className="relative flex-1 min-w-[220px]">
@@ -322,6 +325,8 @@ export default async function GlobalGeoCatchAllPage({
                 name="q"
                 defaultValue={searchParams?.q || ""}
                 placeholder={`Filter cities in ${state.name}...`}
+                aria-label={`Filter cities in ${state.name}`}
+                toolparamdescription={`City or locality search query inside ${state.name}.`}
                 className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 placeholder-slate-500"
               />
             </div>

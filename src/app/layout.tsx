@@ -5,6 +5,7 @@ import { getPublicSiteSeoConfig } from "@/lib/seoEngine/siteConfigReader";
 import { CustomBodyHtmlSlot } from "@/components/seo/CustomHtmlInjector";
 import { CookieConsentBanner } from "@/components/seo/CookieConsentBanner";
 import { PwaRegister } from "@/components/pwa/PwaRegister";
+import { WebMcpTools } from "@/components/seo/WebMcpTools";
 import {
   DeferredThirdPartyScripts,
   type DeferredScriptSpec,
@@ -203,6 +204,7 @@ export default async function RootLayout({
       <head>
         <link rel="apple-touch-icon-precomposed" href="/icons/apple-touch-icon.png" />
         <link rel="publisher" href={siteUrl} />
+        <link rel="ard" href="/.well-known/ard.json" />
         <link rel="alternate" type="application/rss+xml" title="MyPrefabRoom Prefab Room Guides" href="/feed.xml" />
         <script
           type="application/ld+json"
@@ -227,6 +229,7 @@ export default async function RootLayout({
         <AuthSessionProvider>{children}</AuthSessionProvider>
         <CookieConsentBanner />
         <PwaRegister />
+        <WebMcpTools />
         <CustomBodyHtmlSlot html={siteCfg.footerHtml} slotName="footer" />
         <DeferredThirdPartyScripts scripts={deferredScripts} />
       </body>

@@ -172,7 +172,14 @@ export default async function GuidesIndexPage({
 
         {/* Search + Regional + Intent Filter Controls (wires up SearchAction /guides?q=...) */}
         <div className="space-y-3 p-4 rounded-2xl bg-white border border-slate-200">
-          <form action="/guides" method="get" className="flex flex-wrap gap-2">
+          <form
+            action="/guides"
+            method="get"
+            toolname="search_prefab_guides_form"
+            tooldescription="Search and filter MyPrefabRoom buyer guides by topic, cost, PUF insulation, crane rules, or ADU permits."
+            toolautosubmit=""
+            className="flex flex-wrap gap-2"
+          >
             {activeGeo !== "ALL" && <input type="hidden" name="geo" value={activeGeo} />}
             {activeIntent !== "ALL" && <input type="hidden" name="intent" value={activeIntent} />}
             <div className="relative flex-1 min-w-[220px]">
@@ -183,6 +190,7 @@ export default async function GuidesIndexPage({
                 defaultValue={searchQuery}
                 placeholder="Search cost, terrace crane, PUF insulation, permit, ADU..."
                 aria-label="Search prefab guides"
+                toolparamdescription="Topic, keyword, or location to filter prefab room buyer guides."
                 className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-900 placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
               />
             </div>

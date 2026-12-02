@@ -581,9 +581,17 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
                         <span>My Budget ({currency})</span>
                       </span>
                       {isEditingBudget ? (
-                        <form onSubmit={handleBudgetSubmit} className="flex items-center space-x-1">
+                        <form
+                          onSubmit={handleBudgetSubmit}
+                          toolname="update_target_budget_toolbar"
+                          tooldescription="Set your target prefab room budget in the active currency."
+                          className="flex items-center space-x-1"
+                        >
                           <input
                             type="text"
+                            name="targetBudget"
+                            aria-label={`Target budget in ${currency}`}
+                            toolparamdescription={`Numeric target budget amount in ${currency}.`}
                             value={budgetInput}
                             onChange={(e) => setBudgetInput(e.target.value)}
                             className="w-20 px-1.5 py-0.5 text-[10px] bg-slate-50 border border-slate-300 rounded text-right font-mono text-slate-900"

@@ -104,6 +104,14 @@ const nextConfig = {
           { key: "X-Robots-Tag", value: "index, follow" },
         ],
       },
+      {
+        source: "/.well-known/ard.json",
+        headers: [
+          { key: "Content-Type", value: "application/json; charset=utf-8" },
+          { key: "Access-Control-Allow-Origin", value: "*" },
+          { key: "X-Robots-Tag", value: "index, follow" },
+        ],
+      },
     ];
   },
 };

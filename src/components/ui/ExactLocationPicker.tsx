@@ -290,6 +290,9 @@ export function ExactLocationPicker({
         <div className="grid grid-cols-5 gap-1.5 items-center pt-1">
           <input
             type="text"
+            name="siteLat"
+            aria-label="Delivery latitude"
+            toolparamdescription="Optional decimal latitude of delivery site."
             value={manualLat}
             onChange={(e) => setManualLat(e.target.value)}
             placeholder="Lat (18.5204)"
@@ -297,6 +300,9 @@ export function ExactLocationPicker({
           />
           <input
             type="text"
+            name="siteLng"
+            aria-label="Delivery longitude"
+            toolparamdescription="Optional decimal longitude of delivery site."
             value={manualLng}
             onChange={(e) => setManualLng(e.target.value)}
             placeholder="Lng (73.8567)"

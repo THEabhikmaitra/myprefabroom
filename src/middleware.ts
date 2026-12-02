@@ -31,15 +31,15 @@ export function middleware(req: NextRequest) {
       : "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
   );
 
-  // Dynamic RFC 8288 hreflang Link header based on visitor location
-  if (!isNoIndex && !pathname.startsWith("/_next")) {
+  // Dynamic RFC 8288 hreflang + ARD discovery Link header on HTML routes
+  if (!isNoIndex && !pathname.startsWith("/_next") && !pathname.startsWith("/.well-known")) {
     const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://myprefabroom.com").replace(/\/$/, "");
     const cleanPath = pathname === "/" ? "" : pathname;
     const canonical = `${siteUrl}${cleanPath}`;
     const userHreflang = resolveHreflangCodeForLocation(detectedCountry, acceptLang);
     res.headers.set(
       "Link",
-      `<${canonical}>; rel="alternate"; hreflang="${userHreflang}", <${canonical}>; rel="alternate"; hreflang="en", <${canonical}>; rel="alternate"; hreflang="x-default"`
+      `<${canonical}>; rel="alternate"; hreflang="${userHreflang}", <${canonical}>; rel="alternate"; hreflang="en", <${canonical}>; rel="alternate"; hreflang="x-default", <${siteUrl}/.well-known/ard.json>; rel="ard"`
     );
   }
 
