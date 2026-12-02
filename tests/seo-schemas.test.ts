@@ -18,6 +18,8 @@ import {
 } from "@/lib/geo/worldGeo";
 import { buildSchemaJsonLd } from "@/lib/seoEngine/guideReader";
 import { clampMetaDesc, compileHumanizedPostFields } from "@/lib/seoEngine/humanizerPass";
+import { countForeignInrLeaks, formatLocalizedCatalogInr } from "@/lib/seoEngine/geoPricing";
+import { auditSeoPostQuality, evaluatePublishQualityGate } from "@/lib/seoEngine/qualityAuditor";
 
 describe("SEO & Structured Schema Helpers", () => {
   it("computes grounded Product review + aggregateRating with and without DB vendors", () => {
@@ -162,5 +164,99 @@ describe("SEO & Structured Schema Helpers", () => {
     expect(compiled.metaDesc.length).toBeLessThanOrEqual(158);
     const subLinks = compiled.contentMarkdown.match(/\[[^\]\n]{1,200}\]\(\/[^\s)\n]{1,200}\)/g) || [];
     expect(subLinks.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("localizes pricing, hubs, JSON-LD currency & blocks foreign INR leaks in non-IN guides", () => {
+    expect(resolveHubForVendor("Metro Fabrication Hub", 0, "US").country).toBe("US");
+    expect(resolveHubForVendor("Metro Fabrication Hub", 0, "UK").country).toBe("GB");
+    expect(resolveHubForVendor("Metro Fabrication Hub", 0, "AU").country).toBe("AU");
+    expect(resolveHubForVendor("Metro Fabrication Hub", 0, "CA").country).toBe("CA");
+
+    expect(formatLocalizedCatalogInr(245000, "US")).toMatch(/^\$/);
+    expect(formatLocalizedCatalogInr(245000, "UK")).toMatch(/^£/);
+    expect(formatLocalizedCatalogInr(245000, "AU")).toMatch(/^A\$/);
+    expect(formatLocalizedCatalogInr(245000, "IN")).toMatch(/^₹/);
+
+    const usDoc = buildSchemaJsonLd({
+      slug: "us-adu-guide",
+      title: "US ADU Guide",
+      metaDesc: "US backyard modular guide",
+      keyword: "prefab adu usa",
+      targetGeo: "US",
+      authorName: "Arjun Mehta",
+      authorRole: "Lead Architect",
+      reviewerName: "Dr. Priya Nair",
+      reviewerCreds: "PE",
+      reviewedAt: "2026-12-02T00:00:00Z",
+      faqs: [{ question: "Permit needed?", answer: "Verify municipal IRC ADU setbacks." }],
+      sections: [{ id: "s1", heading: "Costs", markdown: "Turnkey units start at $18,500.", wordCount: 5 }],
+      vendors: [
+        {
+          vendorId: "benchmark-tier-a",
+          companyName: "Benchmark Tier A",
+          city: "Metro Fabrication Hub",
+          phone: null,
+          warrantyYears: 5,
+          leadDays: 14,
+          isSponsored: false,
+          knockDownSupported: true,
+          sellsRefurbished: false,
+          refurbStockCount: 0,
+          cabin20PriceInr: 245000,
+          cabin40PriceInr: 440000,
+          bestSuitedFor: "Backyard ADU",
+        },
+      ],
+      wordCount: 9000,
+    });
+
+    const usGraph = usDoc["@graph"] as Array<Record<string, any>>;
+    const product = usGraph.find((n) => n["@type"] === "Product");
+    const article = usGraph.find((n) => Array.isArray(n["@type"]) && n["@type"].includes("TechArticle"));
+    expect(product?.offers?.priceCurrency).toBe("USD");
+    expect(product?.offers?.lowPrice).toBeGreaterThan(10000);
+    expect(product?.offers?.lowPrice).toBeLessThan(30000);
+    expect(article?.mentions?.[0]?.address?.addressCountry).toBe("US");
+    expect(article?.mentions?.[0]?.priceRange).toMatch(/^\$/);
+    expect(countForeignInrLeaks(JSON.stringify(usDoc))).toBe(0);
+
+    const leakAudit = auditSeoPostQuality({
+      title: "US Prefab Homes",
+      metaTitle: "US Prefab Homes Guide",
+      metaDesc: "Compare modular US homes, IRC permits, delivery costs, and floorplans across regional builders.",
+      targetGeo: "US",
+      keyword: "prefab homes",
+      tldrAnswer: "Modular homes start around ₹2,50,000.",
+      contentMarkdown: "## Costs\n\nModular units start at ₹2,50,000 INR.",
+      sections: [{ id: "s1", heading: "Costs", markdown: "Units cost ₹2,50,000.", wordCount: 4 }],
+      faqs: [],
+      keyStats: [],
+      citations: [],
+      vendors: [],
+      ymylDisclaimer: "Consult local civil engineer and contractor.",
+      sponsorshipDisclosure: "Editorial disclosure applies.",
+      priceVerifiedDate: "2026-12-02",
+      authorName: "Arjun Mehta",
+      reviewerName: "Dr. Priya Nair",
+      reviewerCreds: "PE",
+      reviewedAt: "2026-12-02T00:00:00Z",
+    });
+    const leakCheck = leakAudit.checks.find((c) => c.check === "Zero foreign currency leaks (targetGeo)");
+    expect(leakCheck?.status).toBe("FAIL");
+    const leakGate = evaluatePublishQualityGate(leakAudit, {
+      total: 98,
+      wordCount: 9500,
+      wordFloorOk: true,
+      eeat: 25,
+      ymyl: 20,
+      aeo: 20,
+      geo: 20,
+      seo: 13,
+      reviewerSignedOff: true,
+      readyToPublish: true,
+      flags: [],
+    });
+    expect(leakGate.ok).toBe(false);
+    expect(leakGate.reasons.some((r) => r.includes("Zero foreign currency leaks"))).toBe(true);
   });
 });

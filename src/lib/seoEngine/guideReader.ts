@@ -13,6 +13,12 @@ import {
 } from "./types";
 import { buildProductReviewFields } from "./productReviewSchema";
 import { resolveHubForVendor, toPostalAddress } from "./regionalHubs";
+import {
+  formatGeoAmount,
+  formatLocalizedCatalogInr,
+  getGeoMarketProfile,
+  localizeCatalogAmount,
+} from "./geoPricing";
 
 const GUIDES_DIR = path.join(process.cwd(), "src", "content", "guides");
 
@@ -37,6 +43,7 @@ export function buildSchemaJsonLd(bundle: {
   title: string;
   metaDesc: string;
   keyword: string;
+  targetGeo?: string | null;
   authorName: string;
   authorRole: string;
   reviewerName: string | null;
@@ -132,10 +139,13 @@ export function buildSchemaJsonLd(bundle: {
       .filter((r) => typeof r === "string" && r.startsWith("http"));
   }
 
-  // Regional LocalBusiness mentions w/ full top-city PostalAddress & telephone (outside Carousel ItemList)
+  const market = getGeoMarketProfile(bundle.targetGeo);
+
+  // Regional LocalBusiness mentions w/ full country-matched PostalAddress & telephone (outside Carousel ItemList)
   if (bundle.vendors && bundle.vendors.length > 0) {
     articleNode.mentions = bundle.vendors.map((v, idx) => {
-      const hub = resolveHubForVendor(v.city, idx);
+      const hub = resolveHubForVendor(v.city, idx, bundle.targetGeo);
+      const entryRateLabel = formatLocalizedCatalogInr(v.cabin20PriceInr || 245000, bundle.targetGeo);
       return {
         "@type": "LocalBusiness",
         "@id": `${pageUrl}#provider-${idx + 1}`,
@@ -143,7 +153,7 @@ export function buildSchemaJsonLd(bundle: {
         url: `${siteUrl}/vendor?hub=${encodeURIComponent(hub.slug)}#${idx + 1}`,
         image: `${siteUrl}/og-prefab-studio.png?hub=${encodeURIComponent(hub.slug)}`,
         telephone: (v.phone && v.phone.trim()) || hub.telephone,
-        priceRange: v.cabin20PriceInr ? `₹${v.cabin20PriceInr.toLocaleString("en-IN")}+` : "₹2,50,000+",
+        priceRange: `${entryRateLabel}+`,
         address: toPostalAddress(hub),
         knowsAbout: v.bestSuitedFor,
       };
@@ -159,12 +169,15 @@ export function buildSchemaJsonLd(bundle: {
     }));
   }
 
-  // Grounded Product + AggregateOffer + Review + AggregateRating using verified catalog pricing & engineering audit
-  const vendorPrices = (bundle.vendors || []).flatMap((v) =>
-    [v.cabin20PriceInr, v.cabin40PriceInr].filter((n) => typeof n === "number" && n > 0)
-  );
-  const lowPrice = vendorPrices.length > 0 ? Math.min(...vendorPrices) : 320000;
-  const highPrice = vendorPrices.length > 0 ? Math.max(...vendorPrices) : 1250000;
+  // Grounded Product + AggregateOffer + Review + AggregateRating using localized pricing & engineering audit
+  const vendorPrices = (bundle.vendors || [])
+    .flatMap((v) => [v.cabin20PriceInr, v.cabin40PriceInr])
+    .filter((n) => typeof n === "number" && n > 0)
+    .map((n) => localizeCatalogAmount(n, bundle.targetGeo));
+  const fallbackLow = localizeCatalogAmount(245000, bundle.targetGeo);
+  const fallbackHigh = localizeCatalogAmount(440000, bundle.targetGeo);
+  const lowPrice = vendorPrices.length > 0 ? Math.min(...vendorPrices) : fallbackLow;
+  const highPrice = vendorPrices.length > 0 ? Math.max(...vendorPrices) : fallbackHigh;
   const realVendorRatings = (bundle.vendors || [])
     .filter((v) => v.vendorId && !v.vendorId.startsWith("benchmark-"))
     .map((v) => (typeof v.rating === "number" ? v.rating : 4.5));
@@ -176,7 +189,7 @@ export function buildSchemaJsonLd(bundle: {
     reviewerRole: bundle.reviewerCreds || "Structural & Modular Building Reviewer",
     reviewerUrl: `${siteUrl}/about`,
     datePublished: bundle.reviewedAt || dateIso,
-    reviewBody: `Technical structural, thermal R-value, crane access, and turnkey cost verification for ${bundle.keyword} (₹${lowPrice.toLocaleString("en-IN")}–₹${highPrice.toLocaleString("en-IN")}${realVendorRatings.length ? `, across ${realVendorRatings.length} approved manufacturer(s)` : ""}).`,
+    reviewBody: `Technical structural, thermal R-value, crane access, and turnkey cost verification for ${bundle.keyword} (${formatGeoAmount(lowPrice, bundle.targetGeo)}–${formatGeoAmount(highPrice, bundle.targetGeo)}${realVendorRatings.length ? `, across ${realVendorRatings.length} approved manufacturer(s)` : ""}).`,
     vendorRatings: realVendorRatings,
   });
 
@@ -194,7 +207,7 @@ export function buildSchemaJsonLd(bundle: {
     },
     offers: {
       "@type": "AggregateOffer",
-      priceCurrency: "INR",
+      priceCurrency: market.currency,
       lowPrice,
       highPrice,
       offerCount: Math.max(1, bundle.vendors?.length || 1),
@@ -362,6 +375,7 @@ export function mapDbPostToBundle(row: any): GeneratedSeoBundle {
       title: row.title,
       metaDesc: row.metaDesc,
       keyword: row.keyword,
+      targetGeo: row.targetGeo,
       authorName: row.authorName,
       authorRole: row.authorRole,
       reviewerName: row.reviewerName || null,
@@ -386,6 +400,7 @@ function withFreshSchema(bundle: GeneratedSeoBundle): GeneratedSeoBundle {
       title: bundle.title,
       metaDesc: bundle.metaDesc,
       keyword: bundle.keyword,
+      targetGeo: bundle.targetGeo,
       authorName: bundle.authorName,
       authorRole: bundle.authorRole,
       reviewerName: bundle.reviewerName || null,

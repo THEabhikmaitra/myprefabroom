@@ -45,7 +45,11 @@ async function main(): Promise<void> {
   const [
     { prisma },
     { GLOBAL_PREFAB_TOPICS },
-    { executeAutoPipelineForTopic, autoPromoteHitlPostsToLive },
+    {
+      executeAutoPipelineForTopic,
+      autoPromoteHitlPostsToLive,
+      relocalizePublishedGuidesToTargetGeo,
+    },
     { pushApprovedPostToLive },
   ] = await Promise.all([
     import("../src/lib/prisma"),
@@ -57,9 +61,33 @@ async function main(): Promise<void> {
   disconnectPrisma = () => prisma.$disconnect();
 
   const args = process.argv.slice(2);
+  const relocalize = args.includes("--relocalize") || args.includes("--relocalize-only");
+  const relocalizeOnly = args.includes("--relocalize-only");
   const syncPending = args.includes("--sync-pending") || args.includes("--sync-only");
   const syncOnly = args.includes("--sync-only");
   const liveSyncUrl = (process.env.LIVE_SYNC_URL || "").trim();
+
+  if (relocalize) {
+    appendLog("Starting relocalization sweep across published guides (removing foreign INR leaks)...");
+    const relocRes = await relocalizePublishedGuidesToTargetGeo({
+      includeIndiaFixes: true,
+      webhookUrl: liveSyncUrl || undefined,
+      syncRemote: Boolean(liveSyncUrl),
+      syncConcurrency: 6,
+    });
+    appendLog(
+      `Relocalization complete: checked=${relocRes.totalChecked}, updatedLocal=${relocRes.updatedLocal}, syncedRemote=${relocRes.syncedRemote}, failed=${relocRes.failed.length}.`
+    );
+    if (relocRes.failed.length > 0) {
+      for (const f of relocRes.failed.slice(0, 10)) {
+        appendLog(`Relocalization failure (${f.slug}): ${f.reason}`);
+      }
+      throw new Error(`${relocRes.failed.length} guide(s) failed relocalization.`);
+    }
+    if (relocalizeOnly && !syncPending) {
+      return;
+    }
+  }
 
   if (syncPending) {
     const hitlRes = await autoPromoteHitlPostsToLive({

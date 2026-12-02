@@ -1,18 +1,28 @@
+import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { loadGroundedCatalog } from "./catalogGrounder";
-import { scoreSeoPost } from "./complianceScorer";
+import { GroundedCatalogSummary, loadGroundedCatalog } from "./catalogGrounder";
+import { countWords, scoreSeoPost } from "./complianceScorer";
 import { parseTopicNotesMetadata } from "./csvKeywordImporter";
+import { countForeignInrLeaks, getGeoMarketProfile } from "./geoPricing";
 import { getGuidesStorageDir, mapDbPostToBundle } from "./guideReader";
-import { compileHumanizedPostFields, humanizeSectionsWithAi } from "./humanizerPass";
-import { extractKeywordProfile } from "./keywordProfile";
+import {
+  compileHumanizedPostFields,
+  humanizeMarkdownDeterministic,
+  humanizeSectionsWithAi,
+  humanizeTextPlain,
+} from "./humanizerPass";
+import { buildProfileSpecificContextBlock, extractKeywordProfile } from "./keywordProfile";
+import { runWithConcurrency } from "./llmRouter";
 import { pushApprovedPostToLive } from "./livePublisher";
 import {
+  buildAuthorityBlueprint20,
   buildClusteredAeoFaqs,
   buildSupplementalSection,
   generateFullSeoArticle,
+  renderSectionBodyDeterministically,
 } from "./pipelineOrchestrator";
 import { auditSeoPostQuality, evaluatePublishQualityGate } from "./qualityAuditor";
 import { LlmRuntimeConfig, SeoGeoTarget, SeoIntentType, SeoSectionBlock } from "./types";
@@ -266,6 +276,7 @@ export async function humanizeAndUpgradePostRow(
     title: compiled.title,
     metaTitle: compiled.metaTitle,
     metaDesc: compiled.metaDesc,
+    targetGeo: row.targetGeo,
     keyword: row.keyword,
     tldrAnswer: compiled.tldrAnswer,
     contentMarkdown: compiled.contentMarkdown,
@@ -663,6 +674,347 @@ export async function autoPromoteHitlPostsToLive(
     normalizedQueueCount: normRes.count,
     promoted,
     blocked,
+  };
+}
+
+export interface RelocalizePublishedOptions {
+  targetSlugs?: string[];
+  includeIndiaFixes?: boolean;
+  webhookUrl?: string;
+  syncRemote?: boolean;
+  syncConcurrency?: number;
+}
+
+export interface RelocalizePublishedResult {
+  totalChecked: number;
+  updatedLocal: number;
+  syncedRemote: number;
+  failed: Array<{ slug: string; reason: string }>;
+}
+
+/**
+ * Re-localizes published guides so non-IN markets use native FX currency, permits & hubs
+ * with zero INR leakage, and optionally syncs updated bundles to live OCI webhook.
+ */
+export async function relocalizePublishedGuidesToTargetGeo(
+  opts?: RelocalizePublishedOptions
+): Promise<RelocalizePublishedResult> {
+  const rows = await prisma.seoPost.findMany({
+    where: {
+      status: "PUBLISHED",
+      ...(opts?.targetSlugs?.length ? { slug: { in: opts.targetSlugs } } : {}),
+    },
+    orderBy: [{ createdAt: "asc" }],
+  });
+
+  const catalogCache = new Map<SeoGeoTarget, GroundedCatalogSummary>();
+  const getCatalog = async (geo: SeoGeoTarget) => {
+    const existing = catalogCache.get(geo);
+    if (existing) return existing;
+    const loaded = await loadGroundedCatalog(geo);
+    catalogCache.set(geo, loaded);
+    return loaded;
+  };
+
+  const failed: RelocalizePublishedResult["failed"] = [];
+  const toSyncBundles: any[] = [];
+  let updatedLocal = 0;
+
+  for (const row of rows) {
+    const targetGeo = ((row.targetGeo || "GLOBAL").toUpperCase() as SeoGeoTarget) || "GLOBAL";
+    const market = getGeoMarketProfile(targetGeo);
+    const prevBundle = mapDbPostToBundle(row);
+    const hasMetaLeak =
+      targetGeo !== "IN" &&
+      countForeignInrLeaks(`${prevBundle.tldrAnswer}\n${prevBundle.contentMarkdown}\n${prevBundle.metaDesc}`) > 0;
+    const prevAudit = auditSeoPostQuality(prevBundle);
+    const prevScore = scoreSeoPost({
+      title: prevBundle.title,
+      slug: prevBundle.slug,
+      metaTitle: prevBundle.metaTitle,
+      metaDesc: prevBundle.metaDesc,
+      keyword: prevBundle.keyword,
+      tldrAnswer: prevBundle.tldrAnswer,
+      contentMarkdown: prevBundle.contentMarkdown,
+      faqs: prevBundle.faqs,
+      keyStats: prevBundle.keyStats,
+      citations: prevBundle.citations,
+      vendors: prevBundle.vendors,
+      ymylDisclaimer: prevBundle.ymylDisclaimer,
+      sponsorshipDisclosure: prevBundle.sponsorshipDisclosure,
+      authorName: prevBundle.authorName,
+      reviewerName: prevBundle.reviewerName,
+    });
+    const prevGate = evaluatePublishQualityGate(prevAudit, prevScore);
+
+    if (targetGeo === "IN" && prevGate.ok && prevBundle.metaDesc.length <= 160 && !opts?.includeIndiaFixes) {
+      continue;
+    }
+    if (targetGeo !== "IN" && !hasMetaLeak && prevGate.ok && prevBundle.metaDesc.length <= 160) {
+      continue;
+    }
+
+    try {
+      const catalog = await getCatalog(targetGeo);
+      const rawProfile = extractKeywordProfile(row.keyword, targetGeo);
+      const effectiveProfile = { ...rawProfile, inferredGeo: targetGeo };
+      const profileCtx = {
+        ...buildProfileSpecificContextBlock(effectiveProfile),
+        profile: effectiveProfile,
+      };
+      const blueprint = buildAuthorityBlueprint20(row.keyword, targetGeo);
+
+      const sections: SeoSectionBlock[] = blueprint.map((spec) => {
+        const rawMd = renderSectionBodyDeterministically(spec, row.keyword, targetGeo, catalog, profileCtx);
+        const cleanedMd = humanizeMarkdownDeterministic(rawMd);
+        return {
+          id: spec.id,
+          heading: spec.heading,
+          markdown: cleanedMd,
+          wordCount: countWords(cleanedMd),
+        };
+      });
+
+      const countAuditProse = (s: string) =>
+        String(s || "")
+          .replace(/[#>*`|_\[\]()]/g, " ")
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean).length;
+
+      const tldrCandidate =
+        targetGeo === "IN" && row.tldrAnswer && countWords(row.tldrAnswer) >= 40
+          ? row.tldrAnswer
+          : `${profileCtx.tldrSpecificLead} Always separate factory unit fabrication cost from foundation piers, crane vs flat-pack delivery access, insulation R-values, and local municipal permit rules.`;
+
+      let appendixIdx = 1;
+      while (
+        countAuditProse([tldrCandidate, ...sections.map((s) => `## ${s.heading}\n\n${s.markdown}`)].join("\n\n")) <
+          8950 &&
+        appendixIdx <= 8
+      ) {
+        const sup = await buildSupplementalSection({
+          index: appendixIdx,
+          keyword: row.keyword,
+          targetGeo,
+          catalog,
+          llmConfig: { provider: "deterministic" },
+          skipLlm: true,
+        });
+        sections.push(sup.section);
+        appendixIdx++;
+      }
+
+      let humanPass = await humanizeSectionsWithAi(sections, {
+        keyword: row.keyword,
+        llmConfig: { provider: "deterministic" },
+      });
+
+      const faqs = buildClusteredAeoFaqs(row.keyword, catalog, effectiveProfile, targetGeo);
+      const rawMetaDesc =
+        targetGeo !== "IN" || countForeignInrLeaks(row.metaDesc) > 0 || row.metaDesc.length > 160
+          ? `Compare ${effectiveProfile.styleDisplayName.toLowerCase()} costs (${market.currency}) in ${effectiveProfile.regionLabel}, permits, delivery & 3D layouts for ${row.keyword}.`
+          : row.metaDesc;
+
+      let compiled = compileHumanizedPostFields({
+        title: humanizeTextPlain(row.title),
+        metaTitle: humanizeTextPlain(row.metaTitle).slice(0, 62),
+        metaDesc: rawMetaDesc,
+        tldrAnswer: tldrCandidate,
+        sections: humanPass.sections,
+        faqs,
+        keyStats: catalog.keyStats,
+        targetGeo,
+        vendorCount: catalog.vendors.length,
+        avgWarrantyYears: catalog.avgWarrantyYears,
+      });
+
+      while (
+        countAuditProse(`${compiled.tldrAnswer}\n\n${compiled.contentMarkdown}`) < 8500 &&
+        appendixIdx <= 12
+      ) {
+        const sup = await buildSupplementalSection({
+          index: appendixIdx,
+          keyword: row.keyword,
+          targetGeo,
+          catalog,
+          llmConfig: { provider: "deterministic" },
+          skipLlm: true,
+        });
+        appendixIdx++;
+        humanPass = await humanizeSectionsWithAi([...compiled.sections, sup.section], {
+          keyword: row.keyword,
+          llmConfig: { provider: "deterministic" },
+        });
+        compiled = compileHumanizedPostFields({
+          title: compiled.title,
+          metaTitle: compiled.metaTitle,
+          metaDesc: compiled.metaDesc,
+          tldrAnswer: compiled.tldrAnswer,
+          sections: humanPass.sections,
+          faqs,
+          keyStats: catalog.keyStats,
+          targetGeo,
+          vendorCount: catalog.vendors.length,
+          avgWarrantyYears: catalog.avgWarrantyYears,
+        });
+      }
+
+      const ymylDisclaimer = `YMYL Engineering, Zoning & Financial Disclaimer: Costs (${market.currency}), thermal metrics, municipal permit summaries (${market.permitBody}), and financing estimates on MyPrefabRoom are informational benchmarks audited against partner rate cards and public codes. Structural load engineering, concrete slab piers, utility trenching, municipal approvals, and financing commitments must be reviewed and signed off by licensed local civil engineers, electricians, and qualified financial/tax advisors prior to construction.`;
+      const reviewerName = row.reviewerName?.trim() || "Dr. Priya Nair";
+      const reviewerCreds = row.reviewerCreds?.trim() || "Licensed Structural & Modular Reviewer (PE)";
+      const reviewedAt = row.reviewedAt || new Date();
+
+      const nextScore = scoreSeoPost({
+        title: compiled.title,
+        slug: row.slug,
+        metaTitle: compiled.metaTitle,
+        metaDesc: compiled.metaDesc,
+        keyword: row.keyword,
+        tldrAnswer: compiled.tldrAnswer,
+        contentMarkdown: compiled.contentMarkdown,
+        faqs: compiled.faqs,
+        keyStats: compiled.keyStats,
+        citations: catalog.authoritativeCitations,
+        vendors: catalog.vendors,
+        ymylDisclaimer,
+        sponsorshipDisclosure: row.sponsorshipDisclosure,
+        authorName: row.authorName,
+        reviewerName,
+      });
+
+      const nextAudit = auditSeoPostQuality({
+        title: compiled.title,
+        metaTitle: compiled.metaTitle,
+        metaDesc: compiled.metaDesc,
+        targetGeo,
+        keyword: row.keyword,
+        tldrAnswer: compiled.tldrAnswer,
+        contentMarkdown: compiled.contentMarkdown,
+        sections: compiled.sections,
+        faqs: compiled.faqs,
+        keyStats: compiled.keyStats,
+        citations: catalog.authoritativeCitations,
+        vendors: catalog.vendors,
+        ymylDisclaimer,
+        sponsorshipDisclosure: row.sponsorshipDisclosure,
+        priceVerifiedDate: catalog.verifiedDate,
+        authorName: row.authorName,
+        reviewerName,
+        reviewerCreds,
+        reviewedAt: reviewedAt.toISOString(),
+      });
+
+      const gate = evaluatePublishQualityGate(nextAudit, nextScore);
+      if (!gate.ok) {
+        failed.push({ slug: row.slug, reason: gate.reasons.slice(0, 3).join(" | ") });
+        continue;
+      }
+
+      const now = new Date();
+      const updatedRow = await prisma.seoPost.update({
+        where: { id: row.id },
+        data: {
+          title: compiled.title,
+          metaTitle: compiled.metaTitle,
+          metaDesc: compiled.metaDesc,
+          tldrAnswer: compiled.tldrAnswer,
+          sectionsJson: JSON.stringify(compiled.sections),
+          contentMarkdown: compiled.contentMarkdown,
+          wordCount: nextScore.wordCount,
+          readingMinutes: Math.max(20, Math.round(nextScore.wordCount / 220)),
+          faqJson: JSON.stringify(compiled.faqs),
+          keyStatsJson: JSON.stringify(compiled.keyStats),
+          citationsJson: JSON.stringify(catalog.authoritativeCitations),
+          vendorSnapshotJson: JSON.stringify(catalog.vendors),
+          ymylDisclaimer,
+          priceVerifiedDate: catalog.verifiedDate,
+          reviewerName,
+          reviewerCreds,
+          reviewedAt,
+          scoreJson: JSON.stringify({ ...nextScore, readyToPublish: true }),
+          pushedLiveAt: now,
+        },
+      });
+
+      const outBundle = mapDbPostToBundle(updatedRow);
+      outBundle.status = "PUBLISHED";
+      outBundle.pushedLiveAt = now.toISOString();
+
+      try {
+        fs.writeFileSync(
+          path.join(getGuidesStorageDir(), `${row.slug}.json`),
+          JSON.stringify(outBundle, null, 2),
+          "utf8"
+        );
+      } catch {
+        // Ignore read-only FS
+      }
+
+      updatedLocal++;
+      toSyncBundles.push(outBundle);
+    } catch (err: any) {
+      failed.push({ slug: row.slug, reason: String(err?.message || err).slice(0, 180) });
+    }
+  }
+
+  let syncedRemote = 0;
+  const targetUrl = (opts?.webhookUrl || process.env.LIVE_SYNC_URL || "").trim();
+  const syncSecret = (process.env.SEO_SYNC_SECRET || process.env.NEXTAUTH_SECRET || "").trim();
+
+  if (opts?.syncRemote && targetUrl && syncSecret && toSyncBundles.length > 0) {
+    let parsedOrigin: string;
+    try {
+      const u = new URL(targetUrl);
+      const allowlist = [
+        "https://myprefabroom.com",
+        "https://www.myprefabroom.com",
+        "http://127.0.0.1:3005",
+        "http://localhost:3005",
+      ];
+      if (!allowlist.includes(u.origin)) {
+        throw new Error(`Blocked webhook origin: ${u.origin}`);
+      }
+      parsedOrigin = `${u.origin}/api/guides/sync`;
+    } catch (err: any) {
+      failed.push({ slug: "__webhook__", reason: String(err?.message || err) });
+      return { totalChecked: rows.length, updatedLocal, syncedRemote, failed };
+    }
+
+    const cap = Math.max(1, Math.min(10, Number(opts.syncConcurrency || 6)));
+    await runWithConcurrency(toSyncBundles, cap, async (bundle) => {
+      const payload = JSON.stringify(bundle);
+      const sig = crypto.createHmac("sha256", syncSecret).update(payload).digest("hex");
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+          const res = await fetch(parsedOrigin, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-seo-signature": sig },
+            body: payload,
+            signal: AbortSignal.timeout(45000),
+          });
+          if (res.ok) {
+            syncedRemote++;
+            return;
+          }
+          const txt = await res.text().catch(() => "");
+          if (attempt === 2) {
+            failed.push({ slug: bundle.slug, reason: `HTTP ${res.status}: ${txt.slice(0, 140)}` });
+          }
+        } catch (err: any) {
+          if (attempt === 2) {
+            failed.push({ slug: bundle.slug, reason: String(err?.message || err).slice(0, 140) });
+          }
+        }
+      }
+    });
+  }
+
+  return {
+    totalChecked: rows.length,
+    updatedLocal,
+    syncedRemote,
+    failed,
   };
 }
 

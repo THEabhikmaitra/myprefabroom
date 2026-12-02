@@ -1,6 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import { SeoCitation, SeoGeoTarget, SeoKeyStat, SeoVendorSnapshot } from "./types";
 import { DEFAULT_VENDOR_LOGISTICS } from "@/lib/logisticsEngine";
+import {
+  formatLocalizedCatalogInr,
+  getGeoMarketProfile,
+} from "./geoPricing";
+import { resolveHubForVendor } from "./regionalHubs";
 
 export interface GroundedCatalogSummary {
   cabin20CostInr: number;
@@ -194,7 +199,8 @@ export async function loadGroundedCatalog(targetGeo: SeoGeoTarget): Promise<Grou
   const usedWwtDiscountPct = defaults?.defaultUsedWwtDiscount ?? 55;
   const gstPct = defaults?.gstRatePct ?? 18;
 
-  const vendors: SeoVendorSnapshot[] = vendorsRaw.map((v) => {
+  const market = getGeoMarketProfile(targetGeo);
+  const allApprovedVendors: Array<SeoVendorSnapshot & { countryCode: string }> = vendorsRaw.map((v) => {
     const c20Card = v.rateCards.find((r) => r.elementCode === "CABIN_20FT");
     const c40Card = v.rateCards.find((r) => r.elementCode === "CABIN_40FT");
     const logCard = v.rateCards.find((r) => r.elementCode === "__VENDOR_LOGISTICS__");
@@ -207,11 +213,12 @@ export async function loadGroundedCatalog(targetGeo: SeoGeoTarget): Promise<Grou
       }
     }
     const suitFlags: string[] = [];
-    if (logParsed.knockDownSupported) suitFlags.push("Flat-Pack Rooftops & Narrow Lanes");
+    if (logParsed.knockDownSupported) suitFlags.push("Flat-Pack Site & Narrow-Lane Access");
     if (logParsed.sellsRefurbished) suitFlags.push(`Refurbished Stock (${logParsed.refurbStockCount || 0} units)`);
     if (v.warrantyYears >= 6) suitFlags.push("Extended Structural Warranty");
     if (v.leadDays <= 12) suitFlags.push("Fast Dispatch Turnaround");
 
+    const hub = resolveHubForVendor(v.city, 0);
     return {
       vendorId: v.id,
       companyName: v.companyName,
@@ -227,14 +234,35 @@ export async function loadGroundedCatalog(targetGeo: SeoGeoTarget): Promise<Grou
       cabin20PriceInr: c20Card?.baseUnitPrice ?? cabin20CostInr,
       cabin40PriceInr: c40Card?.baseUnitPrice ?? cabin40CostInr,
       bestSuitedFor: suitFlags.slice(0, 2).join(" • ") || "Turnkey Standard Builds",
+      countryCode: hub.country,
     };
   });
+
+  // Never inject domestic India fabricators into US/UK/AU/CA/EU country guides
+  const matchingVendors: SeoVendorSnapshot[] = (
+    targetGeo === "GLOBAL"
+      ? allApprovedVendors
+      : allApprovedVendors.filter((v) => v.countryCode === market.countryCode)
+  ).map(({ countryCode: _cc, ...rest }) => rest);
+
+  const regionalCitiesByGeo: Record<string, [string, string, string]> = {
+    US: ["Austin, TX", "Los Angeles, CA", "Seattle, WA"],
+    GB: ["London", "Manchester", "Birmingham UK Hub"],
+    AU: ["Sydney, NSW", "Melbourne, VIC", "Brisbane Hub"],
+    CA: ["Toronto, ON", "Vancouver, BC", "Calgary Hub"],
+    DE: ["Berlin", "Munich Metro", "Hamburg Port Hub"],
+    AE: ["Dubai", "Abu Dhabi Hub", "Sharjah Yard"],
+    SG: ["Singapore", "Tuas Industrial Hub", "Jurong Port Yard"],
+    IN: ["Mumbai Metro Hub", "Delhi NCR Hub", "Pune Industrial Yard"],
+    GLOBAL: ["Austin, TX", "London", "Sydney, NSW"],
+  };
+  const [cityA, cityB, cityC] = regionalCitiesByGeo[market.countryCode] || regionalCitiesByGeo.GLOBAL;
 
   const benchmarkVendors: SeoVendorSnapshot[] = [
     {
       vendorId: "benchmark-tier-a",
-      companyName: "Benchmark Tier A: Turnkey Insulated Studio Makers",
-      city: "Metro Fabrication Hub",
+      companyName: `Benchmark Tier A: Insulated Studio & ADU Builders (${market.geoKey})`,
+      city: cityA,
       phone: null,
       warrantyYears: 5,
       leadDays: 14,
@@ -244,12 +272,12 @@ export async function loadGroundedCatalog(targetGeo: SeoGeoTarget): Promise<Grou
       refurbStockCount: 0,
       cabin20PriceInr: cabin20CostInr,
       cabin40PriceInr: cabin40CostInr,
-      bestSuitedFor: "Insulated WFH pods & backyard rooms (Benchmark)",
+      bestSuitedFor: "Insulated backyard offices & studio pods (Benchmark)",
     },
     {
       vendorId: "benchmark-tier-b",
-      companyName: "Benchmark Tier B: Rooftop Knock-Down Specialists",
-      city: "Urban Delivery Corridor",
+      companyName: `Benchmark Tier B: Flat-Pack & Narrow-Access Specialists (${market.geoKey})`,
+      city: cityB,
       phone: null,
       warrantyYears: 5,
       leadDays: 18,
@@ -259,12 +287,14 @@ export async function loadGroundedCatalog(targetGeo: SeoGeoTarget): Promise<Grou
       refurbStockCount: 0,
       cabin20PriceInr: cabin20CostInr + knockDownAssemblyInr,
       cabin40PriceInr: cabin40CostInr + knockDownAssemblyInr,
-      bestSuitedFor: "Narrow <12ft lanes & rooftop terraces (Benchmark)",
+      bestSuitedFor: market.isIndia
+        ? "Narrow <12ft lanes & rooftop terraces (Benchmark)"
+        : "Tight backyards, urban courtyards & bolted kit installs (Benchmark)",
     },
     {
       vendorId: "benchmark-tier-c",
-      companyName: "Benchmark Tier C: Factory-Refurbished Fleet Yards",
-      city: "Industrial Port Yard",
+      companyName: `Benchmark Tier C: Factory-Refurbished Fleet Yards (${market.geoKey})`,
+      city: cityC,
       phone: null,
       warrantyYears: 2,
       leadDays: 10,
@@ -274,11 +304,11 @@ export async function loadGroundedCatalog(targetGeo: SeoGeoTarget): Promise<Grou
       refurbStockCount: 4,
       cabin20PriceInr: Math.round(cabin20CostInr * (1 - refurbDiscountPct / 100)),
       cabin40PriceInr: Math.round(cabin40CostInr * (1 - refurbDiscountPct / 100)),
-      bestSuitedFor: "Budget retail pods & refurbished stock (Benchmark)",
+      bestSuitedFor: "Budget commercial pods & refurbished fleet units (Benchmark)",
     },
   ];
 
-  const effectiveVendors: SeoVendorSnapshot[] = [...vendors];
+  const effectiveVendors: SeoVendorSnapshot[] = [...matchingVendors];
   for (const bv of benchmarkVendors) {
     if (effectiveVendors.length >= 3) break;
     effectiveVendors.push(bv);
@@ -289,20 +319,33 @@ export async function loadGroundedCatalog(targetGeo: SeoGeoTarget): Promise<Grou
     : 5;
   const minLeadDays = effectiveVendors.length ? Math.min(...effectiveVendors.map((v) => v.leadDays)) : 10;
 
-  const currencyGuide =
-    "Global localized turnkey benchmarks: India ₹3.1L–₹7.8L (ex-factory + GST + crane); US turnkey backyard ADU/pod $18,000–$65,000 (excl. site utility trenching); UK garden room £14,500–£42,000 (incl. VAT & insulated slab); Australia backyard pod A$24,000–A$72,000.";
+  const base20Label = formatLocalizedCatalogInr(cabin20CostInr, targetGeo);
+  const base40Label = formatLocalizedCatalogInr(cabin40CostInr, targetGeo);
+  const craneGroundLabel = formatLocalizedCatalogInr(craneGroundInr, targetGeo);
+  const craneHighLabel = formatLocalizedCatalogInr(craneTerraceInr, targetGeo);
+
+  const currencyGuide = market.isIndia
+    ? `India localized turnkey benchmarks: ${base20Label}–₹7.8L (ex-factory + ${gstPct}% GST + crane mobilization).`
+    : `${market.countryLabel} (${market.currency}) localized benchmarks: 20ft insulated pod from ${base20Label}, 40ft studio/ADU from ${base40Label} (excl. site utility trenching & ${market.taxLabel}).`;
 
   const verifiedDate = new Date().toISOString().slice(0, 10);
 
   const keyStats: SeoKeyStat[] = [
     { label: "Standard 20ft Module Footprint", value: "6.06m × 2.44m (160 sq ft / 14.8 m²)", context: "Single-crane footprint" },
-    { label: "Standard 40ft Module Footprint", value: "12.19m × 2.44m (320 sq ft / 29.7 m²)", context: "Studio / 1-BHK span" },
-    { label: "Base 20ft Factory Range", value: `₹${cabin20CostInr.toLocaleString("en-IN")}`, context: `Verified ${verifiedDate} ex-works` },
+    { label: "Standard 40ft Module Footprint", value: "12.19m × 2.44m (320 sq ft / 29.7 m²)", context: "Studio / 1-bed span" },
+    { label: `Base 20ft Module (${market.currency})`, value: base20Label, context: `Verified ${verifiedDate} baseline` },
     { label: "Refurbished & Used Savings", value: `${refurbDiscountPct}% – ${usedWwtDiscountPct}%`, context: "Refurb vs WWT used units" },
-    { label: "Verified Partner Dispatch", value: `${minLeadDays}–21 Days`, context: `${vendors.length} audited fabricators` },
-    { label: "PUF-75mm + Canopy Cooling", value: "6–9°C drop", context: "Sloped air-gap heat shield" },
-    { label: "Ground vs Terrace Crane Lift", value: `₹${craneGroundInr.toLocaleString("en-IN")} vs ₹${craneTerraceInr.toLocaleString("en-IN")}`, context: "Rigging & spreader lift" },
-    { label: "Avg Structural Warranty", value: `${avgWarrantyYears} Years`, context: "Audited manufacturer coverage" },
+    {
+      label: "Partner Build Lead Time",
+      value: `${minLeadDays}–21 Days`,
+      context:
+        matchingVendors.length > 0
+          ? `${matchingVendors.length} audited partner(s)`
+          : `${effectiveVendors.length} benchmark builder tiers`,
+    },
+    { label: "PUF-75mm + Sloped Canopy Cooling", value: "6–9°C (11–16°F) drop", context: "Air-gapped radiant shield" },
+    { label: `Crane vs High-Reach Lift (${market.currency})`, value: `${craneGroundLabel} vs ${craneHighLabel}`, context: "Rigging & boom setup" },
+    { label: "Avg Structural Warranty", value: `${avgWarrantyYears} Years`, context: "Audited structural coverage" },
   ];
 
   return {
@@ -318,7 +361,7 @@ export async function loadGroundedCatalog(targetGeo: SeoGeoTarget): Promise<Grou
     refurbDiscountPct,
     usedWwtDiscountPct,
     gstPct,
-    vendorCount: vendors.length,
+    vendorCount: matchingVendors.length,
     avgWarrantyYears,
     minLeadDays,
     vendors: effectiveVendors,

@@ -2,21 +2,25 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { formatLocalizedCatalogInr, getGeoMarketProfile } from "@/lib/seoEngine/geoPricing";
 
 type GoalType = "OFFICE" | "TERRACE" | "ADU" | "CAFE";
 type ConstraintType = "GROUND_WIDE" | "ROOFTOP" | "NARROW_WIRES" | "BUDGET_USED";
 
-export const InteractiveDecisionWizard: React.FC = () => {
+export const InteractiveDecisionWizard: React.FC<{ targetGeo?: string }> = ({ targetGeo = "GLOBAL" }) => {
   const [goal, setGoal] = useState<GoalType>("OFFICE");
   const [constraint, setConstraint] = useState<ConstraintType>("GROUND_WIDE");
 
   const recommendation = useMemo(() => {
+    const market = getGeoMarketProfile(targetGeo);
     const size = goal === "ADU" ? "40ft Dual-Zone Studio (320 sq ft)" : "20ft Modular Unit (160 sq ft)";
     const condition = constraint === "BUDGET_USED" ? "Factory Refurbished (-38% cost)" : "Brand New Insulated Steel";
     const delivery =
       constraint === "NARROW_WIRES" || constraint === "ROOFTOP"
         ? "Knock-Down Flat-Pack Assembly"
-        : "Ready-Built Trailer + Hydra Crane";
+        : market.isIndia
+        ? "Ready-Built Trailer + Hydra Crane"
+        : "Ready-Built Flatbed + Crane Set";
     const insulation =
       constraint === "ROOFTOP" || goal === "ADU"
         ? "75mm PUF + Sloped Fly-Roof Canopy (-6 to 9°C)"
@@ -32,27 +36,36 @@ export const InteractiveDecisionWizard: React.FC = () => {
 
     const alert =
       constraint === "ROOFTOP"
-        ? "Verify RCC column alignment & use steel I-beam load spreaders (never rest flat mid-slab)."
+        ? "Verify structural load engineering & steel I-beam spreaders across primary bearing beams."
         : constraint === "NARROW_WIRES"
-        ? "Measure minimum gate/stairwell width before dispatch; flat-pack avoids live HT wire crane risk."
+        ? "Measure minimum gate/alley width before dispatch; bolted flat-pack avoids overhead cable crane hazards."
         : constraint === "BUDGET_USED"
-        ? "Audit bottom corner post rust, floor board softness, and roof weld leaks before pickup."
-        : "Check local property boundary setbacks (2m in UK Class E, 4–5ft typical US ADU).";
+        ? "Audit bottom corner steel channels, floor sub-deck integrity, and roof weld seams before pickup."
+        : market.countryCode === "GB"
+        ? "Check UK Class E Permitted Development bounds (2.5m max height within 2m of boundaries)."
+        : market.countryCode === "AU"
+        ? "Confirm council CDC/exempt shed square-meter limits and BAL bushfire/wind ratings."
+        : market.isIndia
+        ? "Verify plot setback, housing society NOC if terraced, and municipal crane access."
+        : "Check local city/county setback lines (typically 4–5 ft backyard clearance) and utility permits.";
 
-    const indiaRange =
+    const [lowInr, highInr] =
       goal === "ADU"
-        ? "₹5.8L – ₹9.2L"
+        ? [580000, 920000]
         : constraint === "BUDGET_USED"
-        ? "₹2.1L – ₹3.4L"
+        ? [210000, 340000]
         : constraint === "ROOFTOP"
-        ? "₹3.8L – ₹5.6L"
-        : "₹3.1L – ₹4.8L";
+        ? [380000, 560000]
+        : [310000, 480000];
 
-    const globalRange =
-      goal === "ADU" ? "$38k–$65k US / £30k–£48k UK" : "$18k–$32k US / £14.5k–£26k UK";
+    const localizedRange = `${formatLocalizedCatalogInr(lowInr, targetGeo, { compact: true })} – ${formatLocalizedCatalogInr(
+      highInr,
+      targetGeo,
+      { compact: true }
+    )} (${market.currency})`;
 
-    return { size, condition, delivery, insulation, presetSlug, alert, indiaRange, globalRange };
-  }, [goal, constraint]);
+    return { size, condition, delivery, insulation, presetSlug, alert, localizedRange };
+  }, [goal, constraint, targetGeo]);
 
   return (
     <section
@@ -141,7 +154,7 @@ export const InteractiveDecisionWizard: React.FC = () => {
           <div>
             <dt className="text-[10px] text-slate-600 uppercase">Indicative Turnkey Budget</dt>
             <dd className="font-bold font-mono text-emerald-800 mt-0.5">
-              {recommendation.indiaRange} · <span className="font-sans font-normal text-slate-700">{recommendation.globalRange}</span>
+              {recommendation.localizedRange}
             </dd>
           </div>
         </dl>

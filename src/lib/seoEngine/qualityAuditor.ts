@@ -6,6 +6,7 @@ import {
   SeoSectionBlock,
   SeoVendorSnapshot,
 } from "./types";
+import { countForeignInrLeaks } from "./geoPricing";
 
 export interface QualityAuditCheck {
   category: string;
@@ -37,6 +38,7 @@ export interface QualityAuditInput {
   title: string;
   metaTitle: string;
   metaDesc: string;
+  targetGeo?: string;
   keyword: string;
   tldrAnswer: string;
   contentMarkdown: string;
@@ -306,11 +308,24 @@ export function auditSeoPostQuality(input: QualityAuditInput): ContentQualityAud
   add("SEO & AEO", "TL;DR direct answer 40-80 words", tldrLen >= 40 && tldrLen <= 80, `${tldrLen} words`, 6, 6);
   add("SEO & AEO", "Key stats >=6", (input.keyStats || []).length >= 6, `${(input.keyStats || []).length} stats`, 6, 6);
 
+  const normalizedGeo = String(input.targetGeo || "").trim().toUpperCase();
+  const isNonIndiaGeo = Boolean(normalizedGeo && normalizedGeo !== "IN");
+  const keyStatsText = (input.keyStats || []).map((k) => `${k.label} ${k.value} ${k.context}`).join(" ");
+  const foreignLeaks = isNonIndiaGeo ? countForeignInrLeaks(`${allTextForTells}\n${keyStatsText}`) : 0;
+  add(
+    "SEO & AEO",
+    "Zero foreign currency leaks (targetGeo)",
+    !isNonIndiaGeo || foreignLeaks === 0,
+    isNonIndiaGeo ? `${foreignLeaks} INR/GSTIN leak(s) in ${normalizedGeo}` : "India market native INR",
+    6,
+    6
+  );
+
   // 6. Content Diversity
   add("Diversity", "Bullet lists >=20", count(md, /^- /gm) >= 20, `${count(md, /^- /gm)} bullets`, 4, 4);
   add("Diversity", "Numbered lists >=5", count(md, /^\d+\. /gm) >= 5, `${count(md, /^\d+\. /gm)} numbered`, 3, 3);
   add("Diversity", "Vendor profiles >=3", (input.vendors || []).length >= 3, `${(input.vendors || []).length} vendors`, 5, 5);
-  const priceMentions = count(full, /(₹|\$|£|A\$)[\d,.]+\s*(lakh|crore|k|L)?/gi);
+  const priceMentions = count(full, /(₹|\$|£|€|A\$|C\$|S\$|NZ\$|AED\s*)[\d,.]+\s*(lakh|crore|k|M|L)?/gi);
   add("Diversity", "Grounded price points >=20", priceMentions >= 20, `${priceMentions} price points`, 7, 7);
 
   // Aggregate
@@ -367,6 +382,7 @@ const MANDATORY_HUMANIZED_GATE_CHECKS = new Set([
   "FAQs >=100 (authority bank)",
   "TL;DR direct answer 40-80 words",
   "Vendor profiles >=3",
+  "Zero foreign currency leaks (targetGeo)",
 ]);
 
 /**

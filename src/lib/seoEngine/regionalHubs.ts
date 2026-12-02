@@ -516,34 +516,70 @@ export function toPostalAddress(hub: RegionalServiceHub) {
   };
 }
 
-export function resolveHubForVendor(city?: string | null, fallbackIndex = 0): RegionalServiceHub {
+const GEO_TARGET_TO_COUNTRY_CODE: Record<string, string> = {
+  IN: "IN",
+  IND: "IN",
+  US: "US",
+  USA: "US",
+  UK: "GB",
+  GB: "GB",
+  AU: "AU",
+  AUS: "AU",
+  CA: "CA",
+  AE: "AE",
+  SG: "SG",
+  EU: "DE",
+  DE: "DE",
+};
+
+export function resolveHubForVendor(
+  city?: string | null,
+  fallbackIndex = 0,
+  targetGeo?: string | null
+): RegionalServiceHub {
   const clean = String(city || "").trim().toLowerCase();
+  const targetCountry = targetGeo ? GEO_TARGET_TO_COUNTRY_CODE[targetGeo.trim().toUpperCase()] : undefined;
+
+  const scopedHubs =
+    targetCountry && GLOBAL_CITY_HUBS.some((h) => h.country === targetCountry)
+      ? GLOBAL_CITY_HUBS.filter((h) => h.country === targetCountry)
+      : targetGeo && targetGeo.trim().toUpperCase() === "GLOBAL"
+      ? INTERNATIONAL_CITY_HUBS
+      : GLOBAL_CITY_HUBS;
+
   if (clean) {
-    // 1. Direct city or slug match across all global hubs
-    const cityMatch = GLOBAL_CITY_HUBS.find(
-      (h) =>
-        clean.includes(h.city.toLowerCase()) ||
-        clean.includes(h.slug.replace("-ncr", "").replace("-", " "))
-    );
-    if (cityMatch) return cityMatch;
+    // 1. Direct city or slug match across country-scoped hubs first, then global hubs
+    for (const pool of [scopedHubs, GLOBAL_CITY_HUBS]) {
+      const cityMatch = pool.find(
+        (h) =>
+          clean.includes(h.city.toLowerCase()) ||
+          clean.includes(h.slug.replace("-ncr", "").replace("-", " "))
+      );
+      if (cityMatch) return cityMatch;
+    }
 
     // 2. Neighborhood or locality match
-    const zoneMatch = GLOBAL_CITY_HUBS.find((h) =>
-      h.zones.some(
-        (z) =>
-          clean.includes(z.name.toLowerCase()) ||
-          z.localities.some((loc) => clean.includes(loc.toLowerCase()))
-      )
-    );
-    if (zoneMatch) return zoneMatch;
+    for (const pool of [scopedHubs, GLOBAL_CITY_HUBS]) {
+      const zoneMatch = pool.find((h) =>
+        h.zones.some(
+          (z) =>
+            clean.includes(z.name.toLowerCase()) ||
+            z.localities.some((loc) => clean.includes(loc.toLowerCase()))
+        )
+      );
+      if (zoneMatch) return zoneMatch;
+    }
 
     // 3. State / region / country fallback match
-    const regionMatch = GLOBAL_CITY_HUBS.find(
-      (h) =>
-        clean.includes(h.region.toLowerCase()) ||
-        clean.includes(h.countryName.toLowerCase())
-    );
-    if (regionMatch) return regionMatch;
+    for (const pool of [scopedHubs, GLOBAL_CITY_HUBS]) {
+      const regionMatch = pool.find(
+        (h) =>
+          clean.includes(h.region.toLowerCase()) ||
+          clean.includes(h.countryName.toLowerCase())
+      );
+      if (regionMatch) return regionMatch;
+    }
   }
-  return GLOBAL_CITY_HUBS[fallbackIndex % GLOBAL_CITY_HUBS.length];
+
+  return scopedHubs[fallbackIndex % scopedHubs.length];
 }

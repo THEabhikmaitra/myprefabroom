@@ -67,6 +67,7 @@ export async function POST(req: NextRequest) {
       title: String(bundle.title || ""),
       metaTitle: String(bundle.metaTitle || ""),
       metaDesc: String(bundle.metaDesc || ""),
+      targetGeo: String(bundle.targetGeo || "GLOBAL"),
       keyword: String(bundle.keyword || bundle.title || ""),
       tldrAnswer: String(bundle.tldrAnswer || ""),
       contentMarkdown: String(bundle.contentMarkdown || ""),

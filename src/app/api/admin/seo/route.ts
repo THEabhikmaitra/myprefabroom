@@ -904,6 +904,7 @@ export async function PATCH(req: NextRequest) {
       title,
       metaTitle,
       metaDesc,
+      targetGeo: existing.targetGeo,
       keyword: existing.keyword,
       tldrAnswer,
       contentMarkdown: compiledMarkdown,

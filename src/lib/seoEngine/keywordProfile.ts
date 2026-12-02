@@ -1,4 +1,6 @@
 import { SeoFaqItem, SeoGeoTarget, SeoIntentType } from "./types";
+import { convertCurrency } from "@/lib/currency/fxEngine";
+import { formatGeoAmount, getGeoMarketProfile } from "./geoPricing";
 
 export interface StateClimateSpec {
   name: string;
@@ -328,20 +330,33 @@ export function buildProfileSpecificContextBlock(profile: KeywordProfile): {
   secondaryKeywordsMarkdown: string;
 } {
   const kwTitle = profile.keyword.replace(/\b\w/g, (c) => c.toUpperCase());
+  const market = getGeoMarketProfile(profile.inferredGeo);
 
-  // 1. Specific sizing & budget numbers tailored to exact query
+  const toGeoPrice = (usdAmount: number): number => {
+    if (market.currency === "USD") return Math.round(usdAmount / 100) * 100;
+    if (market.isIndia) {
+      // Realistic India prefab fabrication scale vs US residential labor codes
+      const inrApprox = (usdAmount / 6.4) / 0.0118;
+      return Math.max(15000, Math.round(inrApprox / 5000) * 5000);
+    }
+    const converted = convertCurrency(usdAmount, "USD", market.currency);
+    return Math.max(500, Math.round(converted / 100) * 100);
+  };
+  const fmt = (usdAmount: number) => formatGeoAmount(toGeoPrice(usdAmount), market.geoKey);
+
+  // 1. Specific sizing & budget numbers tailored to exact query in native market currency
   const estSqFt = profile.sqFt || (profile.bedrooms ? profile.bedrooms * 380 + 250 : profile.structureStyle === "CONTAINER" ? 320 : 160);
   const lowUsd = Math.max(12000, Math.round((estSqFt * 115) / 1000) * 1000);
   const highUsd = Math.round((estSqFt * 215) / 1000) * 1000;
   const tldrBudgetNote = profile.budgetCapUsd
-    ? `At an explicit budget ceiling under $${profile.budgetCapUsd.toLocaleString("en-US")}, ${
+    ? `At an explicit budget ceiling under ${formatGeoAmount(profile.budgetCapUsd, market.geoKey)}, ${
         profile.budgetCapUsd <= 25000
-          ? "only base structural shells, foldable container kits, or unplumbed backyard studio pods cover factory price alone—always budget an extra $8,000–$22,000 for site concrete, crane rigging, utility trenching, and local permit sign-offs."
+          ? `only base structural shells, foldable container kits, or unplumbed backyard studio pods cover factory price alone—always budget an extra ${fmt(8000)}–${fmt(22000)} for site concrete, crane rigging, utility trenching, and local permit sign-offs.`
           : profile.budgetCapUsd <= 75000
           ? "buyers typically afford a finished 1-bedroom micro-home, single-wide ADU pod, or shell-only modular kit, keeping site utilities and foundation work closely itemized."
-          : "full code-certified 1–3 bedroom modular dwellings (IRC/state insignia) are viable when transport distance, crane set, and foundation piers stay clearly item-separated."
+          : "full code-certified 1–3 bedroom modular dwellings with structural inspection seals are viable when transport distance, crane set, and foundation piers stay clearly item-separated."
       }`
-    : `For an estimated ${estSqFt.toLocaleString("en-US")} sq ft ${profile.styleDisplayName.toLowerCase()} in ${profile.regionLabel}, realistic turnkey land-excluded budgets span $${lowUsd.toLocaleString("en-US")}–$${highUsd.toLocaleString("en-US")} (and from ₹2.2L–₹5.5L for 160 sq ft insulated cabins in India).`;
+    : `For an estimated ${estSqFt.toLocaleString("en-US")} sq ft ${profile.styleDisplayName.toLowerCase()} in ${profile.regionLabel}, realistic turnkey land-excluded budgets span ${fmt(lowUsd)}–${fmt(highUsd)}.`;
 
   const tldrSpecificLead = `${kwTitle} focuses specifically on ${profile.styleDisplayName}${
     profile.bedrooms ? ` (${profile.bedrooms} Bedroom${profile.bathrooms ? ` / ${profile.bathrooms} Bath` : ""} configuration)` : ""
@@ -386,7 +401,7 @@ export function buildProfileSpecificContextBlock(profile: KeywordProfile): {
 
   const engineeringChapterMarkdown = `### Architectural & Structural Reality for ${profile.styleDisplayName}\n\n${engineeringMap[profile.structureStyle]}${brandBlock}${comparisonBlock}`;
 
-  // 4. Budget / SqFt Breakdown Table
+  // 4. Budget / SqFt Breakdown Table in native market currency
   const shellLow = Math.round(lowUsd * 0.62);
   const shellHigh = Math.round(highUsd * 0.66);
   const foundationEstLow = Math.round(estSqFt * 12);
@@ -394,7 +409,7 @@ export function buildProfileSpecificContextBlock(profile: KeywordProfile): {
   const utilityLow = profile.bedrooms ? 7500 : 2800;
   const utilityHigh = profile.bedrooms ? 19500 : 7500;
 
-  const budgetRealityMarkdown = `### Size & Budget Allocation Benchmark (~${estSqFt.toLocaleString("en-US")} sq ft ${profile.bedrooms ? `/ ${profile.bedrooms} Bed` : ""})\n\n| Budget Category | Realistic Estimate (Land Excluded) | Scope Covered |\n| --- | --- | --- |\n| **Factory Module / Kit** | $${shellLow.toLocaleString("en-US")}–$${shellHigh.toLocaleString("en-US")} | Factory fabrication, structural framing, standard windows & pre-clad shell |\n| **Foundation / Site Prep** | $${foundationEstLow.toLocaleString("en-US")}–$${foundationEstHigh.toLocaleString("en-US")} | Concrete piers, frost slab, or steel terrace load runners |\n| **Freight & Crane Rigging** | $2,200–$11,500+ | Oversized pilot/escort delivery + 25T–80T crane day shift |\n| **Utilities, Septic & Permits** | $${utilityLow.toLocaleString("en-US")}–$${utilityHigh.toLocaleString("en-US")} | Electric mains trenching, HVAC, plumbing tie-in & municipal stamp |\n| **Estimated Turnkey Total** | **$${lowUsd.toLocaleString("en-US")}–$${highUsd.toLocaleString("en-US")}** | Realistic all-in comparison baseline across verified workshops |`;
+  const budgetRealityMarkdown = `### Size & Budget Allocation Benchmark (~${estSqFt.toLocaleString("en-US")} sq ft ${profile.bedrooms ? `/ ${profile.bedrooms} Bed` : ""} · ${market.currency})\n\n| Budget Category | Realistic ${market.currency} Estimate (Land Excluded) | Scope Covered |\n| --- | --- | --- |\n| **Factory Module / Kit** | ${fmt(shellLow)}–${fmt(shellHigh)} | Factory fabrication, structural framing, standard windows & pre-clad shell |\n| **Foundation / Site Prep** | ${fmt(foundationEstLow)}–${fmt(foundationEstHigh)} | Concrete piers, frost slab, or steel structural runners |\n| **Freight & Crane Rigging** | ${fmt(2200)}–${fmt(11500)}+ | Flatbed / wide-load delivery + boom crane lift |\n| **Utilities, Septic & Permits** | ${fmt(utilityLow)}–${fmt(utilityHigh)} | Electric mains trenching, HVAC, plumbing tie-in & municipal stamp |\n| **Estimated Turnkey Total** | **${fmt(lowUsd)}–${fmt(highUsd)}** | Realistic all-in comparison baseline across verified workshops |`;
 
   const cleanSecondary = profile.secondaryKeywords.filter((k) => k.trim().toLowerCase() !== profile.keyword.toLowerCase());
   const secondaryKeywordsMarkdown =
@@ -429,10 +444,11 @@ export function buildProfileSpecificFaqs(keyword: string, profile: KeywordProfil
   }
 
   if (profile.budgetCapUsd) {
+    const market = getGeoMarketProfile(profile.inferredGeo);
     faqs.push({
       cluster: "C. Costs & Hidden Fees",
       question: `Can you really get ${keyword} turnkey within that budget cap?`,
-      answer: `Verify whether advertised quotes under $${profile.budgetCapUsd.toLocaleString("en-US")} cover factory shell/flat-pack kit pricing only or complete concrete piers, freight, crane hire, utility hookups, and sales tax—site work frequently adds 25–45% above bare shell rates.`,
+      answer: `Verify whether advertised quotes under ${formatGeoAmount(profile.budgetCapUsd, market.geoKey)} cover factory shell/flat-pack kit pricing only or complete concrete piers, freight, crane hire, utility hookups, and ${market.taxLabel}—site work frequently adds 25–45% above bare shell rates.`,
     });
   }
 

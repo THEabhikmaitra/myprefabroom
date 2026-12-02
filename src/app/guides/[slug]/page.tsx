@@ -13,6 +13,7 @@ import { PostEngagementBar } from "@/components/seo/PostEngagementBar";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
 import { resolveHubForVendor } from "@/lib/seoEngine/regionalHubs";
+import { formatLocalizedCatalogInr } from "@/lib/seoEngine/geoPricing";
 import { SeoFaqItem, SeoSectionBlock } from "@/lib/seoEngine/types";
 import { buildHreflangLanguages } from "@/lib/seoEngine/hreflang";
 
@@ -131,6 +132,7 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
     title: guide.title,
     metaDesc: guide.metaDesc,
     keyword: guide.keyword,
+    targetGeo: guide.targetGeo,
     authorName: guide.authorName,
     authorRole: guide.authorRole,
     reviewerName: guide.reviewerName || null,
@@ -317,7 +319,7 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
         )}
 
         {/* Inline Interactive Decision Wizard (Non-text Differentiator Asset) */}
-        <InteractiveDecisionWizard />
+        <InteractiveDecisionWizard targetGeo={guide.targetGeo} />
 
         <AdSenseSlot slotId="guide-top" label="Advertisement" />
 
@@ -398,7 +400,9 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {guide.vendors.map((v, idx) => {
-                const hub = resolveHubForVendor(v.city, idx);
+                const hub = resolveHubForVendor(v.city, idx, guide.targetGeo);
+                const price20 = formatLocalizedCatalogInr(v.cabin20PriceInr, guide.targetGeo);
+                const price40 = formatLocalizedCatalogInr(v.cabin40PriceInr, guide.targetGeo);
                 return (
                   <div key={`${v.companyName}-${idx}`} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1 text-xs">
                     <div className="font-bold text-slate-900">{v.companyName}</div>
@@ -406,7 +410,7 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
                       {hub.city} ({hub.postalCode}) · {v.warrantyYears}yr Warranty · {hub.streetAddress} · {(v.phone && v.phone.trim()) || hub.telephone} · {v.bestSuitedFor}
                     </div>
                     <div className="pt-1 text-[11px] font-mono text-emerald-800 font-semibold">
-                      20ft: ₹{v.cabin20PriceInr.toLocaleString("en-IN")} | 40ft: ₹{v.cabin40PriceInr.toLocaleString("en-IN")}
+                      20ft: {price20} | 40ft: {price40}
                     </div>
                   </div>
                 );
