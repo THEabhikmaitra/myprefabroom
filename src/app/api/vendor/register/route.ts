@@ -109,6 +109,7 @@ export async function POST(req: NextRequest) {
         ...(locFields.serviceRadiusKm ? { serviceRadiusKm: locFields.serviceRadiusKm } : {}),
         ...(locFields.tagline ? { tagline: locFields.tagline } : {}),
         ...(locFields.websiteUrl ? { websiteUrl: locFields.websiteUrl } : {}),
+        ...(locFields.logoUrlProvided ? { logoUrl: locFields.logoUrl } : {}),
       };
 
       const savedProfile = existingProfile

@@ -35,7 +35,8 @@ export function toGeoSlug(raw: string): string {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "") || "loc";
+    .replace(/^-+/, "")
+    .replace(/-+$/, "") || "loc";
 }
 
 function numCoord(v: string | null | undefined, fallback = 0): number {

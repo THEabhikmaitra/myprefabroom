@@ -189,6 +189,7 @@ export async function POST(req: NextRequest) {
           ...(locFields.serviceRadiusKm !== undefined ? { serviceRadiusKm: locFields.serviceRadiusKm } : {}),
           ...(profileUpdates.tagline !== undefined ? { tagline: locFields.tagline } : {}),
           ...(profileUpdates.websiteUrl !== undefined ? { websiteUrl: locFields.websiteUrl } : {}),
+          ...(profileUpdates.logoUrl !== undefined ? { logoUrl: locFields.logoUrl } : {}),
         },
       });
     }

@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { DEFAULT_VENDOR_LOGISTICS } from "@/lib/logisticsEngine";
 import { GlobalLocationSelect, type SelectedGlobalLocation } from "@/components/geo/GlobalLocationSelect";
+import { BrandLogoInput } from "@/components/vendor/BrandLogoInput";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
 import {
   POPULAR_CURRENCIES,
@@ -59,6 +60,7 @@ export default function VendorPortalPage() {
 
   // Self-Serve Vendor Onboarding Form (for signed-in BUYER accounts)
   const [regCompanyName, setRegCompanyName] = useState("");
+  const [regLogoUrl, setRegLogoUrl] = useState("");
   const [regCity, setRegCity] = useState("");
   const [regLocMeta, setRegLocMeta] = useState<Partial<SelectedGlobalLocation>>({});
   const [regStreetAddress, setRegStreetAddress] = useState("");
@@ -74,6 +76,7 @@ export default function VendorPortalPage() {
 
   // Factory Profile Fields
   const [companyName, setCompanyName] = useState("");
+  const [logoUrl, setLogoUrl] = useState("");
   const [city, setCity] = useState("");
   const [countryCode, setCountryCode] = useState("");
   const [currency, setCurrency] = useState("INR");
@@ -163,6 +166,7 @@ export default function VendorPortalPage() {
         setPostalCode(data.profile.postalCode || "");
         setTagline(data.profile.tagline || "");
         setWebsiteUrl(data.profile.websiteUrl || "");
+        setLogoUrl(data.profile.logoUrl || "");
         setServiceAreas(data.profile.serviceAreas || []);
         setPhone(data.profile.phone || "");
         setContactEmail(data.profile.contactEmail || "");
@@ -232,6 +236,7 @@ export default function VendorPortalPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           companyName: regCompanyName,
+          logoUrl: regLogoUrl || undefined,
           city: regCity,
           currency: regCurrency,
           countryCode: regLocMeta.countryCode,
@@ -346,6 +351,7 @@ export default function VendorPortalPage() {
           vendorId: profile?.id,
           profileUpdates: {
             companyName,
+            logoUrl,
             city,
             currency: vendorCurrency,
             countryCode: countryCode || undefined,
@@ -568,6 +574,14 @@ export default function VendorPortalPage() {
                     className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-500 focus:outline-none focus:border-amber-500"
                   />
                 </div>
+                <div className="sm:col-span-2">
+                  <BrandLogoInput
+                    idPrefix="reg"
+                    label="Brand / Factory Logo (Optional)"
+                    value={regLogoUrl}
+                    onChange={setRegLogoUrl}
+                  />
+                </div>
                 <div className="space-y-1.5">
                   <label className="block text-[11px] text-slate-600 mb-1">City / Manufacturing Hub *</label>
                   <GlobalLocationSelect
@@ -761,7 +775,18 @@ export default function VendorPortalPage() {
               <ArrowLeft className="w-4 h-4" />
             </a>
             <div className="flex items-center space-x-2">
-              <Building2 className="w-5 h-5 text-amber-800" />
+              {logoUrl ? (
+                <img
+                  title={`${companyName || "Vendor"} logo`}
+                  loading="lazy"
+                  decoding="async"
+                  src={logoUrl}
+                  alt={`${companyName || "Vendor"} logo`}
+                  className="w-8 h-8 rounded-lg border border-slate-200 bg-white object-contain shrink-0"
+                />
+              ) : (
+                <Building2 className="w-5 h-5 text-amber-800" />
+              )}
               <div>
                 <h1 className="text-sm sm:text-base font-bold text-slate-900 leading-tight">
                   {companyName || "Maker & Vendor Console"}
@@ -1419,6 +1444,14 @@ export default function VendorPortalPage() {
                     onChange={(e) => setWebsiteUrl(e.target.value)}
                     placeholder="https://yourcompany.com"
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-emerald-400"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <BrandLogoInput
+                    idPrefix="factory"
+                    label="Brand / Factory Logo (Shown in 3D Quote Drawer & City Hubs)"
+                    value={logoUrl}
+                    onChange={setLogoUrl}
                   />
                 </div>
                 <div className="sm:col-span-2">

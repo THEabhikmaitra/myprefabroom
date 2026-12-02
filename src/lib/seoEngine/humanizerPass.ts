@@ -171,7 +171,7 @@ export function humanizeMarkdownDeterministic(markdown: string): string {
     }
     if (trimmed.startsWith("|")) {
       // Ensure table data rows end with terminal punctuation so qualityAuditor sentence parser doesn't count a whole table as one 200-word sentence
-      if (/^\|[\s:-|]+\|$/.test(trimmed)) return rawLine;
+      if (/^\|[\s:|_-]+\|$/.test(trimmed)) return rawLine;
       const cleanedRow = stripAiTypographyAndIcons(rawLine).trimEnd();
       if (cleanedRow.endsWith("|") && !/[.!?]\s*\|$/.test(cleanedRow)) {
         return cleanedRow.slice(0, -1).trimEnd() + ". |";
@@ -189,7 +189,7 @@ export function humanizeMarkdownDeterministic(markdown: string): string {
 
     // Preserve markdown links while applying contractions to prose
     const linkTokens: string[] = [];
-    line = line.replace(/\[[^\]]+\]\([^)]+\)/g, (m) => {
+    line = line.replace(/\[[^\]\n]{1,200}\]\([^)\n]{1,400}\)/g, (m) => {
       linkTokens.push(m);
       return `\u0001LNK${linkTokens.length - 1}\u0002`;
     });

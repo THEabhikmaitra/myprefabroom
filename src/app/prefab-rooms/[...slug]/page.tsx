@@ -410,6 +410,7 @@ export default async function GlobalGeoCatchAllPage({
   const displayVendors: CityVendorListing[] = (directVendors.length > 0 ? directVendors : []).map((v) => ({
     id: v.id,
     companyName: v.companyName,
+    logoUrl: v.logoUrl || null,
     city: v.city,
     countryCode: v.countryCode,
     stateCode: v.stateCode,

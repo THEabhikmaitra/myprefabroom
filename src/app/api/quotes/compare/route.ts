@@ -184,6 +184,7 @@ export async function POST(req: NextRequest) {
       return {
         vendorId: vendor.id,
         companyName: vendor.companyName,
+        logoUrl: vendor.logoUrl || null,
         city: vendor.city,
         currency: vendorCur,
         phone: vendor.phone,

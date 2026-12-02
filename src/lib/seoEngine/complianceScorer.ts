@@ -15,7 +15,8 @@ export function slugifySeo(input: string): string {
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
+    .replace(/^-+/, "")
+    .replace(/-+$/, "")
     .slice(0, 80);
 }
 
@@ -95,7 +96,7 @@ export function scoreSeoPost(input: ScoreInput): SeoScoreBreakdown {
     aeo += Math.min(5, input.faqs.length);
     flags.push(`AEO: Only ${input.faqs.length} FAQs (authority target >= 40 clustered AEO queries).`);
   }
-  const h2Questions = (input.contentMarkdown.match(/^##\s+.*\?/gm) || []).length;
+  const h2Questions = (input.contentMarkdown.match(/^## +[^\n]*\?/gm) || []).length;
   if (h2Questions >= 3) aeo += 4;
 
   // 4. GEO (/20)
@@ -133,7 +134,7 @@ export function scoreSeoPost(input: ScoreInput): SeoScoreBreakdown {
     flags.push(`SEO: Found ${h2Count} H2 chapters (target 18–20 for pillar authority).`);
   }
 
-  const has3dLink = /\[.*\]\(\/.*\)/.test(input.contentMarkdown);
+  const has3dLink = /\[[^\]\n]{1,200}\]\(\/[^\s)\n]{0,200}\)/.test(input.contentMarkdown);
   if (has3dLink) seo += 4;
   else flags.push("SEO: Missing internal links to / (3D Designer) and /guides.");
 

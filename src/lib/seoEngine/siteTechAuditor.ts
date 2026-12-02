@@ -58,8 +58,30 @@ function collectSchemaTypes(node: any, acc: Set<string>) {
   }
 }
 
+function resolveSafeAuditOrigin(rawOrigin: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(String(rawOrigin || "").trim());
+  } catch {
+    throw new Error("Invalid audit origin URL");
+  }
+  const protocolOk = parsed.protocol === "http:" || parsed.protocol === "https:";
+  const host = parsed.hostname.toLowerCase();
+  const allowedHosts = new Set(["127.0.0.1", "localhost", "::1", "myprefabroom.com", "www.myprefabroom.com"]);
+  const envSiteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "").trim();
+  if (envSiteUrl) {
+    try {
+      allowedHosts.add(new URL(envSiteUrl).hostname.toLowerCase());
+    } catch {}
+  }
+  if (!protocolOk || (!allowedHosts.has(host) && !host.endsWith(".myprefabroom.com"))) {
+    throw new Error(`Blocked non-allowlisted audit origin host: ${host}`);
+  }
+  return parsed.origin;
+}
+
 export async function runSiteWideTechSeoAudit(baseOrigin: string): Promise<SiteWideAuditReport> {
-  const cleanOrigin = baseOrigin.replace(/\/$/, "");
+  const cleanOrigin = resolveSafeAuditOrigin(baseOrigin);
   const guides = await listPublishedGuides();
 
   const targetPaths = [
@@ -79,7 +101,8 @@ export async function runSiteWideTechSeoAudit(baseOrigin: string): Promise<SiteW
   // 1. Check critical machine-readable SEO / AI / GEO / Feed endpoints
   const checkTextEndpoint = async (p: string) => {
     try {
-      const r = await fetch(`${cleanOrigin}${p}`, { cache: "no-store" });
+      const targetUrl = new URL(p, cleanOrigin).toString();
+      const r = await fetch(targetUrl, { cache: "no-store" });
       const text = await r.text();
       return { ok: r.ok, status: r.status, text };
     } catch {
@@ -130,7 +153,8 @@ export async function runSiteWideTechSeoAudit(baseOrigin: string): Promise<SiteW
     let status = 0;
     let html = "";
     try {
-      const r = await fetch(`${cleanOrigin}${p}`, { cache: "no-store" });
+      const targetUrl = new URL(p, cleanOrigin).toString();
+      const r = await fetch(targetUrl, { cache: "no-store" });
       status = r.status;
       html = await r.text();
     } catch {
@@ -138,12 +162,13 @@ export async function runSiteWideTechSeoAudit(baseOrigin: string): Promise<SiteW
     }
     const ttfbMs = Date.now() - start;
     const htmlKb = Math.round((Buffer.byteLength(html, "utf8") / 1024) * 10) / 10;
-    const visibleHtml = html
-      .replace(/<head\b[^>]*>[\s\S]*?<\/head>/gi, "")
-      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
-      .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "")
-      .replace(/<(path|circle|rect|line|polygon|polyline|ellipse|defs|clipPath)\b[^>]*\/?>/gi, "");
-    const domNodes = (visibleHtml.match(/<[a-zA-Z][a-zA-Z0-9]*\b/g) || []).length;
+    const bodyIdx = html.toLowerCase().indexOf("<body");
+    const bodySlice = bodyIdx >= 0 ? html.slice(bodyIdx) : html;
+    const allBodyTags = (bodySlice.match(/<[a-zA-Z][a-zA-Z0-9]*\b/g) || []).length;
+    const skippedTags = (
+      bodySlice.match(/<(?:script|style|path|circle|rect|line|polygon|polyline|ellipse|defs|clipPath)\b/gi) || []
+    ).length;
+    const domNodes = Math.max(0, allBodyTags - skippedTags);
 
     const hasLangAttr = /<html[^>]+lang\s*=/i.test(html);
     const hasViewport = /<meta[^>]+name=["']viewport["']/i.test(html);

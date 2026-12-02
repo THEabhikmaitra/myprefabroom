@@ -605,8 +605,9 @@ export async function getPublishedGuideBySlug(slug: string): Promise<GeneratedSe
 
   let fsBundle: GeneratedSeoBundle | null = null;
   try {
-    const filePath = path.join(getGuidesStorageDir(), `${cleanSlug}.json`);
-    if (fs.existsSync(filePath)) {
+    const storageRoot = path.resolve(getGuidesStorageDir());
+    const filePath = path.resolve(storageRoot, `${cleanSlug}.json`);
+    if (filePath.startsWith(storageRoot + path.sep) && fs.existsSync(filePath)) {
       const parsed = safeParse<GeneratedSeoBundle | null>(fs.readFileSync(filePath, "utf8"), null);
       if (parsed && parsed.status === "PUBLISHED") {
         fsBundle = withFreshSchema(parsed);

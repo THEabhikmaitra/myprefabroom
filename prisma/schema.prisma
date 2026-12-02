@@ -46,6 +46,7 @@ model VendorProfile {
   tagline         String?
   websiteUrl      String?
   gstin           String?
+  logoUrl         String?
   kycDocUrl       String?
   approvalStatus  String   @default("PENDING") // PENDING, APPROVED, REJECTED, SUSPENDED
   approvalNotes   String?

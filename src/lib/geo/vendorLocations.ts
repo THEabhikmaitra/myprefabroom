@@ -10,6 +10,26 @@ export interface RawVendorLocationFields {
   serviceRadiusKm?: unknown;
   tagline?: unknown;
   websiteUrl?: unknown;
+  logoUrl?: unknown;
+}
+
+/** Validates and normalizes an uploaded or pasted vendor brand logo URL. */
+export function sanitizeLogoUrl(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim().slice(0, 500);
+  if (!trimmed) return null;
+  if (trimmed.startsWith("/uploads/") && !trimmed.includes("..") && !trimmed.includes("\\")) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" || (parsed.protocol === "http:" && /^(localhost|127\.0\.0\.1)$/i.test(parsed.hostname))) {
+      return parsed.toString();
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 export function sanitizeVendorLocationFields(raw: RawVendorLocationFields) {
@@ -18,6 +38,8 @@ export function sanitizeVendorLocationFields(raw: RawVendorLocationFields) {
   const streetAddress = raw.streetAddress ? String(raw.streetAddress).trim().slice(0, 200) : null;
   const postalCode = raw.postalCode ? String(raw.postalCode).trim().slice(0, 24) : null;
   const tagline = raw.tagline ? String(raw.tagline).trim().slice(0, 180) : null;
+  const logoUrlProvided = raw.logoUrl !== undefined;
+  const logoUrl = sanitizeLogoUrl(raw.logoUrl);
   let websiteUrl: string | null = null;
   if (raw.websiteUrl) {
     const cleanUrl = String(raw.websiteUrl).trim().slice(0, 240);
@@ -38,6 +60,8 @@ export function sanitizeVendorLocationFields(raw: RawVendorLocationFields) {
     serviceRadiusKm: Number.isFinite(radiusNum) ? Math.min(2000, Math.max(10, Math.round(radiusNum))) : undefined,
     tagline,
     websiteUrl,
+    logoUrl,
+    logoUrlProvided,
   };
 }
 

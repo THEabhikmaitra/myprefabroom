@@ -236,17 +236,17 @@ export function extractKeywordProfile(
   const sqftMatch = lower.match(/(\d{3,4})\s*(?:sq\.?\s*ft|square\s*f(?:eet|oot))/i);
   const sqFt = sqftMatch ? Number(sqftMatch[1]) : /\b40ft\b/i.test(lower) ? 320 : /\b20ft\b/i.test(lower) ? 160 : null;
 
-  const bedMatch = lower.match(/(\d+)\s*(?:-|\s)?(?:bed|bedroom|br|bhk)/i);
+  const bedMatch = lower.match(/(\d{1,3})[\s-]?(?:bed|bedroom|br|bhk)/i);
   const bedrooms = bedMatch ? Number(bedMatch[1]) : null;
-  const bathMatch = lower.match(/(\d+(?:\.\d+)?)\s*(?:-|\s)?(?:bath|bathroom|ba)/i);
+  const bathMatch = lower.match(/(\d{1,3}(?:\.\d{1,2})?)[\s-]?(?:bath|bathroom|ba)/i);
   const bathrooms = bathMatch ? Number(bathMatch[1]) : null;
 
   let budgetCapUsd: number | null = null;
-  const underDollar = lower.match(/under\s*\$?\s*(\d+)\s*k\b/i);
+  const underDollar = lower.match(/under (?:\$ ?)?(\d{1,5}) ?k\b/i);
   if (underDollar) {
     budgetCapUsd = Number(underDollar[1]) * 1000;
   } else {
-    const rawUnder = lower.match(/under\s*\$?\s*(\d{4,6})\b/i);
+    const rawUnder = lower.match(/under (?:\$ ?)?(\d{4,6})\b/i);
     if (rawUnder) budgetCapUsd = Number(rawUnder[1]);
   }
   const isBudgetFocused =

@@ -30,6 +30,7 @@ import {
 interface VendorQuote {
   vendorId: string;
   companyName: string;
+  logoUrl?: string | null;
   city: string;
   currency?: string;
   phone?: string;
@@ -734,8 +735,22 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
                         return (
                           <tr key={q.vendorId} className="hover:bg-white">
                             <td className="p-2.5">
-                              <div className="font-bold text-slate-900 leading-tight">{q.companyName}</div>
-                              <div className="text-[10px] text-slate-600">{q.city} · {q.warrantyYears}yr ★{q.rating}</div>
+                              <div className="flex items-center gap-2">
+                                {q.logoUrl && (
+                                  <img
+                                    title={`${q.companyName} logo`}
+                                    loading="lazy"
+                                    decoding="async"
+                                    src={q.logoUrl}
+                                    alt={`${q.companyName} logo`}
+                                    className="w-6 h-6 rounded-md border border-slate-200 bg-white object-contain shrink-0"
+                                  />
+                                )}
+                                <div className="min-w-0">
+                                  <div className="font-bold text-slate-900 leading-tight">{q.companyName}</div>
+                                  <div className="text-[10px] text-slate-600">{q.city} · {q.warrantyYears}yr ★{q.rating}</div>
+                                </div>
+                              </div>
                             </td>
                             <td className="p-2.5 text-right font-mono font-bold text-emerald-800 whitespace-nowrap">
                               {formatFromCurrency(q.totalCost, q.currency || "INR", { compact: true })}
@@ -786,14 +801,26 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
                   </div>
 
                   <div className="flex items-start justify-between">
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900">{q.companyName}</h3>
-                      {q.isSponsored && q.adHeadline && (
-                        <div className="text-[11px] text-amber-800 font-medium">{q.adHeadline}</div>
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      {q.logoUrl && (
+                        <img
+                          title={`${q.companyName} logo`}
+                          loading="lazy"
+                          decoding="async"
+                          src={q.logoUrl}
+                          alt={`${q.companyName} logo`}
+                          className="w-9 h-9 rounded-xl border border-slate-200 bg-white object-contain shrink-0 mt-0.5"
+                        />
                       )}
-                      <div className="flex items-center space-x-1 text-xs text-slate-600 mt-0.5">
-                        <Building2 className="w-3.5 h-3.5" />
-                        <span>{q.city}</span>
+                      <div className="min-w-0">
+                        <h3 className="text-sm font-bold text-slate-900">{q.companyName}</h3>
+                        {q.isSponsored && q.adHeadline && (
+                          <div className="text-[11px] text-amber-800 font-medium">{q.adHeadline}</div>
+                        )}
+                        <div className="flex items-center space-x-1 text-xs text-slate-600 mt-0.5">
+                          <Building2 className="w-3.5 h-3.5" />
+                          <span>{q.city}</span>
+                        </div>
                       </div>
                     </div>
                     <div className="text-right">

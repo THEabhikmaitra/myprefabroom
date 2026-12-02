@@ -100,9 +100,31 @@ export async function pushApprovedPostToLive(opts: PushLiveOptions): Promise<{
 
   let webhookSynced = false;
   if (targetUrl) {
+    let parsedTarget: URL;
+    try {
+      parsedTarget = new URL(targetUrl);
+    } catch {
+      throw new Error("Invalid LIVE_SYNC_URL / webhookUrl");
+    }
+    const targetHost = parsedTarget.hostname.toLowerCase();
+    const allowedHosts = new Set(["127.0.0.1", "localhost", "myprefabroom.com", "www.myprefabroom.com"]);
+    for (const envUrl of [process.env.LIVE_SYNC_URL, process.env.NEXT_PUBLIC_SITE_URL]) {
+      if (envUrl) {
+        try {
+          allowedHosts.add(new URL(envUrl).hostname.toLowerCase());
+        } catch {}
+      }
+    }
+    const isLocalHost = targetHost === "127.0.0.1" || targetHost === "localhost";
+    const schemeOk = parsedTarget.protocol === "https:" || (isLocalHost && parsedTarget.protocol === "http:");
+    if (!schemeOk || (!allowedHosts.has(targetHost) && !targetHost.endsWith(".myprefabroom.com"))) {
+      throw new Error(`Blocked non-allowlisted live webhook host: ${targetHost}`);
+    }
+
+    const safeTargetUrl = new URL(parsedTarget.pathname + parsedTarget.search, parsedTarget.origin).toString();
     const payload = JSON.stringify(candidateBundle);
     const sig = crypto.createHmac("sha256", syncSecret).update(payload).digest("hex");
-    const syncRes = await fetch(targetUrl, {
+    const syncRes = await fetch(safeTargetUrl, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

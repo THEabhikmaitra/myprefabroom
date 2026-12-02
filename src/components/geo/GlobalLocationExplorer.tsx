@@ -188,10 +188,13 @@ export function GlobalLocationExplorer({
   const selectedCountry = initialCountries.find((c) => c.code === countryCode);
   const selectedState = states.find((s) => s.code === stateCode);
   const selectedCity = cities.find((c) => c.slug === citySlug);
-  const statePathSlug = selectedState?.slug || stateCode.toLowerCase();
+  const safePathSegment = (raw: string) => raw.toLowerCase().replace(/[^a-z0-9-]/g, "");
+  const cleanCountrySeg = safePathSegment(countryCode);
+  const cleanStateSeg = safePathSegment(selectedState?.slug || stateCode);
+  const cleanCitySeg = safePathSegment(citySlug);
   const cityHubHref =
-    countryCode && statePathSlug && citySlug
-      ? `/prefab-rooms/${countryCode.toLowerCase()}/${statePathSlug}/${citySlug}`
+    cleanCountrySeg && cleanStateSeg && cleanCitySeg
+      ? `/prefab-rooms/${cleanCountrySeg}/${cleanStateSeg}/${cleanCitySeg}`
       : "/prefab-rooms";
 
   return (

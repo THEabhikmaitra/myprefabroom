@@ -29,6 +29,7 @@ import { SiteFooter } from "@/components/ui/SiteFooter";
 export interface CityVendorListing {
   id: string;
   companyName: string;
+  logoUrl?: string | null;
   city: string;
   countryCode?: string | null;
   stateCode?: string | null;
@@ -343,13 +344,25 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
                 >
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="font-extrabold text-slate-900 text-base">{v.companyName}</h3>
-                        <p className="text-slate-600 font-medium">
-                          {v.streetAddress ? `${v.streetAddress} • ` : ""}
-                          {v.city}
-                          {v.postalCode ? ` (${v.postalCode})` : ""}
-                        </p>
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        {v.logoUrl && (
+                          <img
+                            title={`${v.companyName} logo`}
+                            loading="lazy"
+                            decoding="async"
+                            src={v.logoUrl}
+                            alt={`${v.companyName} logo`}
+                            className="w-10 h-10 rounded-xl border border-slate-200 bg-white object-contain shrink-0"
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <h3 className="font-extrabold text-slate-900 text-base">{v.companyName}</h3>
+                          <p className="text-slate-600 font-medium">
+                            {v.streetAddress ? `${v.streetAddress} • ` : ""}
+                            {v.city}
+                            {v.postalCode ? ` (${v.postalCode})` : ""}
+                          </p>
+                        </div>
                       </div>
                       <span className="font-mono font-bold text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-lg shrink-0">
                         ★ {Number(v.rating || 4.5).toFixed(1)}

@@ -112,7 +112,7 @@ export function auditSeoPostQuality(input: QualityAuditInput): ContentQualityAud
   const hasIntro = /what is|introduction|overview/i.test(md);
   const hasVerdict = /verdict|bottom line|worth it|choosing/i.test(md);
   add("Structure", "Intro + verdict sections", hasIntro && hasVerdict, `Intro: ${hasIntro}, Verdict: ${hasVerdict}`, 4, 4);
-  const internalLinks = count(md, /\[.*?\]\(\/[^)]+\)/g);
+  const internalLinks = count(md, /\[[^\]\n]{1,200}\]\(\/[^\s)\n]{1,200}\)/g);
   add("Structure", "Internal links >=3", internalLinks >= 3, `${internalLinks} internal links`, 5, 5);
 
   // 2. Readability
@@ -273,7 +273,9 @@ export function auditSeoPostQuality(input: QualityAuditInput): ContentQualityAud
     6
   );
 
-  const proseWithoutUrls = allTextForTells.replace(/\]\([^)]+\)|https?:\/\/[^\s)>]+/g, " ");
+  const proseWithoutUrls = allTextForTells
+    .replace(/\]\([^)\n]{1,300}\)/g, " ")
+    .replace(/https?:\/\/[^\s)>\n]{1,300}/g, " ");
   const underscoreCount = count(proseWithoutUrls, /_/g);
   add(
     "AI Risk",
