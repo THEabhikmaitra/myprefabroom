@@ -10,9 +10,11 @@ vi.mock("@/lib/seoEngine/siteConfigReader", () => ({
   }),
 }));
 
+import { NextRequest } from "next/server";
 import { GET as getArdManifest } from "@/app/.well-known/ard.json/route";
 import { GET as getRobotsTxt } from "@/app/robots.txt/route";
 import { GET as getAiTxt } from "@/app/ai.txt/route";
+import { GET as getAgentMarkdown } from "@/app/api/agent-markdown/route";
 import { WEBMCP_TOOL_SPECS } from "@/lib/seoEngine/webmcpTools";
 
 describe("WebMCP, ARD Manifest & Common Crawl Readiness", () => {
@@ -85,6 +87,14 @@ describe("WebMCP, ARD Manifest & Common Crawl Readiness", () => {
     const aiBody = await aiRes.text();
     expect(aiBody).toContain("User-Agent: CCBot");
     expect(aiBody).toContain("ARD-Manifest: https://myprefabroom.com/.well-known/ard.json");
+
+    const mdReq = new NextRequest("https://myprefabroom.com/api/agent-markdown?path=/");
+    const mdRes = await getAgentMarkdown(mdReq);
+    expect(mdRes.status).toBe(200);
+    expect(mdRes.headers.get("content-type")).toContain("text/markdown");
+    expect(mdRes.headers.get("vary")).toContain("Accept");
+    expect(mdRes.headers.get("content-signal")).toContain("search=yes");
+    expect(Number(mdRes.headers.get("x-markdown-tokens"))).toBeGreaterThan(10);
   });
 
   it("annotates public forms with declarative WebMCP toolname and tooldescription", () => {

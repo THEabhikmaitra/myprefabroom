@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { buildWebMcpTools } from "@/lib/seoEngine/webmcpTools";
 
-/** Registers MyPrefabRoom WebMCP browser tools when document.modelContext is available. */
+/** Registers MyPrefabRoom WebMCP browser tools lazily only when document.modelContext is available. */
 export function WebMcpTools() {
   useEffect(() => {
     const modelContext =
@@ -12,23 +11,30 @@ export function WebMcpTools() {
         : undefined;
     if (!modelContext || typeof modelContext.registerTool !== "function") return;
 
-    const tools = buildWebMcpTools();
     let cancelled = false;
+    let registeredTools: Array<{ name: string }> = [];
 
-    for (const tool of tools) {
-      if (cancelled) break;
-      try {
-        Promise.resolve(modelContext.registerTool(tool)).catch(() => {
-          // Ignore duplicate registration or browser policy denials
-        });
-      } catch {
-        // Ignore experimental API errors in partial browser implementations
-      }
-    }
+    import("@/lib/seoEngine/webmcpTools")
+      .then(({ buildWebMcpTools }) => {
+        if (cancelled) return;
+        const tools = buildWebMcpTools();
+        registeredTools = tools;
+        for (const tool of tools) {
+          if (cancelled) break;
+          try {
+            Promise.resolve(modelContext.registerTool(tool)).catch(() => {
+              // Ignore duplicate registration or browser policy denials
+            });
+          } catch {
+            // Ignore experimental API errors in partial browser implementations
+          }
+        }
+      })
+      .catch(() => {});
 
     return () => {
       cancelled = true;
-      for (const tool of tools) {
+      for (const tool of registeredTools) {
         try {
           modelContext.unregisterTool?.(tool.name);
         } catch {

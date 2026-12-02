@@ -22,6 +22,7 @@ export const HeaderProfileButton: React.FC = () => {
     return (
       <Link
         href="/auth/signin"
+        prefetch={false}
         title="Sign in or view profile"
         className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 font-semibold text-xs inline-flex items-center space-x-1.5 transition"
       >
@@ -93,6 +94,7 @@ export const HeaderProfileButton: React.FC = () => {
 
             <Link
               href="/profile"
+              prefetch={false}
               title="Open My Saved Designs & Profile"
               onClick={() => setOpen(false)}
               className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-xl hover:bg-slate-100 text-emerald-800 font-semibold transition"
@@ -103,6 +105,7 @@ export const HeaderProfileButton: React.FC = () => {
 
             <Link
               href="/"
+              prefetch={false}
               title="Open 3D Prefab Studio Portal"
               onClick={() => setOpen(false)}
               className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-xl hover:bg-slate-100 transition"
@@ -114,6 +117,7 @@ export const HeaderProfileButton: React.FC = () => {
             {(user.role === "VENDOR" || user.role === "ADMIN") && (
               <Link
                 href="/vendor"
+                prefetch={false}
                 title="Open Maker / Vendor Quote Portal"
                 onClick={() => setOpen(false)}
                 className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-xl hover:bg-slate-100 transition"
@@ -126,6 +130,7 @@ export const HeaderProfileButton: React.FC = () => {
             {user.role === "ADMIN" && (
               <Link
                 href="/admin"
+                prefetch={false}
                 title="Open Admin Console"
                 onClick={() => setOpen(false)}
                 className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-xl hover:bg-slate-100 transition"

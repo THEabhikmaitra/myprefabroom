@@ -29,7 +29,7 @@ function renderInlineFormatting(text: string, allowStrong = true): React.ReactNo
       if (m) {
         const href = m[2].startsWith("/") || m[2].startsWith("https://") ? m[2] : "/";
         parts.push(
-          <Link key={`l-${k++}`} href={href} title={m[1]} className="text-emerald-800 hover:text-emerald-800 underline underline-offset-4 font-medium">
+          <Link key={`l-${k++}`} href={href} prefetch={false} title={m[1]} className="text-emerald-800 hover:text-emerald-800 underline underline-offset-4 font-medium">
             {m[1]}
           </Link>
         );
@@ -64,7 +64,7 @@ export const GuideMarkdownView: React.FC<{ markdown: string }> = ({ markdown }) 
     // Markdown Table block
     if (line.startsWith("|") && i + 1 < lines.length && lines[i + 1].trim().startsWith("|---")) {
       const headerCells = line.split("|").map((c) => c.trim()).filter(Boolean);
-      i += 2; // skip header + separator
+      i += 2;
       const rows: string[][] = [];
       while (i < lines.length && lines[i].trim().startsWith("|")) {
         rows.push(lines[i].trim().split("|").map((c) => c.trim()).filter(Boolean));
@@ -162,12 +162,13 @@ export const GuideMarkdownView: React.FC<{ markdown: string }> = ({ markdown }) 
       continue;
     }
 
-    // Paragraph
-    const paraLines: string[] = [];
+    // Standard Paragraph
+    const paraLines: string[] = [line];
+    i++;
     while (
       i < lines.length &&
       lines[i].trim() !== "" &&
-      !lines[i].trim().startsWith("#") &&
+      !lines[i].trim().startsWith("###") &&
       !lines[i].trim().startsWith("|") &&
       !lines[i].trim().startsWith("> ") &&
       !/^([-*]|\d+\.)\s+/.test(lines[i].trim())
@@ -175,17 +176,12 @@ export const GuideMarkdownView: React.FC<{ markdown: string }> = ({ markdown }) 
       paraLines.push(lines[i].trim());
       i++;
     }
-
-    if (paraLines.length > 0) {
-      blocks.push(
-        <p key={`p-${keyCounter++}`} className="my-3.5 text-slate-800 text-sm sm:text-base leading-7">
-          {renderInlineFormatting(paraLines.join(" "))}
-        </p>
-      );
-    } else {
-      i++;
-    }
+    blocks.push(
+      <p key={`p-${keyCounter++}`} className="my-3 text-slate-800 text-sm sm:text-base leading-7">
+        {renderInlineFormatting(paraLines.join(" "))}
+      </p>
+    );
   }
 
-  return <>{blocks}</>;
+  return <div className="space-y-1">{blocks}</div>;
 };

@@ -16,7 +16,7 @@ import { WebVitalsReporter } from "@/components/seo/WebVitalsReporter";
 import { GLOBAL_CITY_HUBS, groupHubsByCountry, toPostalAddress } from "@/lib/seoEngine/regionalHubs";
 import { buildHreflangLanguages } from "@/lib/seoEngine/hreflang";
 
-export const revalidate = 120;
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://myprefabroom.com"),
@@ -205,6 +205,7 @@ export default async function RootLayout({
         <link rel="apple-touch-icon-precomposed" href="/icons/apple-touch-icon.png" />
         <link rel="publisher" href={siteUrl} />
         <link rel="ard" href="/.well-known/ard.json" />
+        <link rel="alternate" type="text/markdown" href="/llms.txt" title="LLMs Text Index" />
         <link rel="alternate" type="application/rss+xml" title="MyPrefabRoom Prefab Room Guides" href="/feed.xml" />
         <script
           type="application/ld+json"

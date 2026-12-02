@@ -1,6 +1,5 @@
 import React from "react";
 import Link from "next/link";
-import dynamic from "next/dynamic";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { buildSchemaJsonLd, getPublishedGuideBySlug, getRelatedClusterGuides } from "@/lib/seoEngine/guideReader";
@@ -8,6 +7,7 @@ import { getAuthorAvatarUrl } from "@/lib/seoEngine/authorAvatars";
 import { GuideMarkdownView } from "@/components/seo/GuideMarkdownView";
 import { GuideToc } from "@/components/seo/GuideToc";
 import { GuideFaqAccordion } from "@/components/seo/GuideFaqAccordion";
+import { DeferredDecisionWizard } from "@/components/seo/DeferredDecisionWizard";
 import { AdSenseSlot } from "@/components/seo/AdSenseSlot";
 import { PostEngagementBar } from "@/components/seo/PostEngagementBar";
 import { SiteHeader } from "@/components/ui/SiteHeader";
@@ -16,18 +16,6 @@ import { resolveHubForVendor } from "@/lib/seoEngine/regionalHubs";
 import { formatLocalizedCatalogInr } from "@/lib/seoEngine/geoPricing";
 import { SeoFaqItem, SeoSectionBlock } from "@/lib/seoEngine/types";
 import { buildHreflangLanguages } from "@/lib/seoEngine/hreflang";
-
-const InteractiveDecisionWizard = dynamic(
-  () => import("@/components/seo/InteractiveDecisionWizard").then((m) => m.InteractiveDecisionWizard),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="p-5 rounded-3xl bg-white border border-slate-300 min-h-[220px] text-xs text-slate-600">
-        Loading Interactive Prefab Decision Tool…
-      </div>
-    ),
-  }
-);
 
 function getSeededPostMetrics(slug: string) {
   let h = 2166136261;
@@ -44,7 +32,7 @@ function getSeededPostMetrics(slug: string) {
   };
 }
 
-export const revalidate = 120;
+export const revalidate = 86400;
 export const dynamicParams = true;
 
 export async function generateStaticParams() {
@@ -158,6 +146,7 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
   const schemaRatingValue = Number(productSchemaNode?.aggregateRating?.ratingValue || 4.8);
   const schemaReviewCount = Math.max(1, Number(productSchemaNode?.aggregateRating?.reviewCount || 1));
 
+  const hasAdsense = Boolean((process.env.NEXT_PUBLIC_ADSENSE_CLIENT || "").trim());
   const earlySections = sections.slice(0, 2);
   const lazyChunks: Array<{ startIndex: number; items: SeoSectionBlock[] }> = [];
   for (let idx = 2; idx < sections.length; idx += 15) {
@@ -186,9 +175,9 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
           <div className="min-w-0 space-y-8">
         {/* Breadcrumb */}
         <nav aria-label="Breadcrumb" className="text-xs text-slate-700 flex items-center space-x-2">
-          <Link title="MyPrefabRoom Home" href="/" className="hover:text-slate-900">Home</Link>
+          <Link title="MyPrefabRoom Home" href="/" prefetch={false} className="hover:text-slate-900">Home</Link>
           <span aria-hidden="true">/</span>
-          <Link title="All Engineering & Cost Guides" href="/guides" className="hover:text-slate-900">Guides</Link>
+          <Link title="All Engineering & Cost Guides" href="/guides" prefetch={false} className="hover:text-slate-900">Guides</Link>
           <span aria-hidden="true">/</span>
           <span className="text-emerald-800 truncate font-medium">{guide.keyword}</span>
         </nav>
@@ -319,9 +308,9 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
         )}
 
         {/* Inline Interactive Decision Wizard (Non-text Differentiator Asset) */}
-        <InteractiveDecisionWizard targetGeo={guide.targetGeo} />
+        <DeferredDecisionWizard targetGeo={guide.targetGeo} />
 
-        <AdSenseSlot slotId="guide-top" label="Advertisement" />
+        {hasAdsense && <AdSenseSlot slotId="guide-top" label="Advertisement" />}
 
         {/* Multi-Intent Pillar Chapters + Batched Lazy Rendering + AdSense Spacing */}
         <article className="space-y-4">
@@ -343,7 +332,7 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
                       {String(idx + 1).padStart(2, "0")}. {sec.heading}
                     </h2>
                     <GuideMarkdownView markdown={sec.markdown} />
-                    {(idx === 3 || idx === 8 || idx === 13 || idx === 17) && (
+                    {hasAdsense && (idx === 3 || idx === 8 || idx === 13 || idx === 17) && (
                       <AdSenseSlot slotId={`guide-mid-${idx}`} label="Advertisement" />
                     )}
                   </React.Fragment>
@@ -394,7 +383,12 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
               <h2 className="text-sm sm:text-base font-bold text-slate-900">
                 ✓ Benchmarked Fabricators &amp; Reference Tiers ({guide.vendors.length})
               </h2>
-              <Link title="Compare Manufacturers or List Workshop" href="/vendor" className="text-xs font-semibold text-cyan-800 hover:underline">
+              <Link
+                title="Compare Manufacturers or List Workshop"
+                href="/vendor"
+                prefetch={false}
+                className="text-xs font-semibold text-cyan-800 hover:underline"
+              >
                 Compare or List Workshop
               </Link>
             </div>
@@ -460,6 +454,7 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
               <Link
                 title="Launch Free 3D Prefab Builder"
                 href="/"
+                prefetch={false}
                 className="w-full py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-xs block text-center transition"
               >
                 Launch Free 3D Builder →
@@ -485,13 +480,14 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
               <Link
                 title="Compare All Prefab Guides"
                 href="/guides"
+                prefetch={false}
                 className="pt-2 border-t border-slate-200 flex items-center justify-between text-emerald-800 hover:underline font-semibold"
               >
                 Compare All Guides →
               </Link>
             </div>
 
-            <AdSenseSlot slotId="guide-sidebar-banner" label="Sponsored Banner" />
+            {hasAdsense && <AdSenseSlot slotId="guide-sidebar-banner" label="Sponsored Banner" />}
           </aside>
         </div>
       </main>

@@ -37,16 +37,19 @@ import {
   Thermometer,
   Zap,
   Target,
+  QrCode,
 } from "lucide-react";
 
 interface StudioToolbarProps {
   onOpenEquipmentPicker: () => void;
   onOpenSaveModal: () => void;
+  onOpenQrArModal?: () => void;
 }
 
 export const StudioToolbar: React.FC<StudioToolbarProps> = ({
   onOpenEquipmentPicker,
   onOpenSaveModal,
+  onOpenQrArModal,
 }) => {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [isCurrencyOpen, setIsCurrencyOpen] = useState(false);
@@ -399,6 +402,19 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
                   <Scan className="w-3.5 h-3.5 text-cyan-600" />
                   <span>Steel Structure X-Ray</span>
                 </button>
+                {onOpenQrArModal && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenQrArModal();
+                      setOpenMenu(null);
+                    }}
+                    className="w-full flex items-center space-x-2 px-3 py-2 rounded-xl text-emerald-700 hover:bg-emerald-50 transition text-left font-semibold"
+                  >
+                    <QrCode className="w-3.5 h-3.5" />
+                    <span>AR Tabletop QR &amp; VR</span>
+                  </button>
+                )}
                 <div className="my-1 border-t border-slate-200" />
                 <button
                   type="button"
@@ -692,6 +708,19 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
                   <Save className="w-3.5 h-3.5" />
                   <span>Save &amp; Share</span>
                 </button>
+                {onOpenQrArModal && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenQrArModal();
+                      setOpenMenu(null);
+                    }}
+                    className="w-full flex items-center space-x-2 px-3 py-2 rounded-xl text-cyan-700 hover:bg-cyan-50 transition text-left font-semibold"
+                  >
+                    <QrCode className="w-3.5 h-3.5" />
+                    <span>AR QR &amp; 3D Export</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {

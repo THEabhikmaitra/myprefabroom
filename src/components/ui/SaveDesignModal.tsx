@@ -11,7 +11,7 @@ import {
   copyTextToClipboard,
   savePendingDesignDraft,
 } from "@/lib/browserShare";
-import { X, Save, Globe, Lock, Copy, Check, ExternalLink, Loader2, MessageCircle, Share2 } from "lucide-react";
+import { X, Save, Globe, Lock, Copy, Check, ExternalLink, Loader2, MessageCircle, Share2, QrCode } from "lucide-react";
 
 interface SaveDesignModalProps {
   isOpen: boolean;
@@ -254,15 +254,24 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
               </button>
             </div>
 
-            <div className="flex justify-center space-x-3 pt-1">
+            <div className="flex flex-wrap justify-center gap-2 pt-1">
               <a title="View Saved Design Summary & BOM"
                 href={`/design/${savedSlug}`}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium transition"
+                className="flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-medium transition"
               >
                 <span>View Summary</span>
                 <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+              <a title="Open Tabletop AR & Phone QR"
+                href={`/design/${savedSlug}?ar=1`}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 text-cyan-800 text-xs font-bold transition"
+              >
+                <QrCode className="w-3.5 h-3.5" />
+                <span>Tabletop AR</span>
               </a>
               <button
                 onClick={() => {

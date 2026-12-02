@@ -1,12 +1,15 @@
 "use client";
 
-import React, { Suspense, useEffect } from "react";
+import React, { Suspense, useEffect, useRef } from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls, ContactShadows } from "@react-three/drei";
+import * as THREE from "three";
 import { ModularCabin } from "@/components/canvas/ModularCabin";
 import { EquipmentAssembly } from "@/components/canvas/EquipmentAssembly";
 import { EnvironmentBackdrop } from "@/components/canvas/EnvironmentBackdrop";
+import { StudioEnvironmentRig } from "@/components/canvas/StudioEnvironmentRig";
 import { useStudioStore } from "@/store/useStudioStore";
+import { registerSceneExportBridge } from "@/lib/exportScene3D";
 
 interface DesignViewer3DProps {
   scene: {
@@ -19,8 +22,13 @@ interface DesignViewer3DProps {
 
 export const DesignViewer3D: React.FC<DesignViewer3DProps> = ({ scene }) => {
   const loadCatalog = useStudioStore((state) => state.loadCatalog);
+  const exportGroupRef = useRef<THREE.Group>(null);
+
   useEffect(() => {
     loadCatalog();
+    registerSceneExportBridge({
+      getExportGroup: () => exportGroupRef.current,
+    });
   }, [loadCatalog]);
 
   const cabins = scene?.cabins || [];
@@ -35,9 +43,15 @@ export const DesignViewer3D: React.FC<DesignViewer3DProps> = ({ scene }) => {
         dpr={[1, 1.5]}
         frameloop="demand"
         camera={{ position: [10, 8, 12], fov: 45 }}
-        gl={{ antialias: true }}
+        gl={{
+          antialias: true,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.04,
+          powerPreference: "high-performance",
+        }}
       >
         <Suspense fallback={null}>
+          <StudioEnvironmentRig environment={environment} dayNight={dayNight} />
           <EnvironmentBackdrop environment={environment} dayNight={dayNight} />
 
           <ContactShadows
@@ -51,23 +65,25 @@ export const DesignViewer3D: React.FC<DesignViewer3DProps> = ({ scene }) => {
             color="#090d16"
           />
 
-          {cabins.map((cabin: any) => (
-            <ModularCabin
-              key={cabin.id}
-              cabin={cabin}
-              cameraMode="orbit"
-              dayNight={dayNight}
-            />
-          ))}
+          <group ref={exportGroupRef} name="exportable-prefab-design">
+            {cabins.map((cabin: any) => (
+              <ModularCabin
+                key={cabin.id}
+                cabin={cabin}
+                cameraMode="orbit"
+                dayNight={dayNight}
+              />
+            ))}
 
-          {equipment.map((eq: any) => (
-            <EquipmentAssembly
-              key={eq.id}
-              equipment={eq}
-              cameraMode="orbit"
-              dayNight={dayNight}
-            />
-          ))}
+            {equipment.map((eq: any) => (
+              <EquipmentAssembly
+                key={eq.id}
+                equipment={eq}
+                cameraMode="orbit"
+                dayNight={dayNight}
+              />
+            ))}
+          </group>
 
           <OrbitControls
             makeDefault

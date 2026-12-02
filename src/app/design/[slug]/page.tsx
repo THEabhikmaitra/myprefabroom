@@ -1,10 +1,10 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import dynamicImport from "next/dynamic";
 import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { RemixButton } from "./RemixButton";
+import { DesignViewportSwitcher } from "@/components/ar/DesignViewportSwitcher";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
 import { ConvertedPrice } from "@/components/ui/ConvertedPrice";
@@ -12,11 +12,6 @@ import { buildProductReviewFields } from "@/lib/seoEngine/productReviewSchema";
 import { buildHreflangLanguages, extractGeoFromHeaders } from "@/lib/seoEngine/hreflang";
 
 export const dynamic = "force-dynamic";
-
-const DesignViewer3D = dynamicImport(
-  () => import("./DesignViewer3D").then((m) => m.DesignViewer3D),
-  { ssr: false }
-);
 import {
   Building2,
   Calendar,
@@ -201,16 +196,13 @@ export default async function PublicDesignPage({ params }: Props) {
           <RemixButton originalSlug={design.slug} originalTitle={design.title} />
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Main 3D Interactive Viewport */}
+          {/* Main 3D Interactive Viewport + Tabletop AR Switcher */}
           <div className="lg:col-span-2 space-y-4">
-            <div className="relative w-full h-[480px] bg-white rounded-3xl overflow-hidden border border-slate-200 shadow-2xl">
-              <DesignViewer3D scene={sceneData} />
-
-              <div className="absolute top-4 left-4 z-10 px-3 py-1.5 rounded-xl bg-white backdrop-blur-md border border-slate-300 text-xs text-slate-900 flex items-center space-x-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>Live Interactive WebGL Preview</span>
-              </div>
-            </div>
+            <DesignViewportSwitcher
+              slug={design.slug}
+              title={design.title}
+              scene={sceneData}
+            />
 
             {/* Title & Metadata Strip */}
             <div className="p-6 rounded-3xl bg-white border border-slate-200 space-y-3">

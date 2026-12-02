@@ -12,28 +12,28 @@ export const SiteFooter: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <span className="font-medium text-slate-700">© {new Date().getFullYear()} MyPrefabRoom.</span>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-semibold">
-            <Link href="/" title="Open Interactive 3D Prefab Configurator" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
+            <Link href="/" prefetch={false} title="Open Interactive 3D Prefab Configurator" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
               3D Configurator
             </Link>
-            <Link href="/designs" title="Browse Community 3D Prefab Gallery" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
+            <Link href="/designs" prefetch={false} title="Browse Community 3D Prefab Gallery" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
               3D Gallery
             </Link>
-            <Link href="/prefab-rooms" title="Explore Global Prefab Locations" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
+            <Link href="/prefab-rooms" prefetch={false} title="Explore Global Prefab Locations" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
               Global Locations
             </Link>
-            <Link href="/guides" title="Read Prefab Cost & Permit Guides" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
+            <Link href="/guides" prefetch={false} title="Read Prefab Cost & Permit Guides" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
               Guides
             </Link>
-            <Link href="/about" title="About MyPrefabRoom" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
+            <Link href="/about" prefetch={false} title="About MyPrefabRoom" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
               About
             </Link>
-            <Link href="/contact" title="Contact MyPrefabRoom" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
+            <Link href="/contact" prefetch={false} title="Contact MyPrefabRoom" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
               Contact
             </Link>
-            <Link href="/privacy" title="MyPrefabRoom Privacy Policy" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
+            <Link href="/privacy" prefetch={false} title="MyPrefabRoom Privacy Policy" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
               Privacy
             </Link>
-            <Link href="/terms" title="MyPrefabRoom Terms & Conditions" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
+            <Link href="/terms" prefetch={false} title="MyPrefabRoom Terms & Conditions" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
               Terms
             </Link>
           </div>
@@ -45,6 +45,7 @@ export const SiteFooter: React.FC = () => {
               <Link
                 key={c.country}
                 href={`/prefab-rooms/${c.country.toLowerCase()}`}
+                prefetch={false}
                 title={`Prefab rooms & pricing in ${c.countryName}`}
                 className="inline-flex items-center min-h-[24px] px-1 py-0.5 hover:text-cyan-800 font-medium transition"
               >
@@ -57,13 +58,14 @@ export const SiteFooter: React.FC = () => {
               <Link
                 key={h.slug}
                 href={`/prefab-rooms/${h.slug}`}
+                prefetch={false}
                 title={`Prefab room builders & pricing in ${h.city}`}
                 className="inline-flex items-center min-h-[24px] px-1 py-0.5 hover:text-emerald-800 font-medium transition"
               >
                 {h.city}
               </Link>
             ))}
-            <Link href="/prefab-rooms" title={`Explore all ${GLOBAL_CITY_HUBS.length}+ prefab hubs & world cities`} className="inline-flex items-center min-h-[24px] px-1 py-0.5 text-emerald-800 hover:text-emerald-900 font-bold">
+            <Link href="/prefab-rooms" prefetch={false} title={`Explore all ${GLOBAL_CITY_HUBS.length}+ prefab hubs & world cities`} className="inline-flex items-center min-h-[24px] px-1 py-0.5 text-emerald-800 hover:text-emerald-900 font-bold">
               All {GLOBAL_CITY_HUBS.length}+ Hubs &amp; World Cities →
             </Link>
           </div>

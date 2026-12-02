@@ -52,12 +52,17 @@ const SaveDesignModal = dynamic(
   () => import("@/components/ui/SaveDesignModal").then((m) => m.SaveDesignModal),
   { ssr: false }
 );
+const QrArModal = dynamic(
+  () => import("@/components/ui/QrArModal").then((m) => m.QrArModal),
+  { ssr: false }
+);
 
 export const StudioPortalClient: React.FC<{ initialPresets?: CatalogPresetItem[] }> = ({
   initialPresets = [],
 }) => {
   const [isEquipmentPickerOpen, setIsEquipmentPickerOpen] = useState(false);
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
+  const [isQrArOpen, setIsQrArOpen] = useState(false);
   const [restoredDraft, setRestoredDraft] = useState<{
     title?: string;
     description?: string;
@@ -243,6 +248,7 @@ export const StudioPortalClient: React.FC<{ initialPresets?: CatalogPresetItem[]
           <StudioToolbar
             onOpenEquipmentPicker={() => setIsEquipmentPickerOpen(true)}
             onOpenSaveModal={() => setIsSaveModalOpen(true)}
+            onOpenQrArModal={() => setIsQrArOpen(true)}
           />
           <FloatingPillCustomizer />
         </>
@@ -324,6 +330,13 @@ export const StudioPortalClient: React.FC<{ initialPresets?: CatalogPresetItem[]
             setIsSaveModalOpen(false);
             setRestoredDraft(null);
           }}
+        />
+      )}
+
+      {isQrArOpen && (
+        <QrArModal
+          isOpen={isQrArOpen}
+          onClose={() => setIsQrArOpen(false)}
         />
       )}
     </>

@@ -114,9 +114,10 @@ html.light .text-rose-400 { color: #9f1239 !important; }
 html.light .text-indigo-200,
 html.light .text-indigo-300 { color: #3730a3 !important; }
 
-/* Keep full-height guide sections naturally sized so interactive targets never overlap */
+/* Skip layout & paint for off-screen guide tail blocks while keeping natural box sizing */
 .guide-lazy-section {
-  contain: style;
+  content-visibility: auto;
+  contain-intrinsic-size: 0 3600px;
 }
 
 .lazy-card-item {

@@ -18,9 +18,11 @@
     "admin:sync-live": "tsx scripts/sync-admin-settings.ts"
   },
   "dependencies": {
+    "@google/model-viewer": "^3.4.0",
     "@prisma/client": "^5.22.0",
     "@react-three/drei": "^9.121.4",
     "@react-three/fiber": "^8.17.10",
+    "@types/qrcode": "^1.5.6",
     "bcryptjs": "^2.4.3",
     "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",
@@ -29,6 +31,7 @@
     "next": "^14.2.24",
     "next-auth": "^4.24.11",
     "prisma": "^5.22.0",
+    "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "tailwind-merge": "^2.5.5",

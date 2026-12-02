@@ -176,7 +176,7 @@ export const EquipmentAssembly: React.FC<EquipmentAssemblyProps> = ({
       }}
     >
       {isSelected && (
-        <mesh position={[0, 0.4, 0]}>
+        <mesh position={[0, 0.4, 0]} userData={{ excludeFromExport: true }}>
           <boxGeometry
             args={[
               (elMeta?.dimensions?.width || 1.1) + 0.18,
@@ -217,7 +217,7 @@ export const EquipmentAssembly: React.FC<EquipmentAssemblyProps> = ({
             </mesh>
             <mesh position={[0.3, 0.02, 0.112]}>
               <planeGeometry args={[0.08, 0.03]} />
-              <meshBasicMaterial color="#38bdf8" />
+              <meshStandardMaterial color="#38bdf8" emissive="#38bdf8" emissiveIntensity={1.2} />
             </mesh>
           </group>
           <group position={[0, -0.8, -0.6]}>
@@ -394,7 +394,7 @@ export const EquipmentAssembly: React.FC<EquipmentAssemblyProps> = ({
               </mesh>
               <mesh position={[0, 0, 0.016]}>
                 <planeGeometry args={[0.54, 0.32]} />
-                <meshBasicMaterial color="#0284c7" />
+                <meshStandardMaterial color="#0284c7" emissive="#0284c7" emissiveIntensity={0.9} />
               </mesh>
               <mesh position={[0, -0.22, 0]} material={darkSteelMat}>
                 <cylinderGeometry args={[0.02, 0.02, 0.22, 12]} />
@@ -419,7 +419,7 @@ export const EquipmentAssembly: React.FC<EquipmentAssemblyProps> = ({
 
       {/* 7. LED CEILING PANEL */}
       {isBuiltin && equipment.type === "LED_CEILING_PANEL" && (
-        <group>
+        <group position={[0, -0.08, 0]}>
           <mesh castShadow>
             <boxGeometry args={[0.62, 0.03, 0.62]} />
             <meshStandardMaterial color="#e2e8f0" metalness={0.8} roughness={0.2} />
@@ -465,7 +465,7 @@ export const EquipmentAssembly: React.FC<EquipmentAssemblyProps> = ({
             </mesh>
             <mesh position={[0.03, 0.04, 0.05]}>
               <sphereGeometry args={[0.008, 8, 8]} />
-              <meshBasicMaterial color="#ef4444" />
+              <meshStandardMaterial color="#ef4444" emissive="#ef4444" emissiveIntensity={1.6} />
             </mesh>
           </group>
         </group>

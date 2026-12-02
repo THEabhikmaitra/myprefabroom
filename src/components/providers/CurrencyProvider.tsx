@@ -48,6 +48,8 @@ interface CurrencyContextValue {
 
 const CurrencyContext = createContext<CurrencyContextValue | null>(null);
 
+const EMPTY_COUNTRIES: Array<{ code: string; name: string; flag: string; currency: string }> = [];
+
 export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currency, setCurrency] = useState<string>("USD");
   const [countryCode, setCountryCode] = useState<string>("US");
@@ -56,17 +58,6 @@ export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [ratesPerInr, setRatesPerInr] = useState<Record<string, number>>(STATIC_FX_PER_INR);
   const [fxSource, setFxSource] = useState<string>("static-fallback");
   const [isManual, setIsManual] = useState<boolean>(false);
-
-  const countryCurrencies = useMemo(
-    () =>
-      ALL_WORLD_COUNTRY_CURRENCIES().map((c) => ({
-        code: c.countryCode,
-        name: c.countryName,
-        flag: c.flag,
-        currency: c.currency,
-      })),
-    []
-  );
 
   useEffect(() => {
     let savedManual = false;
@@ -136,18 +127,19 @@ export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
       cancelIdleCallback?: (id: number) => void;
     };
-    if (typeof win.requestIdleCallback === "function") {
-      const idleId = win.requestIdleCallback(runFetch, { timeout: 2500 });
-      return () => {
-        cancelled = true;
-        win.cancelIdleCallback?.(idleId);
-      };
-    }
-
-    const timer = window.setTimeout(runFetch, 900);
+    let idleId: number | undefined;
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      if (typeof win.requestIdleCallback === "function") {
+        idleId = win.requestIdleCallback(runFetch, { timeout: 3000 });
+      } else {
+        runFetch();
+      }
+    }, 1800);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
+      if (idleId !== undefined) win.cancelIdleCallback?.(idleId);
     };
   }, []);
 
@@ -255,7 +247,7 @@ export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       isManual,
       taxLabel: getTaxLabelForCountry(countryCode, currency),
       distanceUnit: getDistanceUnitForCountry(countryCode, currency),
-      countryCurrencies,
+      countryCurrencies: EMPTY_COUNTRIES,
       setManualCurrency,
       syncLocationCountry,
       resetToAutoDetect,
@@ -270,7 +262,6 @@ export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       ratesPerInr,
       fxSource,
       isManual,
-      countryCurrencies,
       setManualCurrency,
       syncLocationCountry,
       resetToAutoDetect,

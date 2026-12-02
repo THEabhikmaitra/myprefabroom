@@ -36,11 +36,11 @@ export function CookieConsentBanner() {
     >
       <p className="leading-snug">
         Essential cookies active.{" "}
-        <Link title="Read Privacy Policy" href="/privacy" className="text-emerald-800 underline underline-offset-2 hover:text-emerald-950 font-semibold">
+        <Link title="Read Privacy Policy" href="/privacy" prefetch={false} className="text-emerald-800 underline underline-offset-2 hover:text-emerald-950 font-semibold">
           Privacy
         </Link>{" "}
         &amp;{" "}
-        <Link title="Read Terms & Conditions" href="/terms" className="text-emerald-800 underline underline-offset-2 hover:text-emerald-950 font-semibold">
+        <Link title="Read Terms & Conditions" href="/terms" prefetch={false} className="text-emerald-800 underline underline-offset-2 hover:text-emerald-950 font-semibold">
           Terms
         </Link>
         .

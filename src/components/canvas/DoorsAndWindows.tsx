@@ -34,9 +34,10 @@ export const DoorMesh: React.FC<{
     }
     return new THREE.MeshStandardMaterial({
       color: frameAttr?.shader?.color || "#272a30",
-      roughness: frameAttr?.shader?.roughness ?? 0.32,
-      metalness: frameAttr?.shader?.metalness ?? 0.82,
+      roughness: frameAttr?.shader?.roughness ?? 0.28,
+      metalness: frameAttr?.shader?.metalness ?? 0.84,
       map: frameTexture || null,
+      envMapIntensity: 1.35,
     });
   }, [frameAttr, frameTexture, isXRay]);
 
@@ -46,15 +47,16 @@ export const DoorMesh: React.FC<{
     }
     const s = glassAttr?.shader;
     return new THREE.MeshPhysicalMaterial({
-      color: s?.color || "#ffffff",
-      roughness: s?.roughness ?? 0.02,
-      metalness: s?.metalness ?? 0.05,
-      transmission: s?.transmission ?? 0.94,
-      ior: s?.ior ?? 1.5,
-      thickness: s?.thickness ?? 0.4,
+      color: s?.color || "#dbeafe",
+      roughness: s?.roughness ?? 0.03,
+      metalness: Math.max(0.14, s?.metalness ?? 0.14),
+      reflectivity: 0.96,
+      ior: s?.ior ?? 1.52,
       clearcoat: s?.clearcoat ?? 1.0,
-      transparent: s?.transparent ?? true,
-      opacity: s?.opacity ?? 0.35,
+      clearcoatRoughness: 0.04,
+      envMapIntensity: 1.85,
+      transparent: true,
+      opacity: Math.max(0.28, Math.min(0.65, s?.opacity ?? 0.36)),
     });
   }, [glassAttr, isXRay]);
 
@@ -72,7 +74,7 @@ export const DoorMesh: React.FC<{
       }}
     >
       {isSelected && (
-        <mesh position={[0, 0, 0]}>
+        <mesh position={[0, 0, 0]} userData={{ excludeFromExport: true }}>
           <boxGeometry args={[doorW + 0.1, doorH + 0.05, 0.2]} />
           <meshBasicMaterial color="#10b981" wireframe transparent opacity={0.7} />
         </mesh>
@@ -170,9 +172,10 @@ export const WindowMesh: React.FC<{
     if (isXRay) return new THREE.MeshStandardMaterial({ color: "#00ffff", wireframe: true });
     return new THREE.MeshStandardMaterial({
       color: frameAttr?.shader?.color || "#f8f9fa",
-      roughness: frameAttr?.shader?.roughness ?? 0.25,
-      metalness: frameAttr?.shader?.metalness ?? 0.04,
+      roughness: frameAttr?.shader?.roughness ?? 0.24,
+      metalness: frameAttr?.shader?.metalness ?? 0.12,
       map: frameTexture || null,
+      envMapIntensity: 1.25,
     });
   }, [frameAttr, frameTexture, isXRay]);
 
@@ -180,15 +183,16 @@ export const WindowMesh: React.FC<{
     if (isXRay) return new THREE.MeshBasicMaterial({ color: "#38bdf8", wireframe: true });
     const s = glassAttr?.shader;
     return new THREE.MeshPhysicalMaterial({
-      color: s?.color || "#ffffff",
-      roughness: s?.roughness ?? 0.02,
-      metalness: s?.metalness ?? 0.05,
-      transmission: s?.transmission ?? 0.94,
-      ior: s?.ior ?? 1.5,
-      thickness: s?.thickness ?? 0.4,
+      color: s?.color || "#dbeafe",
+      roughness: s?.roughness ?? 0.03,
+      metalness: Math.max(0.14, s?.metalness ?? 0.14),
+      reflectivity: 0.96,
+      ior: s?.ior ?? 1.52,
       clearcoat: s?.clearcoat ?? 1.0,
-      transparent: s?.transparent ?? true,
-      opacity: s?.opacity ?? 0.35,
+      clearcoatRoughness: 0.04,
+      envMapIntensity: 1.85,
+      transparent: true,
+      opacity: Math.max(0.28, Math.min(0.65, s?.opacity ?? 0.36)),
     });
   }, [glassAttr, isXRay]);
 
@@ -202,17 +206,18 @@ export const WindowMesh: React.FC<{
       }}
     >
       {isSelected && (
-        <mesh position={[0, 0, 0]}>
+        <mesh position={[0, 0, 0]} userData={{ excludeFromExport: true }}>
           <boxGeometry args={[w + 0.12, h + 0.12, 0.16]} />
           <meshBasicMaterial color="#10b981" wireframe transparent opacity={0.7} />
         </mesh>
       )}
 
+      {/* Window Frame, Drip Head & Sill Flashing */}
       <mesh position={[0, h / 2, 0]} material={frameMat} castShadow>
-        <boxGeometry args={[w, 0.06, 0.1]} />
+        <boxGeometry args={[w + 0.06, 0.06, 0.12]} />
       </mesh>
-      <mesh position={[0, -h / 2, 0]} material={frameMat} receiveShadow>
-        <boxGeometry args={[w, 0.06, 0.1]} />
+      <mesh position={[0, -h / 2 - 0.01, 0.02]} material={frameMat} castShadow receiveShadow>
+        <boxGeometry args={[w + 0.08, 0.055, 0.15]} />
       </mesh>
       <mesh position={[-w / 2, 0, 0]} material={frameMat} castShadow>
         <boxGeometry args={[0.06, h, 0.1]} />

@@ -31,15 +31,17 @@ export const ModularCabin: React.FC<ModularCabinProps> = ({ cabin, cameraMode, d
   const width = Number(cabinMeta?.dimensions?.width) || 2.44;
   const height = Number(cabinMeta?.dimensions?.height) || (cabin.type === "CABIN_40FT" ? 2.9 : 2.59);
 
-  const corrugationBump = useMemo(() => proceduralTextures.getCorrugationBumpTexture(), []);
-  const woodFloorTexture = useMemo(() => proceduralTextures.getWoodFloorTexture(), []);
+  const corrugationMaps = useMemo(() => proceduralTextures.getCorrugationPbrMaps(), []);
+  const woodFloorMaps = useMemo(() => proceduralTextures.getWoodFloorPbrMaps(), []);
+  const interiorPlasterMaps = useMemo(() => proceduralTextures.getInteriorPlasterMaps(), []);
+  const deckSlatsMaps = useMemo(() => proceduralTextures.getDeckSlatsPbrMaps(), []);
 
   const finishAttr = catalogAttributes.find(
     (a) => a.category === "WALL_FINISH" && a.code === cabin.wallFinish
   );
   const finishColor = finishAttr?.shader?.color || "#475569";
-  const finishRoughness = finishAttr?.shader?.roughness ?? 0.45;
-  const finishMetalness = finishAttr?.shader?.metalness ?? 0.25;
+  const finishRoughness = finishAttr?.shader?.roughness ?? 0.42;
+  const finishMetalness = finishAttr?.shader?.metalness ?? 0.28;
 
   const customTexture = useSafeTexture(finishAttr?.textureUrl);
 
@@ -58,10 +60,14 @@ export const ModularCabin: React.FC<ModularCabinProps> = ({ cabin, cameraMode, d
       map: customTexture || null,
       roughness: finishRoughness,
       metalness: finishMetalness,
-      bumpMap: corrugationBump,
-      bumpScale: 0.04,
+      normalMap: corrugationMaps.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: corrugationMaps.roughnessMap,
+      bumpMap: corrugationMaps.bumpMap,
+      bumpScale: 0.02,
+      envMapIntensity: 1.15,
     });
-  }, [finishColor, finishRoughness, finishMetalness, customTexture, corrugationBump, isXRay]);
+  }, [finishColor, finishRoughness, finishMetalness, customTexture, corrugationMaps, isXRay]);
 
   const frameMaterial = useMemo(() => {
     if (isXRay) {
@@ -75,32 +81,60 @@ export const ModularCabin: React.FC<ModularCabinProps> = ({ cabin, cameraMode, d
 
     return new THREE.MeshStandardMaterial({
       color: "#1e293b",
-      roughness: 0.3,
-      metalness: 0.85,
+      roughness: 0.26,
+      metalness: 0.86,
+      envMapIntensity: 1.35,
     });
   }, [isXRay]);
 
   const interiorWallMaterial = useMemo(() => {
     return new THREE.MeshStandardMaterial({
-      color: "#f1f5f9",
-      roughness: 0.8,
-      metalness: 0.05,
+      color: "#f4f5f7",
+      normalMap: interiorPlasterMaps.normalMap,
+      normalScale: new THREE.Vector2(0.35, 0.35),
+      roughnessMap: interiorPlasterMaps.roughnessMap,
+      roughness: 0.88,
+      metalness: 0.02,
     });
-  }, []);
+  }, [interiorPlasterMaps]);
 
   const floorMaterial = useMemo(() => {
     return new THREE.MeshStandardMaterial({
-      map: woodFloorTexture,
-      roughness: 0.4,
-      metalness: 0.05,
+      map: woodFloorMaps.map,
+      normalMap: woodFloorMaps.normalMap,
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      roughnessMap: woodFloorMaps.roughnessMap,
+      roughness: 0.65,
+      metalness: 0.04,
+      envMapIntensity: 0.9,
     });
-  }, [woodFloorTexture]);
+  }, [woodFloorMaps]);
+
+  const deckMaterial = useMemo(() => {
+    return new THREE.MeshStandardMaterial({
+      map: deckSlatsMaps.map,
+      normalMap: deckSlatsMaps.normalMap,
+      normalScale: new THREE.Vector2(0.8, 0.8),
+      roughnessMap: deckSlatsMaps.roughnessMap,
+      roughness: 0.82,
+      metalness: 0.03,
+    });
+  }, [deckSlatsMaps]);
 
   const cornerCastingMaterial = useMemo(() => {
     return new THREE.MeshStandardMaterial({
       color: "#0f172a",
       roughness: 0.2,
-      metalness: 0.9,
+      metalness: 0.92,
+      envMapIntensity: 1.4,
+    });
+  }, []);
+
+  const lugRecessMaterial = useMemo(() => {
+    return new THREE.MeshStandardMaterial({
+      color: "#020617",
+      roughness: 0.7,
+      metalness: 0.4,
     });
   }, []);
 
@@ -120,7 +154,7 @@ export const ModularCabin: React.FC<ModularCabinProps> = ({ cabin, cameraMode, d
       }}
     >
       {isSelected && (
-        <mesh position={[0, halfH, 0]}>
+        <mesh position={[0, halfH, 0]} userData={{ excludeFromExport: true }}>
           <boxGeometry args={[length + 0.12, height + 0.12, width + 0.12]} />
           <meshBasicMaterial color="#10b981" wireframe transparent opacity={0.65} />
         </mesh>
@@ -141,9 +175,8 @@ export const ModularCabin: React.FC<ModularCabinProps> = ({ cabin, cameraMode, d
           <mesh material={cornerCastingMaterial} castShadow receiveShadow>
             <boxGeometry args={[0.22, 0.22, 0.22]} />
           </mesh>
-          <mesh position={[0, 0, 0.115]}>
-            <cylinderGeometry args={[0.04, 0.04, 0.02, 16]} />
-            <meshBasicMaterial color="#000000" />
+          <mesh position={[0, 0, 0.112]} material={lugRecessMaterial}>
+            <cylinderGeometry args={[0.04, 0.04, 0.015, 16]} />
           </mesh>
         </group>
       ))}
@@ -199,13 +232,25 @@ export const ModularCabin: React.FC<ModularCabinProps> = ({ cabin, cameraMode, d
         <planeGeometry args={[length - 0.2, width - 0.2]} />
       </mesh>
 
-      {/* Roof Panel */}
+      {/* Roof Panel & Architectural Perimeter Coping Trim */}
       {!isCutaway && (
-        <group position={[0, height - 0.02, 0]}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} material={wallMaterial} castShadow receiveShadow>
-            <planeGeometry args={[length - 0.1, width - 0.1]} />
+        <group position={[0, height - 0.015, 0]}>
+          <mesh material={wallMaterial} castShadow receiveShadow>
+            <boxGeometry args={[length - 0.12, 0.04, width - 0.12]} />
           </mesh>
-          <mesh position={[0, -0.04, 0]} rotation={[Math.PI / 2, 0, 0]} material={interiorWallMaterial}>
+          <mesh position={[0, 0.015, -halfW - 0.02]} material={frameMaterial} castShadow receiveShadow>
+            <boxGeometry args={[length + 0.18, 0.045, 0.08]} />
+          </mesh>
+          <mesh position={[0, 0.015, halfW + 0.02]} material={frameMaterial} castShadow receiveShadow>
+            <boxGeometry args={[length + 0.18, 0.045, 0.08]} />
+          </mesh>
+          <mesh position={[-halfL - 0.02, 0.015, 0]} material={frameMaterial} castShadow receiveShadow>
+            <boxGeometry args={[0.08, 0.045, width + 0.12]} />
+          </mesh>
+          <mesh position={[halfL + 0.02, 0.015, 0]} material={frameMaterial} castShadow receiveShadow>
+            <boxGeometry args={[0.08, 0.045, width + 0.12]} />
+          </mesh>
+          <mesh position={[0, -0.045, 0]} rotation={[Math.PI / 2, 0, 0]} material={interiorWallMaterial}>
             <planeGeometry args={[length - 0.2, width - 0.2]} />
           </mesh>
           {(cameraMode === "firstperson" || dayNight === "night") && (
@@ -230,19 +275,31 @@ export const ModularCabin: React.FC<ModularCabinProps> = ({ cabin, cameraMode, d
         </group>
       )}
 
-      {/* Plinth Pads / Terrace Load Grid */}
+      {/* Plinth Pads, Foundation Apron & Composite Timber Entry Step */}
       {cabin.tier === 0 && (
-        <group position={[0, -0.02, 0]}>
-          {[-halfL + 0.3, 0, halfL - 0.3].map((px, idx) => (
-            <mesh key={`plinth-${idx}`} position={[px, 0, 0]} receiveShadow>
-              <boxGeometry args={[0.35, 0.06, width + 0.12]} />
-              <meshStandardMaterial
-                color={logistics.placementLevel === "TERRACE" ? "#1e293b" : "#475569"}
-                roughness={0.7}
-                metalness={logistics.placementLevel === "TERRACE" ? 0.85 : 0.1}
-              />
-            </mesh>
-          ))}
+        <group>
+          <group position={[0, -0.02, 0]}>
+            {[-halfL + 0.3, 0, halfL - 0.3].map((px, idx) => (
+              <mesh key={`plinth-${idx}`} position={[px, 0, 0]} receiveShadow>
+                <boxGeometry args={[0.35, 0.06, width + 0.12]} />
+                <meshStandardMaterial
+                  color={logistics.placementLevel === "TERRACE" ? "#1e293b" : "#475569"}
+                  roughness={0.7}
+                  metalness={logistics.placementLevel === "TERRACE" ? 0.85 : 0.1}
+                />
+              </mesh>
+            ))}
+          </group>
+          {!isXRay && (
+            <group position={[0, 0.045, halfW + 0.42]}>
+              <mesh material={deckMaterial} castShadow receiveShadow>
+                <boxGeometry args={[Math.min(2.8, length * 0.46), 0.07, 0.72]} />
+              </mesh>
+              <mesh position={[0, -0.025, 0]} material={frameMaterial} receiveShadow>
+                <boxGeometry args={[Math.min(2.84, length * 0.46 + 0.04), 0.035, 0.76]} />
+              </mesh>
+            </group>
+          )}
         </group>
       )}
 
