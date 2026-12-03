@@ -61,7 +61,7 @@ model VendorProfile {
   adSpentMonth    Float    @default(0.0)
   adImpressions   Int      @default(0)
   adClicks        Int      @default(0)
-  slug            String?  @unique
+  slug            String?
   isPartnerFeatured Boolean @default(false)
   partnerTier     String?
   createdAt       DateTime @default(now())
@@ -75,6 +75,7 @@ model VendorProfile {
 
   @@index([approvalStatus, rating])
   @@index([countryCode, stateCode])
+  @@index([slug])
 }
 
 model VendorServiceArea {
