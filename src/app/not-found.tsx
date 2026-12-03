@@ -7,10 +7,14 @@ import { SiteFooter } from "@/components/ui/SiteFooter";
 import { GLOBAL_CITY_HUBS } from "@/lib/seoEngine/regionalHubs";
 
 export const metadata: Metadata = {
-  title: "404 — Page Not Found | MyPrefabRoom",
+  title: "404 — Page Not Found",
   description:
     "The page or prefab layout you requested could not be found. Launch the 3D prefab configurator, search buyer guides, or browse global locations.",
-  robots: { index: false, follow: true },
+  robots: {
+    index: false,
+    follow: true,
+    googleBot: { index: false, follow: true },
+  },
 };
 
 const QUICK_DESTINATIONS = [
