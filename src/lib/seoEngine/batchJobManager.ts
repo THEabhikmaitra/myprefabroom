@@ -108,6 +108,8 @@ export function safeRevalidateGuidePaths(slug: string) {
     revalidatePath("/guides");
     revalidatePath(`/guides/${slug}`);
     revalidatePath("/sitemap.xml");
+    revalidatePath("/sitemap-locations.xml");
+    revalidatePath("/prefab-rooms", "layout");
     revalidatePath("/feed.xml");
     revalidatePath("/llms.txt");
   } catch {

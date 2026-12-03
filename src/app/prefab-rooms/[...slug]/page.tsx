@@ -1,14 +1,20 @@
-import React from "react";
+import React, { cache } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArrowRight, Globe2, MapPin, Search } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { GLOBAL_CITY_HUBS } from "@/lib/seoEngine/regionalHubs";
-import { getCitiesForState, getStatesForCountry } from "@/lib/geo/worldGeo";
-import { resolveGeoPathSegments } from "@/lib/geo/resolveGeoPath";
+import { getCitiesForState, getStatesForCountry, toGeoSlug } from "@/lib/geo/worldGeo";
+import { resolveGeoPathSegments, type ResolvedGeoPath } from "@/lib/geo/resolveGeoPath";
 import { getNeighborhoodsForCity } from "@/lib/geo/zoneLookup";
-import { listPublishedGuides } from "@/lib/seoEngine/guideReader";
+import { listPublishedGuideSummaries } from "@/lib/seoEngine/guideReader";
+import {
+  CORE_SEO_COUNTRIES,
+  doesVendorServeCityDirectly,
+  isLocationIndexReady,
+  matchLocationGuides,
+} from "@/lib/seoEngine/locationBlogMatcher";
 import { CityHubView, type CityVendorListing } from "@/components/geo/CityHubView";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
@@ -16,6 +22,139 @@ import { buildHreflangLanguages } from "@/lib/seoEngine/hreflang";
 
 export const revalidate = 120;
 export const dynamicParams = true;
+
+const loadApprovedVendorsCached = cache(async () => {
+  return prisma.vendorProfile
+    .findMany({
+      where: { approvalStatus: "APPROVED" },
+      include: { serviceAreas: true },
+      orderBy: [{ isSponsored: "desc" }, { rating: "desc" }, { warrantyYears: "desc" }],
+      take: 60,
+    })
+    .catch(() => []);
+});
+
+const loadGuideSummariesCached = cache(async () => {
+  return listPublishedGuideSummaries().catch(() => []);
+});
+
+const evaluateCitySeoContext = cache(async (pathKey: string) => {
+  const segs = pathKey.split("/").filter(Boolean);
+  const resolved = resolveGeoPathSegments(segs);
+  if (!resolved || (resolved.kind !== "city" && resolved.kind !== "curated-city")) {
+    return null;
+  }
+
+  const [zoneRes, approvedVendors, guideSummaries] = await Promise.all([
+    getNeighborhoodsForCity({
+      countryCode: resolved.country.code,
+      stateCode: resolved.state.code,
+      citySlug: resolved.citySlug,
+      cityName: resolved.cityName,
+      lat: resolved.lat,
+      lng: resolved.lng,
+    }),
+    loadApprovedVendorsCached(),
+    loadGuideSummariesCached(),
+  ]);
+
+  const directVendors = approvedVendors.filter((v) =>
+    doesVendorServeCityDirectly(v, {
+      countryCode: resolved.country.code,
+      stateCode: resolved.state.code,
+      stateName: resolved.state.name,
+      citySlug: resolved.citySlug,
+      cityName: resolved.cityName,
+    })
+  );
+
+  const matchedGuides = matchLocationGuides(
+    {
+      countryCode: resolved.country.code,
+      countryName: resolved.country.name,
+      stateCode: resolved.state.code,
+      stateName: resolved.state.name,
+      stateSlug: resolved.state.slug,
+      cityName: resolved.cityName,
+      citySlug: resolved.citySlug,
+    },
+    guideSummaries
+  );
+
+  const cc = resolved.country.code.toUpperCase();
+  const isCuratedHub =
+    resolved.kind === "curated-city" ||
+    GLOBAL_CITY_HUBS.some(
+      (h) => h.country.toUpperCase() === cc && (h.slug === resolved.citySlug || toGeoSlug(h.city) === resolved.citySlug)
+    );
+
+  const indexReady = isLocationIndexReady({
+    isCuratedHub,
+    directVendorCount: directVendors.length,
+    cityBlogCount: matchedGuides.cityMatchedCount,
+  });
+
+  return {
+    resolved,
+    zoneRes,
+    directVendors,
+    matchedGuides,
+    indexReady,
+  };
+});
+
+async function isCountryIndexReady(countryCode: string, countryName: string): Promise<boolean> {
+  const cc = countryCode.toUpperCase();
+  if (CORE_SEO_COUNTRIES.has(cc)) return true;
+  if (GLOBAL_CITY_HUBS.some((h) => h.country.toUpperCase() === cc)) return true;
+  const [vendors, guides] = await Promise.all([loadApprovedVendorsCached(), loadGuideSummariesCached()]);
+  if (vendors.some((v) => String(v.countryCode || "").toUpperCase() === cc)) return true;
+  const match = matchLocationGuides(
+    { countryCode: cc, countryName, stateName: "", stateSlug: "", cityName: "", citySlug: "" },
+    guides
+  );
+  return match.countryMatchedCount > 0;
+}
+
+async function isStateIndexReady(
+  countryCode: string,
+  countryName: string,
+  stateCode: string,
+  stateName: string,
+  stateSlug: string
+): Promise<boolean> {
+  const cc = countryCode.toUpperCase();
+  if (CORE_SEO_COUNTRIES.has(cc)) return true;
+  if (
+    GLOBAL_CITY_HUBS.some(
+      (h) =>
+        h.country.toUpperCase() === cc &&
+        (h.regionCode.toUpperCase() === stateCode.toUpperCase() || toGeoSlug(h.region) === stateSlug)
+    )
+  ) {
+    return true;
+  }
+  const [vendors, guides] = await Promise.all([loadApprovedVendorsCached(), loadGuideSummariesCached()]);
+  if (
+    vendors.some(
+      (v) =>
+        String(v.countryCode || "").toUpperCase() === cc &&
+        (String(v.stateCode || "").toUpperCase() === stateCode.toUpperCase() ||
+          (v.serviceAreas || []).some(
+            (sa) =>
+              String(sa.countryCode || "").toUpperCase() === cc &&
+              String(sa.stateCode || "").toUpperCase() === stateCode.toUpperCase()
+          ))
+    )
+  ) {
+    return true;
+  }
+  const match = matchLocationGuides(
+    { countryCode: cc, countryName, stateCode, stateName, stateSlug, cityName: "", citySlug: "" },
+    guides
+  );
+  return match.cityOrStateMatchedCount > 0;
+}
 
 export async function generateStaticParams() {
   const curated = GLOBAL_CITY_HUBS.map((h) => ({ slug: [h.slug] }));
@@ -27,10 +166,12 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: { slug: string[] };
+  searchParams?: { neighborhood?: string; locality?: string; q?: string };
 }): Promise<Metadata> {
-  const resolved = resolveGeoPathSegments(params.slug || []);
+  const resolved: ResolvedGeoPath | null = resolveGeoPathSegments(params.slug || []);
   if (!resolved) return { title: "Location Not Found" };
 
   const slugParam = encodeURIComponent((params.slug || []).map((s) => decodeURIComponent(s)).join("/"));
@@ -38,9 +179,11 @@ export async function generateMetadata({
 
   if (resolved.kind === "country") {
     const raw = `Prefab Rooms & Studios in ${resolved.country.name}`;
+    const canIndex = await isCountryIndexReady(resolved.country.code, resolved.country.name);
     return {
       title: raw.length <= 48 ? raw : { absolute: `${raw} | MyPrefabRoom`.slice(0, 64) },
       description: `Compare prefab cabins, backyard offices & home builders across all states and cities in ${resolved.country.name} (${resolved.country.currency}).`,
+      robots: { index: canIndex, follow: true },
       alternates: {
         canonical: resolved.canonicalPath,
         languages: buildHreflangLanguages(resolved.canonicalPath, { detectedCountry: resolved.country.code }),
@@ -66,9 +209,18 @@ export async function generateMetadata({
 
   if (resolved.kind === "state") {
     const raw = `Prefab Rooms in ${resolved.state.name}, ${resolved.country.code}`;
+    const hasSearch = Boolean((searchParams?.q || "").trim());
+    const stateReady = await isStateIndexReady(
+      resolved.country.code,
+      resolved.country.name,
+      resolved.state.code,
+      resolved.state.name,
+      resolved.state.slug
+    );
     return {
       title: raw.length <= 48 ? raw : { absolute: `${raw} | MyPrefabRoom`.slice(0, 64) },
       description: `Explore prefab room pricing, local builders & weather-ready cabin setups across every city in ${resolved.state.name}, ${resolved.country.name}.`,
+      robots: { index: !hasSearch && stateReady, follow: true },
       alternates: {
         canonical: resolved.canonicalPath,
         languages: buildHreflangLanguages(resolved.canonicalPath, { detectedCountry: resolved.country.code }),
@@ -92,6 +244,15 @@ export async function generateMetadata({
     };
   }
 
+  const pathKey = (params.slug || []).map((s) => decodeURIComponent(s).toLowerCase()).filter(Boolean).join("/");
+  const cityCtx = await evaluateCitySeoContext(pathKey);
+  const hasSubfilter = Boolean(
+    searchParams?.neighborhood ||
+      searchParams?.locality ||
+      (resolved.kind === "city" && (resolved.neighborhoodSeg || resolved.localitySeg))
+  );
+  const cityIndexReady = !hasSubfilter && Boolean(cityCtx?.indexReady);
+
   const focusPlace = resolved.cityName;
   const otherMeta: Record<string, string> = {
     "geo.region": `${resolved.country.code}-${resolved.state.code}`,
@@ -114,6 +275,7 @@ export async function generateMetadata({
   return {
     title: finalCityTitle,
     description: `Real local pricing, delivery street advice, weather care & verified builders for prefab rooms in ${focusPlace}, ${resolved.state.name} (${resolved.country.name}).`,
+    robots: { index: cityIndexReady, follow: true },
     alternates: {
       canonical: resolved.canonicalPath,
       languages: buildHreflangLanguages(resolved.canonicalPath, { detectedCountry: resolved.country.code }),
@@ -359,60 +521,24 @@ export default async function GlobalGeoCatchAllPage({
   }
 
   // City / Neighborhood / Locality Hub
-  const targetGuideGeo = resolved.country.code === "GB" ? "UK" : resolved.country.code;
   const activeNeighborhoodSlug =
     (resolved.kind === "city" ? resolved.neighborhoodSeg : undefined) || searchParams?.neighborhood;
   const activeLocality =
     (resolved.kind === "city" ? resolved.localitySeg : undefined) || searchParams?.locality;
 
-  const [zoneRes, approvedVendors, geoGuides, globalGuides] = await Promise.all([
-    getNeighborhoodsForCity({
-      countryCode: resolved.country.code,
-      stateCode: resolved.state.code,
-      citySlug: resolved.citySlug,
-      cityName: resolved.cityName,
-      lat: resolved.lat,
-      lng: resolved.lng,
-    }),
-    prisma.vendorProfile
-      .findMany({
-        where: { approvalStatus: "APPROVED" },
-        include: { serviceAreas: true },
-        orderBy: [{ isSponsored: "desc" }, { rating: "desc" }, { warrantyYears: "desc" }],
-        take: 40,
-      })
-      .catch(() => []),
-    listPublishedGuides(targetGuideGeo).catch(() => []),
-    listPublishedGuides("GLOBAL").catch(() => []),
-  ]);
+  const pathKey = (params.slug || []).map((s) => decodeURIComponent(s).toLowerCase()).filter(Boolean).join("/");
+  const cityCtx = await evaluateCitySeoContext(pathKey);
+  if (!cityCtx) notFound();
 
-  const guides = [
-    ...geoGuides,
-    ...globalGuides.filter((g) => !geoGuides.some((x) => x.slug === g.slug)),
-  ];
+  const { zoneRes, directVendors, matchedGuides } = cityCtx;
+  const displayGuides = matchedGuides.ranked.slice(0, 6).map((r) => ({
+    slug: r.guide.slug,
+    title: r.guide.title,
+    scope: r.scope,
+    metaDesc: r.guide.metaDesc,
+  }));
 
-  const cityNeedle = resolved.cityName.toLowerCase().replace(" ncr", "");
-  const stateNeedle = resolved.state.name.toLowerCase();
-  const countryNeedle = resolved.country.name.toLowerCase();
-
-  // Match vendors explicitly serving this city via VendorServiceArea OR matching HQ city/state/country
-  const directVendors = approvedVendors.filter((v) => {
-    const areaMatch = (v.serviceAreas || []).some(
-      (sa) =>
-        sa.countryCode.toUpperCase() === resolved.country.code &&
-        (sa.citySlug === resolved.citySlug || sa.cityName.toLowerCase().includes(cityNeedle))
-    );
-    if (areaMatch) return true;
-    const hqCity = v.city.toLowerCase();
-    return (
-      hqCity.includes(cityNeedle) ||
-      v.countryCode?.toUpperCase() === resolved.country.code ||
-      hqCity.includes(stateNeedle) ||
-      hqCity.includes(countryNeedle)
-    );
-  });
-
-  const displayVendors: CityVendorListing[] = (directVendors.length > 0 ? directVendors : []).map((v) => ({
+  const displayVendors: CityVendorListing[] = directVendors.map((v) => ({
     id: v.id,
     companyName: v.companyName,
     logoUrl: v.logoUrl || null,
@@ -465,7 +591,7 @@ export default async function GlobalGeoCatchAllPage({
         canonicalPath: resolved.canonicalPath,
         vendors: displayVendors,
         nearbyCities,
-        guides: guides.map((g) => ({ slug: g.slug, title: g.title })),
+        guides: displayGuides,
       }}
     />
   );

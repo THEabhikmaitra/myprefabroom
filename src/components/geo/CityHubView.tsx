@@ -68,7 +68,7 @@ export interface CityHubRenderModel {
   canonicalPath: string;
   vendors: CityVendorListing[];
   nearbyCities: Array<{ name: string; slug: string }>;
-  guides: Array<{ slug: string; title: string }>;
+  guides: Array<{ slug: string; title: string; scope?: "city" | "state" | "country" | "global"; metaDesc?: string }>;
 }
 
 export function CityHubView({ model }: { model: CityHubRenderModel }) {
@@ -219,6 +219,7 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Link title={`Design & Price a Prefab Room in 3D for ${focusPlace}`}
                 href={studioLaunchHref}
+                rel="nofollow"
                 className="py-2.5 px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-sm transition"
               >
                 <Box className="w-3.5 h-3.5" />
@@ -226,6 +227,7 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
               </Link>
               <Link title={`List Your Prefab Business in ${model.cityName}`}
                 href={vendorEnrollHref}
+                rel="nofollow"
                 className="py-2.5 px-4 rounded-xl bg-white hover:bg-emerald-50 border border-emerald-600 text-emerald-800 font-bold text-xs inline-flex items-center gap-1.5 transition"
               >
                 <PlusCircle className="w-3.5 h-3.5" />
@@ -328,6 +330,7 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
             </div>
             <Link title={`Add Your Prefab Business in ${model.cityName} Free`}
               href={vendorEnrollHref}
+              rel="nofollow"
               className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 font-bold text-xs inline-flex items-center gap-1.5 transition"
             >
               <PlusCircle className="w-3.5 h-3.5" />
@@ -403,6 +406,7 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
                     <Link
                       title={`Get Quote from ${v.companyName} in 3D Studio`}
                       href={`/?vendor=${encodeURIComponent(v.id)}&location=${encodeURIComponent(focusPlace)}`}
+                      rel="nofollow"
                       className="flex-1 py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-center transition"
                     >
                       Get Quote in 3D Studio
@@ -443,6 +447,7 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
               </p>
               <Link title={`List Your Prefab Workshop in ${model.cityName} Free`}
                 href={vendorEnrollHref}
+                rel="nofollow"
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs"
               >
                 <PlusCircle className="w-3.5 h-3.5" />
@@ -551,6 +556,7 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
                 >
                   <Link title={`Prefab Pricing & Builders in ${z.name}, ${model.cityName}`}
                     href={`${model.canonicalPath}?neighborhood=${encodeURIComponent(z.slug)}`}
+                    rel="nofollow"
                     className="font-extrabold text-sm text-slate-900 hover:text-emerald-700 block"
                   >
                     {z.name}
@@ -562,6 +568,7 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
                         <Link title={`Prefab Room Quotes in ${loc}, ${model.cityName}`}
                           key={loc}
                           href={`${model.canonicalPath}?neighborhood=${encodeURIComponent(z.slug)}&locality=${encodeURIComponent(loc)}`}
+                          rel="nofollow"
                           className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition ${
                             isLocActive
                               ? "bg-cyan-700 border-cyan-700 text-white font-bold"
@@ -606,18 +613,38 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
 
         {model.guides.length > 0 && (
           <section className="space-y-3">
-            <h2 className="text-lg font-extrabold text-slate-900">
-              Helpful {model.countryName} Buyer Guides
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              {model.guides.slice(0, 4).map((g) => (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-extrabold text-slate-900">
+                Local &amp; Regional Prefab Guides for {model.cityName}
+              </h2>
+              <Link title="Browse All Prefab Buyer Guides" href="/guides" className="text-xs text-emerald-700 hover:text-emerald-900 font-bold">
+                View All Guides →
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+              {model.guides.slice(0, 6).map((g) => (
                 <Link title={g.title}
                   key={g.slug}
                   href={`/guides/${g.slug}`}
-                  className="p-4 rounded-2xl bg-white border border-slate-200 hover:border-emerald-500 flex items-center justify-between gap-2 transition shadow-sm"
+                  className="p-4 rounded-2xl bg-white border border-slate-200 hover:border-emerald-500 flex flex-col justify-between gap-2 transition shadow-sm"
                 >
-                  <span className="font-bold text-slate-900 line-clamp-1">{g.title}</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                  <div className="space-y-1">
+                    <span className="inline-block text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                      {g.scope === "city"
+                        ? `${model.cityName} Guide`
+                        : g.scope === "state"
+                        ? `${model.stateName} Guide`
+                        : g.scope === "country"
+                        ? `${model.countryName} Guide`
+                        : "Buyer Guide"}
+                    </span>
+                    <div className="font-bold text-slate-900 line-clamp-2 leading-snug">{g.title}</div>
+                    {g.metaDesc && <p className="text-[11px] text-slate-600 line-clamp-2">{g.metaDesc}</p>}
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
+                    <span>Read Guide</span>
+                    <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                  </span>
                 </Link>
               ))}
             </div>

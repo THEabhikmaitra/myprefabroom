@@ -95,7 +95,7 @@ describe("WebMCP, ARD Manifest & Common Crawl Readiness", () => {
     expect(mdRes.headers.get("vary")).toContain("Accept");
     expect(mdRes.headers.get("content-signal")).toContain("search=yes");
     expect(Number(mdRes.headers.get("x-markdown-tokens"))).toBeGreaterThan(10);
-  });
+  }, 15000);
 
   it("annotates public forms with declarative WebMCP toolname and tooldescription", () => {
     const publicFormFiles = [

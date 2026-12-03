@@ -118,7 +118,7 @@ export function buildLocationSeoGraph(input: {
     "@type": "LocalBusiness",
     "@id": `${pageUrl}#vendor-${v.id}`,
     name: v.companyName,
-    url: v.websiteUrl || `${siteUrl}/?vendor=${encodeURIComponent(v.id)}&location=${encodeURIComponent(focusPlace)}`,
+    url: v.websiteUrl || pageUrl,
     image: `${siteUrl}/og-prefab-studio.png?vendor=${idx + 1}`,
     telephone: (v.phone && v.phone.trim()) || input.telephone,
     description:

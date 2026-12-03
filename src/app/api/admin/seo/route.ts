@@ -27,7 +27,16 @@ import {
 } from "@/lib/seoEngine/batchJobManager";
 import { loadGroundedCatalog } from "@/lib/seoEngine/catalogGrounder";
 import { countWords, scoreSeoPost, slugifySeo } from "@/lib/seoEngine/complianceScorer";
-import { getGuidesStorageDir, mapDbPostToBundle } from "@/lib/seoEngine/guideReader";
+import {
+  getGuidesStorageDir,
+  listPublishedGuideSummaries,
+  mapDbPostToBundle,
+} from "@/lib/seoEngine/guideReader";
+import {
+  buildRecommendedTopicsForLocation,
+  computeLocationContentGaps,
+  LocationGapEntry,
+} from "@/lib/seoEngine/locationBlogMatcher";
 import { discoverGoogleSearchTopics, isValidPrefabTopicKeyword } from "@/lib/seoEngine/googleTopicDiscovery";
 import { auditSeoPostQuality, evaluatePublishQualityGate } from "@/lib/seoEngine/qualityAuditor";
 import { SeoGeoTarget, SeoIntentType, SeoSectionBlock } from "@/lib/seoEngine/types";
@@ -37,9 +46,62 @@ export const dynamic = "force-dynamic";
 function revalidateGuidePaths(slug: string) {
   revalidatePath("/guides");
   revalidatePath(`/guides/${slug}`);
+  revalidatePath("/prefab-rooms", "layout");
   revalidatePath("/sitemap.xml");
+  revalidatePath("/sitemap-locations.xml");
   revalidatePath("/feed.xml");
   revalidatePath("/llms.txt");
+}
+
+async function loadLocationGapSnapshot(
+  queueRows: Array<{ keyword: string; slug: string; status: string; notes?: string | null }>
+): Promise<{
+  locationGaps: LocationGapEntry[];
+  locationGapSummary: { totalTracked: number; needingBlogs: number; indexedReady: number; curatedNeedingBlogs: number };
+}> {
+  const [cachedCities, approvedVendors, publishedGuides] = await Promise.all([
+    prisma.geoZoneCache
+      .findMany({
+        select: { countryCode: true, stateCode: true, citySlug: true, cityName: true, source: true },
+        orderBy: { updatedAt: "desc" },
+        take: 400,
+      })
+      .catch(() => []),
+    prisma.vendorProfile
+      .findMany({
+        where: { approvalStatus: "APPROVED" },
+        select: {
+          countryCode: true,
+          stateCode: true,
+          city: true,
+          serviceAreas: { select: { countryCode: true, stateCode: true, citySlug: true, cityName: true } },
+        },
+        take: 200,
+      })
+      .catch(() => []),
+    listPublishedGuideSummaries().catch(() => []),
+  ]);
+
+  const locationGaps = computeLocationContentGaps({
+    cachedCities,
+    approvedVendors,
+    publishedGuides,
+    queuedTopics: queueRows,
+  });
+
+  const needingBlogs = locationGaps.filter((g) => g.missingBlogsNeeded > 0).length;
+  const indexedReady = locationGaps.filter((g) => g.indexReady).length;
+  const curatedNeedingBlogs = locationGaps.filter((g) => g.isCurated && g.missingBlogsNeeded > 0).length;
+
+  return {
+    locationGaps: locationGaps.slice(0, 120),
+    locationGapSummary: {
+      totalTracked: locationGaps.length,
+      needingBlogs,
+      indexedReady,
+      curatedNeedingBlogs,
+    },
+  };
 }
 
 function parseArrayOrJson<T>(arrVal: unknown, jsonVal: unknown, existingJson: string | null | undefined): T {
@@ -239,7 +301,16 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    return NextResponse.json({ queue, posts, providers, job: getBatchJobSnapshot() });
+    const gapSnapshot = await loadLocationGapSnapshot(queue);
+
+    return NextResponse.json({
+      queue,
+      posts,
+      providers,
+      job: getBatchJobSnapshot(),
+      locationGaps: gapSnapshot.locationGaps,
+      locationGapSummary: gapSnapshot.locationGapSummary,
+    });
   } catch (error: any) {
     console.error("GET /api/admin/seo error:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -490,6 +561,74 @@ export async function POST(req: NextRequest) {
       }
 
       return NextResponse.json({ success: true, ...discovery });
+    }
+
+    if (action === "QUEUE_LOCATION_BLOGS") {
+      const countryCode = String(body.countryCode || "").trim().toUpperCase();
+      const countryName = String(body.countryName || "").trim();
+      const stateName = String(body.stateName || "").trim();
+      const cityName = String(body.cityName || "").trim();
+      const citySlug = slugifySeo(String(body.citySlug || cityName));
+      if (!countryCode || !cityName || !citySlug) {
+        return NextResponse.json({ error: "countryCode and cityName are required." }, { status: 400 });
+      }
+      const needed = Math.min(3, Math.max(1, Number(body.needed) || 3));
+      const topics = buildRecommendedTopicsForLocation({
+        countryCode,
+        countryName: countryName || countryCode,
+        stateName: stateName || countryCode,
+        cityName,
+        citySlug,
+        isCurated: Boolean(body.isCurated),
+      });
+
+      const queued: any[] = [];
+      for (const topic of topics.slice(0, needed)) {
+        const existingPost = await prisma.seoPost.findUnique({
+          where: { slug: topic.slug },
+          select: { id: true, status: true },
+        });
+        if (existingPost?.status === "PUBLISHED") continue;
+        queued.push(await upsertTopicQueueEntry(topic));
+      }
+
+      await logAdminAction(auth.actor.id, "SEO_QUEUE_LOCATION_BLOGS", "SeoTopicQueue", citySlug, {
+        countryCode,
+        cityName,
+        queuedCount: queued.length,
+      });
+      return NextResponse.json({ success: true, queuedCount: queued.length, topics: queued });
+    }
+
+    if (action === "QUEUE_TOP_LOCATION_GAPS") {
+      const queueRows = await prisma.seoTopicQueue.findMany({
+        select: { keyword: true, slug: true, status: true, notes: true },
+      });
+      const { locationGaps } = await loadLocationGapSnapshot(queueRows);
+      const cityLimit = Math.min(10, Math.max(1, Number(body.limit) || 5));
+      const targets = locationGaps
+        .filter((g) => g.missingBlogsNeeded > 0 && g.queuedBlogCount < 3)
+        .slice(0, cityLimit);
+
+      let totalQueued = 0;
+      for (const loc of targets) {
+        const toQueueCount = Math.max(1, loc.missingBlogsNeeded - loc.queuedBlogCount);
+        for (const topic of loc.recommendedTopics.slice(0, toQueueCount)) {
+          const existingPost = await prisma.seoPost.findUnique({
+            where: { slug: topic.slug },
+            select: { status: true },
+          });
+          if (existingPost?.status === "PUBLISHED") continue;
+          await upsertTopicQueueEntry(topic);
+          totalQueued += 1;
+        }
+      }
+
+      await logAdminAction(auth.actor.id, "SEO_QUEUE_TOP_LOCATION_GAPS", "SeoTopicQueue", undefined, {
+        citiesCount: targets.length,
+        totalQueued,
+      });
+      return NextResponse.json({ success: true, citiesQueued: targets.length, totalQueued });
     }
 
     if (action === "AUDIT_QUALITY") {

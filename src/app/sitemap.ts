@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
-import { listPublishedGuides } from "@/lib/seoEngine/guideReader";
+import { listPublishedGuideSummaries } from "@/lib/seoEngine/guideReader";
 import { getPublicSiteSeoConfig } from "@/lib/seoEngine/siteConfigReader";
 import { GLOBAL_CITY_HUBS } from "@/lib/seoEngine/regionalHubs";
+import { CORE_SEO_COUNTRIES, matchLocationGuides } from "@/lib/seoEngine/locationBlogMatcher";
 import { getAllCountries } from "@/lib/geo/worldGeo";
 
 export const dynamic = "force-dynamic";
@@ -26,12 +27,36 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/feed.xml`, lastModified: now, changeFrequency: "daily", priority: 0.5 },
   ];
 
-  const countryRoutes: MetadataRoute.Sitemap = getAllCountries().map((c) => ({
-    url: `${baseUrl}/prefab-rooms/${c.code.toLowerCase()}`,
-    lastModified: now,
-    changeFrequency: "weekly",
-    priority: 0.75,
-  }));
+  const [guides, approvedVendors] = await Promise.all([
+    listPublishedGuideSummaries().catch(() => []),
+    prisma.vendorProfile
+      .findMany({
+        where: { approvalStatus: "APPROVED" },
+        select: { countryCode: true },
+        take: 100,
+      })
+      .catch(() => []),
+  ]);
+
+  const curatedCountries = new Set(GLOBAL_CITY_HUBS.map((h) => h.country.toUpperCase()));
+  const vendorCountries = new Set(approvedVendors.map((v) => String(v.countryCode || "").toUpperCase()));
+
+  const countryRoutes: MetadataRoute.Sitemap = getAllCountries()
+    .filter((c) => {
+      const cc = c.code.toUpperCase();
+      if (CORE_SEO_COUNTRIES.has(cc) || curatedCountries.has(cc) || vendorCountries.has(cc)) return true;
+      const m = matchLocationGuides(
+        { countryCode: cc, countryName: c.name, stateName: "", stateSlug: "", cityName: "", citySlug: "" },
+        guides
+      );
+      return m.countryMatchedCount > 0;
+    })
+    .map((c) => ({
+      url: `${baseUrl}/prefab-rooms/${c.code.toLowerCase()}`,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.75,
+    }));
 
   const cityRoutes: MetadataRoute.Sitemap = GLOBAL_CITY_HUBS.map((hub) => ({
     url: `${baseUrl}/prefab-rooms/${hub.slug}`,
@@ -40,7 +65,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   }));
 
-  const guides = await listPublishedGuides();
   const guideRoutes: MetadataRoute.Sitemap = guides.map((g) => ({
     url: `${baseUrl}/guides/${g.slug}`,
     lastModified: new Date(g.pushedLiveAt || g.reviewedAt || now),

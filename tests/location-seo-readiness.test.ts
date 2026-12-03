@@ -1,0 +1,136 @@
+import fs from "fs";
+import path from "path";
+import { describe, expect, it } from "vitest";
+import {
+  buildRecommendedTopicsForLocation,
+  computeLocationContentGaps,
+  isLocationIndexReady,
+  matchLocationGuides,
+  resolveCanonicalStateSlug,
+} from "@/lib/seoEngine/locationBlogMatcher";
+import { isValidPrefabTopicKeyword } from "@/lib/seoEngine/googleTopicDiscovery";
+import { resolveGeoPathSegments } from "@/lib/geo/resolveGeoPath";
+
+describe("Location SEO Readiness, 3-Blog Matcher & Canonical Hygiene", () => {
+  const sampleGuides = [
+    {
+      slug: "prefab-room-cost-in-india-2026",
+      title: "Prefab Room Cost in India (2026 Turnkey Rates)",
+      keyword: "prefab room cost india",
+      targetGeo: "IN",
+      metaDesc: "India turnkey cabin pricing.",
+    },
+    {
+      slug: "california-prefab-adu-permit-rules",
+      title: "California Prefab ADU Permit & Setback Guide",
+      keyword: "california prefab adu permits",
+      targetGeo: "US",
+      metaDesc: "Statewide California permit breakdown.",
+    },
+    {
+      slug: "backyard-office-pod-guide-global",
+      title: "Global Guide to Backyard Office Pods",
+      keyword: "backyard office pod guide",
+      targetGeo: "GLOBAL",
+      metaDesc: "Insulation and transport checklist.",
+    },
+  ];
+
+  it("identifies zero local blogs for unserved towns like Massape and flips index-ready after 3 blogs publish", () => {
+    const massape = {
+      countryCode: "BR",
+      countryName: "Brazil",
+      stateCode: "CE",
+      stateName: "Ceará",
+      stateSlug: "ceara",
+      cityName: "Massapê",
+      citySlug: "massape",
+    };
+
+    const before = matchLocationGuides(massape, sampleGuides);
+    expect(before.cityMatchedCount).toBe(0);
+    expect(before.countryMatchedCount).toBe(0);
+    expect(before.ranked.length).toBeGreaterThanOrEqual(3);
+    expect(
+      isLocationIndexReady({
+        isCuratedHub: false,
+        directVendorCount: 0,
+        cityBlogCount: before.cityMatchedCount,
+      })
+    ).toBe(false);
+
+    const recommended = buildRecommendedTopicsForLocation(massape);
+    expect(recommended).toHaveLength(3);
+    for (const topic of recommended) {
+      expect(isValidPrefabTopicKeyword(topic.keyword)).toBe(true);
+    }
+
+    const afterGuides = [
+      ...sampleGuides,
+      ...recommended.map((t) => ({
+        slug: t.slug,
+        title: t.keyword,
+        keyword: t.keyword,
+        targetGeo: t.targetGeo,
+      })),
+    ];
+
+    const after = matchLocationGuides(massape, afterGuides);
+    expect(after.cityMatchedCount).toBe(3);
+    expect(after.ranked.slice(0, 3).every((r) => r.scope === "city")).toBe(true);
+    expect(
+      isLocationIndexReady({
+        isCuratedHub: false,
+        directVendorCount: 0,
+        cityBlogCount: after.cityMatchedCount,
+      })
+    ).toBe(true);
+  });
+
+  it("tracks gap locations in computeLocationContentGaps and canonicalizes numeric state codes", () => {
+    const resolvedAustrian = resolveGeoPathSegments(["at", "7", "hart-im-zillertal"]);
+    expect(resolvedAustrian?.canonicalPath).toBe("/prefab-rooms/at/tyrol/hart-im-zillertal");
+
+    const stateInfo = resolveCanonicalStateSlug("AT", "7");
+    expect(stateInfo?.stateSlug).toBe("tyrol");
+
+    const gaps = computeLocationContentGaps({
+      cachedCities: [
+        {
+          countryCode: "BR",
+          stateCode: "CE",
+          citySlug: "massape",
+          cityName: "Massapê",
+          source: "baseline",
+        },
+        {
+          countryCode: "AT",
+          stateCode: "7",
+          citySlug: "hart-im-zillertal",
+          cityName: "Hart im Zillertal",
+          source: "osm",
+        },
+      ],
+      approvedVendors: [],
+      publishedGuides: sampleGuides,
+      queuedTopics: [],
+    });
+
+    const massapeGap = gaps.find((g) => g.citySlug === "massape");
+    const austriaGap = gaps.find((g) => g.citySlug === "hart-im-zillertal");
+    expect(massapeGap).toBeDefined();
+    expect(massapeGap?.missingBlogsNeeded).toBe(3);
+    expect(massapeGap?.indexReady).toBe(false);
+    expect(austriaGap?.canonicalPath).toBe("/prefab-rooms/at/tyrol/hart-im-zillertal");
+  });
+
+  it("marks query-parameter CTA and filter links in CityHubView as rel=nofollow and avoids query URLs in LocalSeoSchema", () => {
+    const cityHubCode = fs.readFileSync(path.join(process.cwd(), "src/components/geo/CityHubView.tsx"), "utf8");
+    const schemaCode = fs.readFileSync(path.join(process.cwd(), "src/lib/geo/localSeoSchema.ts"), "utf8");
+
+    expect(cityHubCode).toContain("href={studioLaunchHref}");
+    expect(cityHubCode).toContain('rel="nofollow"');
+    expect((cityHubCode.match(/rel="nofollow"/g) || []).length).toBeGreaterThanOrEqual(7);
+    expect(schemaCode).not.toContain("/?vendor=");
+  });
+});
