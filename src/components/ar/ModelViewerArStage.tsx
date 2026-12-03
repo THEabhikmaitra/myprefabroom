@@ -7,9 +7,11 @@ import { ModularCabin } from "@/components/canvas/ModularCabin";
 import { EquipmentAssembly } from "@/components/canvas/EquipmentAssembly";
 import { useStudioStore } from "@/store/useStudioStore";
 import {
+  computeTabletopScaleFactor,
   exportObjectToGlbBlob,
   exportObjectToUsdzBlob,
   getRegisteredExportGroup,
+  measureExportDimensionsMeters,
   triggerBlobDownload,
 } from "@/lib/exportScene3D";
 import type { CompactArScene } from "@/lib/arSceneCodec";
@@ -39,13 +41,19 @@ const OffscreenExportBuilder: React.FC<{
 
   useEffect(() => {
     if (!catalogLoaded || firedRef.current) return;
-    const raf = requestAnimationFrame(() => {
-      if (groupRef.current && !firedRef.current) {
-        firedRef.current = true;
-        onBuilt(groupRef.current);
-      }
+    let rafInner = 0;
+    const rafOuter = requestAnimationFrame(() => {
+      rafInner = requestAnimationFrame(() => {
+        if (groupRef.current && !firedRef.current) {
+          firedRef.current = true;
+          onBuilt(groupRef.current);
+        }
+      });
     });
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(rafOuter);
+      cancelAnimationFrame(rafInner);
+    };
   }, [catalogLoaded, onBuilt]);
 
   const dayNight = scene.dayNight === "night" ? "night" : "day";
@@ -74,11 +82,14 @@ export const ModelViewerArStage: React.FC<ModelViewerArStageProps> = ({
   const [status, setStatus] = useState<"building" | "ready" | "error">("building");
   const [errMsg, setErrMsg] = useState<string | null>(null);
   const [needsOffscreenBuild, setNeedsOffscreenBuild] = useState(false);
-
-  const cachedBlobsRef = useRef<{ glb: Blob | null; usdz: Blob | null; scale: number }>({
+  const [exportedBlobs, setExportedBlobs] = useState<{
+    glb: Blob | null;
+    usdz: Blob | null;
+    dimsLabel: string | null;
+  }>({ glb: null, usdz: null, dimsLabel: null });
+  const latestUrlsRef = useRef<{ glb: string | null; usdz: string | null }>({
     glb: null,
     usdz: null,
-    scale: 0.1,
   });
   const modelViewerRef = useRef<(HTMLElement & { activateAR?: () => void }) | null>(null);
 
@@ -96,13 +107,19 @@ export const ModelViewerArStage: React.FC<ModelViewerArStageProps> = ({
     };
   }, []);
 
-  const scaleFactor = scaleMode === "tabletop" ? 0.1 : 1.0;
-
   const generateFromObject = useCallback(
     async (sourceGroup: THREE.Object3D) => {
       setStatus("building");
       setErrMsg(null);
       try {
+        const scaleFactor =
+          scaleMode === "tabletop" ? computeTabletopScaleFactor(sourceGroup, 0.28) : 1.0;
+        const dims = measureExportDimensionsMeters(sourceGroup, scaleFactor);
+        const dimsLabel =
+          scaleMode === "tabletop"
+            ? `${Math.round(dims.width * 100)}×${Math.round(dims.depth * 100)}×${Math.round(dims.height * 100)} cm desk fit`
+            : `${dims.width.toFixed(1)}×${dims.depth.toFixed(1)}×${dims.height.toFixed(1)} m full size`;
+
         const [glbBlob, usdzBlob] = await Promise.all([
           exportObjectToGlbBlob(sourceGroup, scaleFactor),
           exportObjectToUsdzBlob(sourceGroup, scaleFactor).catch(() => null),
@@ -111,6 +128,7 @@ export const ModelViewerArStage: React.FC<ModelViewerArStageProps> = ({
         const nextGlb = URL.createObjectURL(glbBlob);
         const nextUsdz = usdzBlob ? URL.createObjectURL(usdzBlob) : null;
 
+        latestUrlsRef.current = { glb: nextGlb, usdz: nextUsdz };
         setGlbUrl((prev) => {
           if (prev) URL.revokeObjectURL(prev);
           return nextGlb;
@@ -120,7 +138,7 @@ export const ModelViewerArStage: React.FC<ModelViewerArStageProps> = ({
           return nextUsdz;
         });
 
-        cachedBlobsRef.current = { glb: glbBlob, usdz: usdzBlob, scale: scaleFactor };
+        setExportedBlobs({ glb: glbBlob, usdz: usdzBlob, dimsLabel });
         setNeedsOffscreenBuild(false);
         setStatus("ready");
       } catch (e: any) {
@@ -128,7 +146,7 @@ export const ModelViewerArStage: React.FC<ModelViewerArStageProps> = ({
         setStatus("error");
       }
     },
-    [scaleFactor]
+    [scaleMode]
   );
 
   useEffect(() => {
@@ -145,11 +163,9 @@ export const ModelViewerArStage: React.FC<ModelViewerArStageProps> = ({
 
   useEffect(() => {
     return () => {
-      if (glbUrl) URL.revokeObjectURL(glbUrl);
-      if (usdzUrl) URL.revokeObjectURL(usdzUrl);
+      if (latestUrlsRef.current.glb) URL.revokeObjectURL(latestUrlsRef.current.glb);
+      if (latestUrlsRef.current.usdz) URL.revokeObjectURL(latestUrlsRef.current.usdz);
     };
-    // Only revoke latest URLs cleanly on unmount
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
@@ -167,7 +183,7 @@ export const ModelViewerArStage: React.FC<ModelViewerArStageProps> = ({
             }`}
           >
             <Minimize2 className="w-3.5 h-3.5" />
-            <span>Tabletop Model (1:10)</span>
+            <span>Tabletop (~28 cm)</span>
           </button>
           <button
             type="button"
@@ -183,13 +199,18 @@ export const ModelViewerArStage: React.FC<ModelViewerArStageProps> = ({
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          {cachedBlobsRef.current.glb && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {exportedBlobs.dimsLabel && (
+            <span className="text-[10px] font-mono font-semibold px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800">
+              {exportedBlobs.dimsLabel}
+            </span>
+          )}
+          {exportedBlobs.glb && (
             <button
               type="button"
               onClick={() =>
-                cachedBlobsRef.current.glb &&
-                triggerBlobDownload(cachedBlobsRef.current.glb, "myprefabroom-model.glb")
+                exportedBlobs.glb &&
+                triggerBlobDownload(exportedBlobs.glb, "myprefabroom-model.glb")
               }
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[11px] font-semibold text-slate-800 transition"
             >
@@ -197,12 +218,12 @@ export const ModelViewerArStage: React.FC<ModelViewerArStageProps> = ({
               <span>.GLB</span>
             </button>
           )}
-          {cachedBlobsRef.current.usdz && (
+          {exportedBlobs.usdz && (
             <button
               type="button"
               onClick={() =>
-                cachedBlobsRef.current.usdz &&
-                triggerBlobDownload(cachedBlobsRef.current.usdz, "myprefabroom-model.usdz")
+                exportedBlobs.usdz &&
+                triggerBlobDownload(exportedBlobs.usdz, "myprefabroom-model.usdz")
               }
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[11px] font-semibold text-slate-800 transition"
             >
@@ -256,7 +277,7 @@ export const ModelViewerArStage: React.FC<ModelViewerArStageProps> = ({
       {status === "ready" && glbUrl && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
           <span className="text-slate-600">
-            Pinch in AR to place on a table, floor, lawn, or rooftop.
+            Sweep phone slowly ~25 cm side-to-side over a lit table/floor to lock plane (or tap <strong>Object</strong> on iPhone to spin without scanning).
           </span>
           <button
             type="button"
@@ -273,12 +294,12 @@ export const ModelViewerArStage: React.FC<ModelViewerArStageProps> = ({
         </div>
       )}
 
-      {/* Ephemeral 1-frame offscreen builder when launched standalone on /ar */}
+      {/* Ephemeral offscreen builder when launched standalone on /ar */}
       {needsOffscreenBuild && scene && (
         <div className="sr-only w-4 h-4 overflow-hidden pointer-events-none" aria-hidden="true">
           <Canvas frameloop="demand" gl={{ preserveDrawingBuffer: false }}>
             <Suspense fallback={null}>
-              <OffscreenExportBuilder scene={scene} onBuilt={generateFromObject} />
+              <OffscreenExportBuilder key={scaleMode} scene={scene} onBuilt={generateFromObject} />
             </Suspense>
           </Canvas>
         </div>

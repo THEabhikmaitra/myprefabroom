@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
 interface PostEngagementBarProps {
   title: string;
@@ -21,12 +21,36 @@ export const PostEngagementBar: React.FC<PostEngagementBarProps> = ({
 }) => {
   const [copied, setCopied] = useState(false);
   const [shares, setShares] = useState(initialShareCount);
+  const storageKey = `mpr_guide_share_delta:${url}`;
+
+  useEffect(() => {
+    try {
+      const saved = Number(window.localStorage.getItem(storageKey) || "0");
+      if (Number.isFinite(saved) && saved > 0) {
+        setShares(initialShareCount + saved);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [initialShareCount, storageKey]);
+
+  const recordLocalShare = () => {
+    setShares((s) => {
+      const next = s + 1;
+      try {
+        window.localStorage.setItem(storageKey, String(Math.max(1, next - initialShareCount)));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
-      setShares((s) => s + 1);
+      recordLocalShare();
       setTimeout(() => setCopied(false), 2200);
     } catch {
       // ignore clipboard errors
@@ -34,7 +58,7 @@ export const PostEngagementBar: React.FC<PostEngagementBarProps> = ({
   };
 
   const openShare = (shareUrl: string) => {
-    setShares((s) => s + 1);
+    recordLocalShare();
     window.open(shareUrl, "_blank", "noopener,noreferrer");
   };
 

@@ -138,6 +138,15 @@ dialog::backdrop {
   overscroll-behavior: contain;
 }
 
+/* Prevent iOS Safari / mobile auto-zoom when focusing or typing in small form fields */
+@media (hover: none) and (pointer: coarse), (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="hidden"]),
+  select,
+  textarea {
+    font-size: max(16px, 1rem);
+  }
+}
+
 /* Custom Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

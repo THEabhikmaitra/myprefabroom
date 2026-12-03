@@ -135,7 +135,7 @@ export const BuildScoreHUD: React.FC = () => {
                       toolparamdescription={`Numeric target budget amount in ${currency}.`}
                       value={budgetInput}
                       onChange={(e) => setBudgetInput(e.target.value)}
-                      className="w-20 px-1.5 py-0.5 text-[10px] bg-white border border-slate-300 rounded text-right font-mono text-slate-900"
+                      className="w-24 px-1.5 py-0.5 text-[10px] bg-white border border-slate-300 rounded text-right font-mono text-slate-900"
                       autoFocus
                     />
                     <button type="submit" className="text-[10px] text-emerald-800 font-bold">

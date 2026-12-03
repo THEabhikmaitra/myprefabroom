@@ -10,12 +10,14 @@ import {
   clearPendingDesignDraft,
   copyTextToClipboard,
   savePendingDesignDraft,
+  trackDesignTelemetry,
 } from "@/lib/browserShare";
 import { X, Save, Globe, Lock, Copy, Check, ExternalLink, Loader2, MessageCircle, Share2, QrCode } from "lucide-react";
 
 interface SaveDesignModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onSaved?: (slug: string) => void;
   initialDraft?: {
     title?: string;
     description?: string;
@@ -23,12 +25,14 @@ interface SaveDesignModalProps {
   } | null;
 }
 
-export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClose, initialDraft }) => {
+export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClose, onSaved, initialDraft }) => {
   const cabins = useStudioStore((state) => state.cabins);
   const equipment = useStudioStore((state) => state.equipment);
   const environment = useStudioStore((state) => state.environment);
   const dayNight = useStudioStore((state) => state.dayNight);
   const targetBudget = useStudioStore((state) => state.targetBudget);
+  const sourceDesignSlug = useStudioStore((state) => state.sourceDesignSlug);
+  const setSourceDesignSlug = useStudioStore((state) => state.setSourceDesignSlug);
   const getBom = useStudioStore((state) => state.getBom);
   const { formatFromInr } = useCurrency();
 
@@ -61,6 +65,7 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
     cabins,
     equipment,
     targetBudget,
+    sourceDesignSlug,
   });
 
   const handleContinueWithGoogle = () => {
@@ -88,10 +93,11 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
         title,
         description: description || `Custom 3D room design (Estimated ${formatFromInr(bom.totalCost)})`,
         isPublic,
-        commitNote: "Saved from 3D Room Builder",
+        commitNote: sourceDesignSlug ? `Customized from ${sourceDesignSlug}` : "Saved from 3D Room Builder",
         sceneJson: JSON.stringify(sceneData),
         bomJson: JSON.stringify(bom),
         snapshotBase64: snapshotDataUrl,
+        ...(sourceDesignSlug ? { parentSlug: sourceDesignSlug } : {}),
       };
 
       const res = await fetch("/api/designs", {
@@ -127,8 +133,10 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
       }
 
       clearPendingDesignDraft();
+      setSourceDesignSlug(null);
       setNeedsAuth(false);
       setSavedSlug(data.design.slug);
+      onSaved?.(data.design.slug);
     } catch (err: any) {
       setError(err.message || "Could not save your room");
     } finally {
@@ -140,11 +148,7 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
     typeof window !== "undefined" && savedSlug ? `${window.location.origin}/design/${savedSlug}` : "";
 
   const trackShareClick = (slug: string) => {
-    fetch(`/api/designs/${encodeURIComponent(slug)}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "increment_share" }),
-    }).catch(() => {});
+    trackDesignTelemetry(slug, "increment_share");
   };
 
   const handleCopy = async () => {

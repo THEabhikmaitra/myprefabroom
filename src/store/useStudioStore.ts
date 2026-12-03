@@ -106,6 +106,7 @@ interface StudioState {
   cabins: CabinConfig[];
   equipment: EquipmentConfig[];
   targetBudget: number;
+  sourceDesignSlug: string | null;
   showPurposePicker: boolean;
   logistics: LogisticsConfig;
   customerContact: CustomerContactInfo;
@@ -150,6 +151,7 @@ interface StudioState {
   setCameraMode: (mode: CameraMode) => void;
   setSelectedEntity: (entity: SelectedEntity | null) => void;
   setTargetBudget: (budget: number) => void;
+  setSourceDesignSlug: (slug: string | null) => void;
   updateLogistics: (updates: Partial<LogisticsConfig>) => void;
   updateCustomerContact: (updates: Partial<CustomerContactInfo>) => void;
   setShowPurposePicker: (show: boolean) => void;
@@ -212,6 +214,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   cabins: [],
   equipment: [],
   targetBudget: 380000,
+  sourceDesignSlug: null,
   showPurposePicker: true,
   logistics: {
     condition: "NEW",
@@ -297,6 +300,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   },
 
   setTargetBudget: (budget) => set({ targetBudget: budget }),
+  setSourceDesignSlug: (slug) => set({ sourceDesignSlug: slug }),
 
   updateLogistics: (updates) => {
     soundEngine.playClick();
@@ -325,6 +329,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       cabins: JSON.parse(JSON.stringify(preset.scene?.cabins || [])),
       equipment: JSON.parse(JSON.stringify(preset.scene?.equipment || [])),
       targetBudget: preset.targetBudget || 380000,
+      sourceDesignSlug: null,
       logistics: {
         ...state.logistics,
         placementLevel: isTerrace ? "TERRACE" : "GROUND",
@@ -780,6 +785,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       cabins: scene.cabins || [],
       equipment: scene.equipment || [],
       targetBudget: scene.targetBudget || 400000,
+      ...(scene.sourceDesignSlug !== undefined ? { sourceDesignSlug: scene.sourceDesignSlug } : {}),
       selectedEntity: null,
       showPurposePicker: false,
     });

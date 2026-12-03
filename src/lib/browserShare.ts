@@ -142,3 +142,41 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
     return false;
   }
 }
+
+export type DesignTelemetryAction = "increment_view" | "increment_share" | "increment_remix";
+
+export interface DesignTelemetryResult {
+  id: string;
+  slug: string;
+  viewCount: number;
+  shareCount: number;
+  remixCount: number;
+}
+
+/** Increment view, share, or remix counter for a public design using keepalive fetch. */
+export async function trackDesignTelemetry(
+  slug: string,
+  action: DesignTelemetryAction
+): Promise<DesignTelemetryResult | null> {
+  if (!slug || typeof window === "undefined") return null;
+  try {
+    const res = await fetch(`/api/designs/${encodeURIComponent(slug)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+      keepalive: true,
+    });
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => null);
+    const updated = data?.design as DesignTelemetryResult | undefined;
+    if (updated) {
+      window.dispatchEvent(
+        new CustomEvent("myprefabroom:design-telemetry", { detail: updated })
+      );
+      return updated;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}

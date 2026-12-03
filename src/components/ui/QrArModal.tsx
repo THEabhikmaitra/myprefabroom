@@ -2,9 +2,10 @@
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { Glasses, QrCode, Smartphone, Sparkles, X } from "lucide-react";
+import { Check, Copy, Glasses, QrCode, Smartphone, Sparkles, X } from "lucide-react";
 import { useStudioStore } from "@/store/useStudioStore";
 import { buildArShareTarget } from "@/lib/arSceneCodec";
+import { copyTextToClipboard, trackDesignTelemetry } from "@/lib/browserShare";
 import { detectXrCapabilities, type XrCapabilities } from "@/lib/xrSession";
 
 const ModelViewerArStage = dynamic(
@@ -33,6 +34,7 @@ export const QrArModal: React.FC<QrArModalProps> = ({ isOpen, onClose, savedSlug
   const [arModeLabel, setArModeLabel] = useState<"slug" | "inline" | "fallback">("inline");
   const [xrCaps, setXrCaps] = useState<XrCapabilities>({ vr: false, ar: false });
   const [xrStatus, setXrStatus] = useState<string | null>(null);
+  const [copiedAr, setCopiedAr] = useState(false);
   const [tab, setTab] = useState<"qr" | "preview">("qr");
 
   useEffect(() => {
@@ -191,15 +193,31 @@ export const QrArModal: React.FC<QrArModalProps> = ({ isOpen, onClose, savedSlug
                   : "Save room first for compact AR QR"}
               </span>
               {arUrl && (
-                <a
-                  href={arUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-[11px] font-semibold text-cyan-700 hover:underline inline-flex items-center gap-1"
-                >
-                  <Smartphone className="w-3 h-3" />
-                  <span>Open AR View in Browser</span>
-                </a>
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <a
+                    href={arUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[11px] font-semibold text-cyan-700 hover:underline inline-flex items-center gap-1"
+                  >
+                    <Smartphone className="w-3 h-3" />
+                    <span>Open AR View in Browser</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const ok = await copyTextToClipboard(arUrl);
+                      if (!ok) return;
+                      setCopiedAr(true);
+                      setTimeout(() => setCopiedAr(false), 2000);
+                      if (savedSlug) trackDesignTelemetry(savedSlug, "increment_share");
+                    }}
+                    className="text-[11px] font-semibold text-emerald-700 hover:underline inline-flex items-center gap-1"
+                  >
+                    {copiedAr ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                    <span>{copiedAr ? "Copied AR Link" : "Copy AR Link"}</span>
+                  </button>
+                </div>
               )}
             </div>
 
@@ -207,7 +225,7 @@ export const QrArModal: React.FC<QrArModalProps> = ({ isOpen, onClose, savedSlug
               <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
                 <div className="font-bold text-slate-900">1. Phone Tabletop / Site AR</div>
                 <p className="text-[11px] text-slate-600 leading-relaxed">
-                  Point any Android or iPhone camera at this QR code, then tap <strong>View in Your Space (AR)</strong> to place a 1:10 tabletop model on any desk or switch to 1:1 full size on your plot.
+                  Point any Android or iPhone camera at this QR code, then tap <strong>View in Your Space (AR)</strong> to place a compact ~28 cm tabletop model on any desk or switch to 1:1 full size on your plot.
                 </p>
               </div>
 

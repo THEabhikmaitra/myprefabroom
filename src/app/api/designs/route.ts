@@ -82,10 +82,12 @@ export async function POST(req: NextRequest) {
       sceneJson,
       bomJson,
       snapshotBase64,
+      parentSlug,
     } = body;
 
     const cleanTitle = String(title || "").trim().slice(0, 120);
     const cleanDesc = description ? String(description).trim().slice(0, 500) : null;
+    const cleanParentSlug = typeof parentSlug === "string" ? parentSlug.trim().slice(0, 140) : "";
     const serializedScene = typeof sceneJson === "string" ? sceneJson : JSON.stringify(sceneJson);
     const serializedBom =
       bomJson === undefined || bomJson === null
@@ -125,34 +127,53 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const design = await prisma.design.create({
-      data: {
-        userId,
-        title: cleanTitle,
-        slug,
-        description: cleanDesc,
-        isPublic: Boolean(isPublic),
-        previewImage: previewImagePath,
-        versions: {
-          create: [
-            {
-              versionNumber: 1,
-              commitNote: String(commitNote || "Initial layout").slice(0, 180),
-              sceneJson: serializedScene,
-              bomJson: serializedBom,
-              snapshotUrl: previewImagePath,
-            },
-          ],
-        },
-      },
-      include: {
-        versions: true,
-      },
-    });
+    const parentDesign = cleanParentSlug
+      ? await prisma.design.findUnique({
+          where: { slug: cleanParentSlug },
+          select: { id: true },
+        })
+      : null;
 
-    await prisma.user.update({
-      where: { id: userId },
-      data: { xp: { increment: 150 } },
+    const design = await prisma.$transaction(async (tx) => {
+      if (parentDesign) {
+        await tx.design.update({
+          where: { id: parentDesign.id },
+          data: { remixCount: { increment: 1 } },
+        });
+      }
+
+      const created = await tx.design.create({
+        data: {
+          userId,
+          title: cleanTitle,
+          slug,
+          description: cleanDesc,
+          isPublic: Boolean(isPublic),
+          parentDesignId: parentDesign?.id ?? null,
+          previewImage: previewImagePath,
+          versions: {
+            create: [
+              {
+                versionNumber: 1,
+                commitNote: String(commitNote || "Initial layout").slice(0, 180),
+                sceneJson: serializedScene,
+                bomJson: serializedBom,
+                snapshotUrl: previewImagePath,
+              },
+            ],
+          },
+        },
+        include: {
+          versions: true,
+        },
+      });
+
+      await tx.user.update({
+        where: { id: userId },
+        data: { xp: { increment: 150 } },
+      });
+
+      return created;
     });
 
     return NextResponse.json({ design, success: true });

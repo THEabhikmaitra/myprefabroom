@@ -125,6 +125,8 @@ export const StudioHelpOverlay: React.FC<StudioHelpOverlayProps> = ({
                   dayNight: "day",
                   cabins: [],
                   equipment: [],
+                  targetBudget: 380000,
+                  sourceDesignSlug: null,
                   selectedEntity: null,
                   showPurposePicker: true,
                 });

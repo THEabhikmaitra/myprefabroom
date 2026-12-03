@@ -6,7 +6,11 @@ import {
   encodeSceneForQr,
   MAX_INLINE_QR_URL_CHARS,
 } from "../src/lib/arSceneCodec";
-import { cloneCleanExportRoot } from "../src/lib/exportScene3D";
+import {
+  cloneCleanExportRoot,
+  computeTabletopScaleFactor,
+  measureExportDimensionsMeters,
+} from "../src/lib/exportScene3D";
 
 describe("arSceneCodec", () => {
   it("round-trips a cabin + door + window + equipment scene cleanly", () => {
@@ -140,5 +144,29 @@ describe("arSceneCodec", () => {
     expect(hasBasic).toBe(false);
     const box = new THREE.Box3().setFromObject(exported);
     expect(Math.abs(box.min.y)).toBeLessThan(0.01);
+  });
+
+  it("normalizes tabletop export footprint to ~28cm desk span and strips unready textures", () => {
+    const src = new THREE.Group();
+    const unreadyTex = new THREE.Texture();
+    const largeCabin = new THREE.Mesh(
+      new THREE.BoxGeometry(12.19, 2.9, 2.44),
+      new THREE.MeshStandardMaterial({ color: "#cbd5e1", map: unreadyTex })
+    );
+    src.add(largeCabin);
+
+    const tabletopScale = computeTabletopScaleFactor(src, 0.28);
+    const dims = measureExportDimensionsMeters(src, tabletopScale);
+    expect(Math.max(dims.width, dims.depth)).toBeCloseTo(0.28, 2);
+
+    const exported = cloneCleanExportRoot(src, tabletopScale);
+    let hasUnreadyMap = false;
+    exported.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) {
+        const mat = (o as THREE.Mesh).material as THREE.MeshStandardMaterial;
+        if (mat.map !== null) hasUnreadyMap = true;
+      }
+    });
+    expect(hasUnreadyMap).toBe(false);
   });
 });

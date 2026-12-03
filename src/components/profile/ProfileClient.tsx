@@ -19,7 +19,7 @@ import {
   Trash2,
   User as UserIcon,
 } from "lucide-react";
-import { copyTextToClipboard } from "@/lib/browserShare";
+import { copyTextToClipboard, trackDesignTelemetry } from "@/lib/browserShare";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { formatMoney, normalizeCurrencyCode } from "@/lib/currency/fxEngine";
 
@@ -236,25 +236,18 @@ export const ProfileClient: React.FC<{
     setCopiedSlug(design.slug);
     setTimeout(() => setCopiedSlug(null), 2000);
 
-    const res = await fetch(`/api/designs/${design.slug}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "increment_share" }),
-    }).catch(() => null);
-    if (res?.ok) {
-      const data = await res.json().catch(() => null);
-      if (data?.design) {
-        setProfile((prev) =>
-          prev
-            ? {
-                ...prev,
-                designs: prev.designs.map((d) =>
-                  d.slug === design.slug ? { ...d, shareCount: data.design.shareCount } : d
-                ),
-              }
-            : prev
-        );
-      }
+    const updated = await trackDesignTelemetry(design.slug, "increment_share");
+    if (updated) {
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              designs: prev.designs.map((d) =>
+                d.slug === design.slug ? { ...d, shareCount: updated.shareCount } : d
+              ),
+            }
+          : prev
+      );
     }
   };
 

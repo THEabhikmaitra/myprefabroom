@@ -33,7 +33,10 @@ export async function GET(req: NextRequest) {
   const cleanPath = rawPath.startsWith("/") ? rawPath.split("?")[0] : "/";
 
   if (cleanPath.startsWith("/guides/")) {
-    const slug = cleanPath.slice("/guides/".length).replace(/\/+$/, "");
+    const rawSlug = cleanPath.slice("/guides/".length);
+    let end = rawSlug.length;
+    while (end > 0 && rawSlug.charCodeAt(end - 1) === 47) end -= 1;
+    const slug = rawSlug.slice(0, end);
     if (/^[a-z0-9-]+$/i.test(slug)) {
       const guide = await getPublishedGuideBySlug(slug);
       if (guide) {

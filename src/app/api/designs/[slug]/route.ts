@@ -33,6 +33,12 @@ export async function GET(
   }
 }
 
+const TELEMETRY_FIELD_MAP = {
+  increment_view: "viewCount",
+  increment_share: "shareCount",
+  increment_remix: "remixCount",
+} as const;
+
 export async function PATCH(
   req: NextRequest,
   { params }: { params: { slug: string } }
@@ -40,8 +46,10 @@ export async function PATCH(
   try {
     const body = await req.json();
     const action = String(body.action || "");
+    const telemetryField =
+      TELEMETRY_FIELD_MAP[action as keyof typeof TELEMETRY_FIELD_MAP];
 
-    if (action === "increment_view" || action === "increment_share") {
+    if (telemetryField) {
       const ip = getClientIp(req);
       const rl = checkRateLimit(`design-telemetry:${action}:${params.slug}:${ip}`, 30, 60_000);
       if (!rl.allowed) {
@@ -51,12 +59,17 @@ export async function PATCH(
         );
       }
 
-      const updated = await prisma.design.update({
+      const target = await prisma.design.findUnique({
         where: { slug: params.slug },
-        data:
-          action === "increment_view"
-            ? { viewCount: { increment: 1 } }
-            : { shareCount: { increment: 1 } },
+        select: { id: true },
+      });
+      if (!target) {
+        return NextResponse.json({ error: "Design not found" }, { status: 404 });
+      }
+
+      const updated = await prisma.design.update({
+        where: { id: target.id },
+        data: { [telemetryField]: { increment: 1 } },
         select: { id: true, slug: true, viewCount: true, shareCount: true, remixCount: true },
       });
       return NextResponse.json({ success: true, design: updated });

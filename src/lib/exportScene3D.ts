@@ -25,6 +25,37 @@ export function getRegisteredRenderer(): THREE.WebGLRenderer | null {
   return bridge.getRenderer();
 }
 
+function isRenderableTextureImage(img: unknown): boolean {
+  if (!img || typeof img !== "object") return false;
+  const candidate = img as { width?: number; height?: number; complete?: boolean };
+  if (typeof candidate.complete === "boolean" && !candidate.complete) return false;
+  return Number(candidate.width) > 0 && Number(candidate.height) > 0;
+}
+
+function sanitizeExportMaterial(mat: THREE.Material): THREE.Material {
+  if (mat.type === "MeshBasicMaterial") {
+    const basic = mat as THREE.MeshBasicMaterial;
+    return new THREE.MeshStandardMaterial({
+      color: basic.color.clone(),
+      transparent: basic.transparent,
+      opacity: basic.opacity,
+      roughness: 0.5,
+      metalness: 0.1,
+    });
+  }
+
+  const cloned = mat.clone() as THREE.MeshStandardMaterial & Record<string, any>;
+  const mapKeys = ["map", "normalMap", "roughnessMap", "bumpMap", "metalnessMap", "emissiveMap", "alphaMap", "aoMap"];
+  for (const key of mapKeys) {
+    const tex = cloned[key] as THREE.Texture | null | undefined;
+    if (tex && !isRenderableTextureImage(tex.image)) {
+      cloned[key] = null;
+      cloned.needsUpdate = true;
+    }
+  }
+  return cloned;
+}
+
 /** Clones design meshes cleanly for AR/VR export, excluding UI wireframes & site backdrop. */
 export function cloneCleanExportRoot(source: THREE.Object3D, scaleFactor = 1): THREE.Group {
   source.updateMatrixWorld(true);
@@ -43,19 +74,14 @@ export function cloneCleanExportRoot(source: THREE.Object3D, scaleFactor = 1): T
     if ((obj as THREE.Mesh).isMesh) {
       const mesh = obj as THREE.Mesh;
       const mat = mesh.material;
-      if (mat && !Array.isArray(mat) && (mat as THREE.Material).type === "MeshBasicMaterial") {
-        const basic = mat as THREE.MeshBasicMaterial;
-        if (basic.wireframe) {
+      if (mat && !Array.isArray(mat)) {
+        if (mat.type === "MeshBasicMaterial" && (mat as THREE.MeshBasicMaterial).wireframe) {
           toRemove.push(obj);
           return;
         }
-        mesh.material = new THREE.MeshStandardMaterial({
-          color: basic.color.clone(),
-          transparent: basic.transparent,
-          opacity: basic.opacity,
-          roughness: 0.5,
-          metalness: 0.1,
-        });
+        mesh.material = sanitizeExportMaterial(mat);
+      } else if (Array.isArray(mat)) {
+        mesh.material = mat.map((m) => sanitizeExportMaterial(m));
       }
     }
   });
@@ -80,6 +106,32 @@ export function cloneCleanExportRoot(source: THREE.Object3D, scaleFactor = 1): T
   }
 
   return root;
+}
+
+/** Measure exported design bounding dimensions in meters at the given scale factor. */
+export function measureExportDimensionsMeters(
+  source: THREE.Object3D,
+  scaleFactor = 1
+): { width: number; height: number; depth: number } {
+  const root = cloneCleanExportRoot(source, scaleFactor);
+  const box = new THREE.Box3().setFromObject(root);
+  if (box.isEmpty()) return { width: 0, height: 0, depth: 0 };
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  return { width: size.x, height: size.y, depth: size.z };
+}
+
+/** Normalize tabletop AR scale so any cabin fits cleanly inside a ~28cm desk footprint for iOS Quick Look. */
+export function computeTabletopScaleFactor(
+  source: THREE.Object3D,
+  targetMaxSpanMeters = 0.28
+): number {
+  const dims = measureExportDimensionsMeters(source, 1);
+  const maxHorizontalSpan = Math.max(dims.width, dims.depth);
+  if (!Number.isFinite(maxHorizontalSpan) || maxHorizontalSpan <= 0.1) {
+    return 0.05;
+  }
+  return Math.min(0.08, Math.max(0.015, targetMaxSpanMeters / maxHorizontalSpan));
 }
 
 export async function exportObjectToGlbBlob(

@@ -2,11 +2,12 @@ import React from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { Box, Eye, GitFork, Share2, Sparkles, ArrowRight } from "lucide-react";
+import { Box, Sparkles, ArrowRight } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
 import { ConvertedPrice } from "@/components/ui/ConvertedPrice";
+import { DesignLiveCounters, DesignShareActions } from "@/components/ui/DesignShareActions";
 import { buildHreflangLanguages, extractGeoFromHeaders } from "@/lib/seoEngine/hreflang";
 
 export const dynamic = "force-dynamic";
@@ -208,11 +209,13 @@ export default async function PublicDesignsGalleryPage({
                         </p>
                         <div className="flex items-center justify-between text-[11px] text-slate-600 pt-1">
                           <span>By {d.user.name || "Creator"}</span>
-                          <div className="flex items-center gap-3 font-mono">
-                            <span className="inline-flex items-center gap-1"><Eye className="w-3 h-3 text-cyan-800" />{d.viewCount}</span>
-                            <span className="inline-flex items-center gap-1"><GitFork className="w-3 h-3 text-amber-800" />{d.remixCount}</span>
-                            <span className="inline-flex items-center gap-1"><Share2 className="w-3 h-3 text-emerald-800" />{d.shareCount}</span>
-                          </div>
+                          <DesignLiveCounters
+                            slug={d.slug}
+                            initialViews={d.viewCount}
+                            initialShares={d.shareCount}
+                            initialRemixes={d.remixCount}
+                            compact
+                          />
                         </div>
                       </div>
                     </div>
@@ -220,17 +223,20 @@ export default async function PublicDesignsGalleryPage({
                       <Link title={`Inspect specification & BOM for ${d.title}`}
                         href={`/design/${encodeURIComponent(d.slug)}`}
                         prefetch={false}
-                        className="font-semibold text-cyan-800 hover:underline"
+                        className="font-semibold text-cyan-800 hover:underline truncate"
                       >
                         View Spec &amp; BOM →
                       </Link>
-                      <Link title={`Open ${d.title} in 3D Configurator`}
-                        href={`/?design=${encodeURIComponent(d.slug)}`}
-                        prefetch={false}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold"
-                      >
-                        Open in 3D
-                      </Link>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <DesignShareActions slug={d.slug} title={d.title} variant="card" />
+                        <Link title={`Open ${d.title} in 3D Configurator`}
+                          href={`/?design=${encodeURIComponent(d.slug)}`}
+                          prefetch={false}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold"
+                        >
+                          Open in 3D
+                        </Link>
+                      </div>
                     </div>
                   </article>
                 );

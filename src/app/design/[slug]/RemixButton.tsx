@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { GitFork, Loader2 } from "lucide-react";
 
 interface RemixButtonProps {
@@ -16,16 +17,19 @@ export const RemixButton: React.FC<RemixButtonProps> = ({
   isFullWidth,
 }) => {
   const router = useRouter();
+  const { status } = useSession();
   const [isRemixing, setIsRemixing] = useState(false);
+  const autoTriggeredRef = useRef(false);
 
-  const handleRemix = async () => {
+  const handleRemix = useCallback(async () => {
     setIsRemixing(true);
     try {
-      const res = await fetch(`/api/designs/${originalSlug}/remix`, {
+      const res = await fetch(`/api/designs/${encodeURIComponent(originalSlug)}/remix`, {
         method: "POST",
       });
       if (res.status === 401) {
-        router.push("/auth/signin");
+        const cb = `/design/${encodeURIComponent(originalSlug)}?autoRemix=1`;
+        router.push(`/auth/signin?callbackUrl=${encodeURIComponent(cb)}`);
         return;
       }
       const data = await res.json();
@@ -34,12 +38,22 @@ export const RemixButton: React.FC<RemixButtonProps> = ({
       }
 
       const remixedSlug = data.design?.slug || data.slug;
-      router.push(`/?remix=${remixedSlug}`);
+      router.push(`/?remix=${encodeURIComponent(remixedSlug)}`);
     } catch (err: any) {
-      alert(err.message || "Failed to remix design");
+      alert(err.message || `Failed to remix "${originalTitle}"`);
       setIsRemixing(false);
     }
-  };
+  }, [originalSlug, originalTitle, router]);
+
+  useEffect(() => {
+    if (status !== "authenticated" || autoTriggeredRef.current || typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("autoRemix") !== "1") return;
+    autoTriggeredRef.current = true;
+    url.searchParams.delete("autoRemix");
+    window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+    handleRemix();
+  }, [status, handleRemix]);
 
   return (
     <button

@@ -8,7 +8,12 @@ import { PurposePickerOverlay } from "@/components/ui/PurposePickerOverlay";
 import { PortalLoadingState } from "@/components/ui/PortalLoadingState";
 import { useStudioStore } from "@/store/useStudioStore";
 import { CatalogPresetItem } from "@/types";
-import { consumePendingDesignDraft, readAutosaveDraft, saveAutosaveDraft } from "@/lib/browserShare";
+import {
+  consumePendingDesignDraft,
+  readAutosaveDraft,
+  saveAutosaveDraft,
+  trackDesignTelemetry,
+} from "@/lib/browserShare";
 
 const StudioCanvas = dynamic(
   () => import("@/components/canvas/StudioCanvas").then((m) => m.StudioCanvas),
@@ -63,6 +68,7 @@ export const StudioPortalClient: React.FC<{ initialPresets?: CatalogPresetItem[]
   const [isEquipmentPickerOpen, setIsEquipmentPickerOpen] = useState(false);
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
   const [isQrArOpen, setIsQrArOpen] = useState(false);
+  const [lastSavedSlug, setLastSavedSlug] = useState<string | null>(null);
   const [restoredDraft, setRestoredDraft] = useState<{
     title?: string;
     description?: string;
@@ -122,6 +128,7 @@ export const StudioPortalClient: React.FC<{ initialPresets?: CatalogPresetItem[]
         `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}`
       );
     } else if (designId) {
+      const isRemixParam = Boolean(params.get("remix"));
       loadCatalog();
       fetch(`/api/designs?id=${encodeURIComponent(designId)}`)
         .then((res) => (res.ok ? res.json() : null))
@@ -131,7 +138,16 @@ export const StudioPortalClient: React.FC<{ initialPresets?: CatalogPresetItem[]
           if (rawScene) {
             try {
               const parsed = typeof rawScene === "string" ? JSON.parse(rawScene) : rawScene;
-              loadScene(parsed);
+              const targetSlug = row?.slug || designId;
+              loadScene({
+                ...parsed,
+                sourceDesignSlug: isRemixParam ? null : targetSlug,
+              });
+              if (!isRemixParam && targetSlug) {
+                trackDesignTelemetry(targetSlug, "increment_view");
+              } else if (targetSlug) {
+                setLastSavedSlug(targetSlug);
+              }
             } catch {
               // ignore corrupted saved JSON
             }
@@ -175,6 +191,7 @@ export const StudioPortalClient: React.FC<{ initialPresets?: CatalogPresetItem[]
           cabins: state.cabins,
           equipment: state.equipment,
           targetBudget: state.targetBudget,
+          sourceDesignSlug: state.sourceDesignSlug,
         });
       }, 600);
     });
@@ -326,6 +343,7 @@ export const StudioPortalClient: React.FC<{ initialPresets?: CatalogPresetItem[]
         <SaveDesignModal
           isOpen={isSaveModalOpen}
           initialDraft={restoredDraft}
+          onSaved={(slug) => setLastSavedSlug(slug)}
           onClose={() => {
             setIsSaveModalOpen(false);
             setRestoredDraft(null);
@@ -336,6 +354,7 @@ export const StudioPortalClient: React.FC<{ initialPresets?: CatalogPresetItem[]
       {isQrArOpen && (
         <QrArModal
           isOpen={isQrArOpen}
+          savedSlug={lastSavedSlug}
           onClose={() => setIsQrArOpen(false)}
         />
       )}

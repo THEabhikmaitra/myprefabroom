@@ -263,6 +263,7 @@ export interface SceneState {
   equipment: EquipmentConfig[];
   targetBudget?: number;
   logistics?: LogisticsConfig;
+  sourceDesignSlug?: string | null;
 }
 
 export interface BomItem {

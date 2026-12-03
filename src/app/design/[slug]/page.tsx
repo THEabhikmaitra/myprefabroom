@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { RemixButton } from "./RemixButton";
 import { DesignViewportSwitcher } from "@/components/ar/DesignViewportSwitcher";
+import { DesignLiveCounters, DesignShareActions } from "@/components/ui/DesignShareActions";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
 import { ConvertedPrice } from "@/components/ui/ConvertedPrice";
@@ -16,9 +17,6 @@ import {
   Building2,
   Calendar,
   Layers,
-  Share2,
-  GitFork,
-  Eye,
   ShieldCheck,
   CheckCircle,
   FileSpreadsheet,
@@ -83,9 +81,10 @@ export default async function PublicDesignPage({ params }: Props) {
   }
 
   // Increment view count asynchronously
-  await prisma.design.update({
+  const refreshedDesign = await prisma.design.update({
     where: { id: design.id },
     data: { viewCount: { increment: 1 } },
+    select: { viewCount: true, shareCount: true, remixCount: true },
   });
 
   const latestVersion = design.versions[0];
@@ -222,16 +221,12 @@ export default async function PublicDesignPage({ params }: Props) {
                   <span className="text-slate-600">Architect:</span>
                   <span className="text-slate-800 font-medium">{design.user.name || "Anonymous Creator"}</span>
                 </div>
-                <span>•</span>
-                <div className="flex items-center space-x-1">
-                  <Eye className="w-3.5 h-3.5 text-cyan-800" />
-                  <span>{design.viewCount} views</span>
-                </div>
-                <span>•</span>
-                <div className="flex items-center space-x-1">
-                  <GitFork className="w-3.5 h-3.5 text-amber-800" />
-                  <span>{design.remixCount} forks / remixes</span>
-                </div>
+                <DesignLiveCounters
+                  slug={design.slug}
+                  initialViews={refreshedDesign.viewCount}
+                  initialShares={refreshedDesign.shareCount}
+                  initialRemixes={refreshedDesign.remixCount}
+                />
                 <span>•</span>
                 <div className="flex items-center space-x-1">
                   <Calendar className="w-3.5 h-3.5 text-slate-600" />
@@ -258,6 +253,8 @@ export default async function PublicDesignPage({ params }: Props) {
               >
                 <span>Open in 3D Configurator Studio</span>
               </Link>
+
+              <DesignShareActions slug={design.slug} title={design.title} variant="detail" />
             </div>
 
             {/* Version History List */}

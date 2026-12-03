@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useStudioStore } from "@/store/useStudioStore";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { CatalogPresetItem } from "@/types";
+import { trackDesignTelemetry } from "@/lib/browserShare";
 import {
   Home,
   Trees,
@@ -133,13 +134,9 @@ export const PurposePickerOverlay: React.FC<{ initialPresets?: CatalogPresetItem
     if (latest?.sceneJson) {
       try {
         const parsed = JSON.parse(latest.sceneJson);
-        loadScene(parsed);
+        loadScene({ ...parsed, sourceDesignSlug: design.slug });
         setShowPurposePicker(false);
-        fetch(`/api/designs/${design.slug}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "increment_view" }),
-        }).catch(() => {});
+        trackDesignTelemetry(design.slug, "increment_view");
         return;
       } catch {
         // fallback to navigation if sceneJson malformed

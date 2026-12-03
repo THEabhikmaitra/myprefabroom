@@ -30,6 +30,7 @@ import {
 import { DEFAULT_VENDOR_LOGISTICS } from "@/lib/logisticsEngine";
 import { GlobalLocationSelect, type SelectedGlobalLocation } from "@/components/geo/GlobalLocationSelect";
 import { BrandLogoInput } from "@/components/vendor/BrandLogoInput";
+import { VendorOnboardingWizard } from "@/components/vendor/VendorOnboardingWizard";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
 import {
   POPULAR_CURRENCIES,
@@ -525,7 +526,7 @@ export default function VendorPortalPage() {
 
     return (
       <main className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center p-4">
-        <div className="max-w-lg w-full p-6 sm:p-7 rounded-3xl bg-white border border-slate-200 space-y-5 shadow-2xl">
+        <div className="max-w-xl w-full p-5 sm:p-7 rounded-3xl bg-white border border-slate-200 space-y-5 shadow-2xl">
           <div className="flex items-center justify-between gap-3">
             <Link title="Back to 3D Studio"
               href="/"
@@ -542,184 +543,36 @@ export default function VendorPortalPage() {
           </div>
 
           {canSelfRegisterVendor ? (
-            <form onSubmit={handleCreateVendorAccount} className="space-y-4">
-              <div className="flex items-start gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-300 text-amber-800 flex items-center justify-center shrink-0">
-                  <Building2 className="w-5 h-5" />
-                </div>
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900">Create Your Vendor / Maker Account</h1>
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    Upgrade your account to publish prefab factory rates, lead times, and receive buyer quote requests.
-                  </p>
-                </div>
-              </div>
-
-              {regError && (
-                <div className="p-3 rounded-xl bg-red-950/50 border border-red-800 text-xs text-red-300">
-                  {regError}
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="sm:col-span-2">
-                  <label className="block text-[11px] text-slate-600 mb-1">Factory / Brand Name *</label>
-                  <input
-                    type="text"
-                    required
-                    minLength={2}
-                    placeholder="e.g. Bharat Modular Cabins Pvt Ltd"
-                    value={regCompanyName}
-                    onChange={(e) => setRegCompanyName(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-500 focus:outline-none focus:border-amber-500"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <BrandLogoInput
-                    idPrefix="reg"
-                    label="Brand / Factory Logo (Optional)"
-                    value={regLogoUrl}
-                    onChange={setRegLogoUrl}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="block text-[11px] text-slate-600 mb-1">City / Manufacturing Hub *</label>
-                  <GlobalLocationSelect
-                    compact
-                    label="Pick Factory Country / State / City / Locality"
-                    onSelect={(loc) => {
-                      setRegCity(loc.formattedCity);
-                      setRegLocMeta(loc);
-                      if (loc.countryCode) {
-                        setRegCurrency(resolveCurrencyForCountry(loc.countryCode, "USD"));
-                      }
-                    }}
-                  />
-                  <input
-                    type="text"
-                    required
-                    minLength={2}
-                    placeholder="e.g. Pune, Maharashtra, IN or Austin, Texas, US"
-                    value={regCity}
-                    onChange={(e) => setRegCity(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-500 focus:outline-none focus:border-amber-500"
-                  />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-[11px] text-slate-600 mb-1">Workshop Street Address</label>
-                    <input
-                      type="text"
-                      placeholder="Plot / Industrial Road / Area"
-                      value={regStreetAddress}
-                      onChange={(e) => setRegStreetAddress(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-500 text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] text-slate-600 mb-1">Postal / ZIP / PIN Code</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. 411019 or 78702"
-                      value={regPostalCode}
-                      onChange={(e) => setRegPostalCode(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-500 text-xs"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-[11px] text-slate-600 mb-1">Short Business Description (Optional)</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Backyard offices, insulated farm cabins & rooftop rooms with crane delivery"
-                    value={regTagline}
-                    onChange={(e) => setRegTagline(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-500 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-slate-600 mb-1">Phone / WhatsApp</label>
-                  <input
-                    type="tel"
-                    placeholder="e.g. +91 98765 43210"
-                    value={regPhone}
-                    onChange={(e) => setRegPhone(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-500 focus:outline-none focus:border-amber-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-slate-600 mb-1">Business Contact Email</label>
-                  <input
-                    type="email"
-                    placeholder="factory@company.com"
-                    value={regContactEmail}
-                    onChange={(e) => setRegContactEmail(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-500 focus:outline-none focus:border-amber-500"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-[11px] text-slate-600 mb-1">Dispatch Days</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={180}
-                      value={regLeadDays}
-                      onChange={(e) => setRegLeadDays(Math.max(1, Number(e.target.value) || 10))}
-                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:border-amber-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] text-slate-600 mb-1">Warranty (Yrs)</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={25}
-                      value={regWarrantyYears}
-                      onChange={(e) => setRegWarrantyYears(Math.max(1, Number(e.target.value) || 5))}
-                      className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:border-amber-500"
-                    />
-                  </div>
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="block text-[11px] text-slate-600 mb-1">Quoting &amp; Billing Currency *</label>
-                  <select
-                    value={regCurrency}
-                    onChange={(e) => setRegCurrency(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-amber-500"
-                  >
-                    {POPULAR_CURRENCIES.map((c) => (
-                      <option key={c.code} value={c.code}>
-                        {c.flag} {c.code} — {c.label} ({c.symbol.trim()})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600 leading-relaxed">
-                New maker profiles start with <span className="text-amber-800 font-semibold">PENDING</span> verification. You can configure unit rate cards right away; buyers see your live quotes once Admin approves your factory.
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <button
-                  type="submit"
-                  disabled={isRegistering}
-                  className="flex-1 min-w-[200px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-bold text-xs transition disabled:opacity-60"
-                >
-                  {isRegistering && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>{isRegistering ? "Creating Vendor Account..." : "Create Vendor Account & Open Portal"}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => signOut({ callbackUrl: "/vendor" })}
-                  className="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>Switch Account</span>
-                </button>
-              </div>
-            </form>
+            <VendorOnboardingWizard
+              companyName={regCompanyName}
+              setCompanyName={setRegCompanyName}
+              logoUrl={regLogoUrl}
+              setLogoUrl={setRegLogoUrl}
+              tagline={regTagline}
+              setTagline={setRegTagline}
+              city={regCity}
+              setCity={setRegCity}
+              locMeta={regLocMeta}
+              setLocMeta={setRegLocMeta}
+              streetAddress={regStreetAddress}
+              setStreetAddress={setRegStreetAddress}
+              postalCode={regPostalCode}
+              setPostalCode={setRegPostalCode}
+              currency={regCurrency}
+              setCurrency={setRegCurrency}
+              phone={regPhone}
+              setPhone={setRegPhone}
+              contactEmail={regContactEmail}
+              setContactEmail={setRegContactEmail}
+              leadDays={regLeadDays}
+              setLeadDays={setRegLeadDays}
+              warrantyYears={regWarrantyYears}
+              setWarrantyYears={setRegWarrantyYears}
+              isRegistering={isRegistering}
+              regError={regError}
+              onSubmit={handleCreateVendorAccount}
+              onSignOut={() => signOut({ callbackUrl: "/vendor" })}
+            />
           ) : (
             <div className="text-center space-y-4">
               <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-300 text-amber-800 flex items-center justify-center mx-auto">

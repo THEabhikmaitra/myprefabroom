@@ -284,3 +284,45 @@ export function estimateGlobalRoadDistanceKm(lat1: number, lng1: number, lat2: n
   const roadKm = Math.round((airKm * 1.25) / 5) * 5;
   return Math.max(15, Math.min(8000, roadKm));
 }
+
+/** Locate the closest city in offline world gazetteer for GPS coordinates when reverse geocoding is offline. */
+export function findNearestWorldCity(lat: number, lng: number): WorldGeoSearchHit | null {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  let bestCity: ICity | null = null;
+  let bestSq = Infinity;
+
+  for (const ct of City.getAllCities() as ICity[]) {
+    const cLat = Number(ct.latitude);
+    const cLng = Number(ct.longitude);
+    if (!Number.isFinite(cLat) || !Number.isFinite(cLng) || (cLat === 0 && cLng === 0)) continue;
+    const dLat = cLat - lat;
+    const dLng = cLng - lng;
+    const sq = dLat * dLat + dLng * dLng;
+    if (sq < bestSq) {
+      bestSq = sq;
+      bestCity = ct;
+    }
+  }
+
+  if (!bestCity) return null;
+  const country = findCountry(bestCity.countryCode);
+  const state = findState(bestCity.countryCode, bestCity.stateCode);
+  const cname = country?.name || bestCity.countryCode;
+  const sname = state?.name || bestCity.stateCode;
+  const cSlug = toGeoSlug(bestCity.name);
+  const sSlug = state?.slug || toGeoSlug(sname);
+
+  return {
+    kind: "city",
+    label: `${bestCity.name}, ${sname}, ${cname}`,
+    countryCode: bestCity.countryCode,
+    countryName: cname,
+    stateCode: bestCity.stateCode,
+    stateName: sname,
+    citySlug: cSlug,
+    cityName: bestCity.name,
+    lat: numCoord(bestCity.latitude),
+    lng: numCoord(bestCity.longitude),
+    href: `/prefab-rooms/${bestCity.countryCode.toLowerCase()}/${sSlug}/${cSlug}`,
+  };
+}
