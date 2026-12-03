@@ -6,6 +6,7 @@ import {
   SeoCitation,
   SeoFaqItem,
   SeoGuideImage,
+  SeoGuideVideo,
   SeoKeyStat,
   SeoScoreBreakdown,
   SeoSectionBlock,
@@ -55,6 +56,8 @@ export function buildSchemaJsonLd(bundle: {
   guideImages?: SeoGuideImage[];
   citations?: SeoCitation[];
   relatedGuides?: Array<{ slug: string; title: string; targetGeo?: string }>;
+  linkedPresetCode?: string | null;
+  video?: SeoGuideVideo | null;
   wordCount: number;
   updatedAt?: string;
 }): Record<string, any> {
@@ -306,6 +309,29 @@ export function buildSchemaJsonLd(bundle: {
     });
   }
 
+  if (bundle.video || bundle.linkedPresetCode) {
+    const thumb = bundle.video?.thumbnailUrl
+      ? bundle.video.thumbnailUrl.startsWith("http")
+        ? bundle.video.thumbnailUrl
+        : `${siteUrl}${bundle.video.thumbnailUrl}`
+      : primaryImageUrls[0] || fallbackOgUrl;
+    graph.push({
+      "@type": "VideoObject",
+      "@id": `${pageUrl}#video`,
+      name: bundle.video?.title || `${bundle.title} — 3D Assembly & Cost Walkthrough`,
+      description: bundle.video?.description || bundle.metaDesc,
+      thumbnailUrl: [thumb],
+      uploadDate: bundle.video?.uploadDate || dateIso,
+      duration: bundle.video?.durationIso || "PT1M15S",
+      ...(bundle.video?.contentUrl ? { contentUrl: bundle.video.contentUrl } : {}),
+      embedUrl:
+        bundle.video?.embedUrl ||
+        (bundle.linkedPresetCode
+          ? `${siteUrl}/?preset=${encodeURIComponent(bundle.linkedPresetCode)}&replay=1`
+          : `${siteUrl}/guides/${bundle.slug}#video`),
+    });
+  }
+
   return {
     "@context": "https://schema.org",
     "@graph": graph,
@@ -386,6 +412,7 @@ export function mapDbPostToBundle(row: any): GeneratedSeoBundle {
       vendors,
       guideImages,
       citations,
+      linkedPresetCode: row.linkedPresetCode || null,
       wordCount: row.wordCount,
       updatedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : undefined,
     }),
@@ -411,6 +438,8 @@ function withFreshSchema(bundle: GeneratedSeoBundle): GeneratedSeoBundle {
       vendors: bundle.vendors || [],
       guideImages: bundle.guideImages || [],
       citations: bundle.citations || [],
+      linkedPresetCode: bundle.linkedPresetCode || null,
+      video: bundle.video || null,
       wordCount: bundle.wordCount,
       updatedAt: bundle.pushedLiveAt || bundle.reviewedAt || undefined,
     }),
@@ -471,13 +500,45 @@ function toSummary(obj: Record<string, any>): PublishedGuideSummary {
  * Lightweight list of all published guides (omits heavy 10k-word sectionsJson/faqJson/contentMarkdown)
  * so /guides, /sitemap.xml, /feed.xml, and /llms.txt scale cleanly past 1,100+ articles.
  */
-const GUIDE_MEM_TTL_MS = 10_000;
+const GUIDE_MEM_TTL_MS = 300_000;
 const _summaryMemCache = new Map<string, { expiresAt: number; items: PublishedGuideSummary[] }>();
 const _guideBySlugMemCache = new Map<string, { expiresAt: number; bundle: GeneratedSeoBundle | null }>();
+const _summaryInFlight = new Map<string, Promise<PublishedGuideSummary[]>>();
+const _fullMemCache = new Map<string, { expiresAt: number; items: GeneratedSeoBundle[] }>();
+const _fullInFlight = new Map<string, Promise<GeneratedSeoBundle[]>>();
 
 export function clearGuideReaderCache(): void {
   _summaryMemCache.clear();
   _guideBySlugMemCache.clear();
+  _fullMemCache.clear();
+  _summaryInFlight.clear();
+  _fullInFlight.clear();
+}
+
+async function readGuideDirectoryJsonFiles(): Promise<Array<Record<string, any>>> {
+  const dir = getGuidesStorageDir();
+  const files = (await fs.promises.readdir(dir)).filter((f) => f.endsWith(".json"));
+  const results: Array<Record<string, any>> = [];
+  const CHUNK_SIZE = 32;
+  for (let i = 0; i < files.length; i += CHUNK_SIZE) {
+    const batch = files.slice(i, i + CHUNK_SIZE);
+    const parsedBatch = await Promise.all(
+      batch.map(async (file) => {
+        try {
+          const raw = await fs.promises.readFile(path.join(dir, file), "utf8");
+          return safeParse<Record<string, any> | null>(raw, null);
+        } catch {
+          return null;
+        }
+      })
+    );
+    for (const item of parsedBatch) {
+      if (item && item.slug && item.status === "PUBLISHED") {
+        results.push(item);
+      }
+    }
+  }
+  return results;
 }
 
 export async function listPublishedGuideSummaries(geoFilter?: string): Promise<PublishedGuideSummary[]> {
@@ -486,76 +547,80 @@ export async function listPublishedGuideSummaries(geoFilter?: string): Promise<P
   if (cached && cached.expiresAt > Date.now()) {
     return cached.items;
   }
+  const existingFlight = _summaryInFlight.get(cacheKey);
+  if (existingFlight) return existingFlight;
 
-  const map = new Map<string, PublishedGuideSummary>();
+  const task = (async () => {
+    const map = new Map<string, PublishedGuideSummary>();
 
-  try {
-    const dir = getGuidesStorageDir();
-    const files = fs.readdirSync(dir).filter((f) => f.endsWith(".json"));
-    for (const file of files) {
-      const raw = fs.readFileSync(path.join(dir, file), "utf8");
-      const parsed = safeParse<Record<string, any> | null>(raw, null);
-      if (parsed && parsed.slug && parsed.status === "PUBLISHED") {
+    try {
+      const fsItems = await readGuideDirectoryJsonFiles();
+      for (const parsed of fsItems) {
         map.set(String(parsed.slug), toSummary(parsed));
       }
+    } catch {
+      // Graceful skip if directory unavailable
     }
-  } catch {
-    // Graceful skip if directory unavailable
-  }
 
-  try {
-    const dbRows = await prisma.seoPost.findMany({
-      where: { status: "PUBLISHED" },
-      select: {
-        slug: true,
-        title: true,
-        metaDesc: true,
-        targetGeo: true,
-        keyword: true,
-        intent: true,
-        clusterRole: true,
-        parentPillarSlug: true,
-        tldrAnswer: true,
-        wordCount: true,
-        readingMinutes: true,
-        authorName: true,
-        reviewerName: true,
-        pushedLiveAt: true,
-        reviewedAt: true,
-      },
-      orderBy: [{ pushedLiveAt: "desc" }, { updatedAt: "desc" }],
-    });
-    for (const row of dbRows) {
-      const dbSum = toSummary(row);
-      const existingFs = map.get(row.slug);
-      if (!existingFs) {
-        map.set(row.slug, dbSum);
-      } else {
-        const dbTs = new Date(dbSum.pushedLiveAt || dbSum.reviewedAt || 0).getTime();
-        const fsTs = new Date(existingFs.pushedLiveAt || existingFs.reviewedAt || 0).getTime();
-        map.set(row.slug, fsTs > dbTs ? existingFs : dbSum);
+    try {
+      const dbRows = await prisma.seoPost.findMany({
+        where: { status: "PUBLISHED" },
+        select: {
+          slug: true,
+          title: true,
+          metaDesc: true,
+          targetGeo: true,
+          keyword: true,
+          intent: true,
+          clusterRole: true,
+          parentPillarSlug: true,
+          tldrAnswer: true,
+          wordCount: true,
+          readingMinutes: true,
+          authorName: true,
+          reviewerName: true,
+          pushedLiveAt: true,
+          reviewedAt: true,
+        },
+        orderBy: [{ pushedLiveAt: "desc" }, { updatedAt: "desc" }],
+      });
+      for (const row of dbRows) {
+        const dbSum = toSummary(row);
+        const existingFs = map.get(row.slug);
+        if (!existingFs) {
+          map.set(row.slug, dbSum);
+        } else {
+          const dbTs = new Date(dbSum.pushedLiveAt || dbSum.reviewedAt || 0).getTime();
+          const fsTs = new Date(existingFs.pushedLiveAt || existingFs.reviewedAt || 0).getTime();
+          map.set(row.slug, fsTs > dbTs ? existingFs : dbSum);
+        }
       }
+    } catch {
+      // Graceful skip on static/edge read
     }
-  } catch {
-    // Graceful skip on static/edge read
+
+    let items = Array.from(map.values());
+    if (geoFilter && geoFilter !== "ALL") {
+      items = items.filter((g) => g.targetGeo === geoFilter.toUpperCase());
+    }
+
+    items.sort((a, b) => {
+      const da = new Date(a.pushedLiveAt || a.reviewedAt || 0).getTime();
+      const db = new Date(b.pushedLiveAt || b.reviewedAt || 0).getTime();
+      return db - da;
+    });
+
+    _summaryMemCache.set(cacheKey, { items, expiresAt: Date.now() + GUIDE_MEM_TTL_MS });
+    return items;
+  })();
+
+  _summaryInFlight.set(cacheKey, task);
+  try {
+    return await task;
+  } finally {
+    _summaryInFlight.delete(cacheKey);
   }
-
-  let items = Array.from(map.values());
-  if (geoFilter && geoFilter !== "ALL") {
-    items = items.filter((g) => g.targetGeo === geoFilter.toUpperCase());
-  }
-
-  items.sort((a, b) => {
-    const da = new Date(a.pushedLiveAt || a.reviewedAt || 0).getTime();
-    const db = new Date(b.pushedLiveAt || b.reviewedAt || 0).getTime();
-    return db - da;
-  });
-
-  _summaryMemCache.set(cacheKey, { items, expiresAt: Date.now() + GUIDE_MEM_TTL_MS });
-  return items;
 }
-
-const _fullMemCache = new Map<string, { expiresAt: number; items: GeneratedSeoBundle[] }>();
 
 export async function listPublishedGuides(geoFilter?: string): Promise<GeneratedSeoBundle[]> {
   const fullKey = (geoFilter || "ALL").toUpperCase();
@@ -563,50 +628,57 @@ export async function listPublishedGuides(geoFilter?: string): Promise<Generated
   if (cachedFull && cachedFull.expiresAt > Date.now()) {
     return cachedFull.items;
   }
+  const existingFlight = _fullInFlight.get(fullKey);
+  if (existingFlight) return existingFlight;
 
-  const map = new Map<string, GeneratedSeoBundle>();
+  const task = (async () => {
+    const map = new Map<string, GeneratedSeoBundle>();
 
-  try {
-    const dir = getGuidesStorageDir();
-    const files = fs.readdirSync(dir).filter((f) => f.endsWith(".json"));
-    for (const file of files) {
-      const raw = fs.readFileSync(path.join(dir, file), "utf8");
-      const parsed = safeParse<GeneratedSeoBundle | null>(raw, null);
-      if (parsed && parsed.slug && parsed.status === "PUBLISHED") {
-        map.set(parsed.slug, withFreshSchema(parsed));
+    try {
+      const fsItems = await readGuideDirectoryJsonFiles();
+      for (const parsed of fsItems) {
+        const bundle = parsed as GeneratedSeoBundle;
+        map.set(bundle.slug, withFreshSchema(bundle));
       }
+    } catch {
+      // Graceful skip if directory unavailable
     }
-  } catch {
-    // Graceful skip if directory unavailable
-  }
 
-  try {
-    const dbRows = await prisma.seoPost.findMany({
-      where: { status: "PUBLISHED" },
-      orderBy: [{ pushedLiveAt: "desc" }, { updatedAt: "desc" }],
+    try {
+      const dbRows = await prisma.seoPost.findMany({
+        where: { status: "PUBLISHED" },
+        orderBy: [{ pushedLiveAt: "desc" }, { updatedAt: "desc" }],
+      });
+      for (const row of dbRows) {
+        const dbBundle = mapDbPostToBundle(row);
+        const existingFs = map.get(row.slug);
+        map.set(row.slug, existingFs ? pickNewerGuide(dbBundle, existingFs) : dbBundle);
+      }
+    } catch {
+      // Graceful skip on static/edge read
+    }
+
+    let items = Array.from(map.values());
+    if (geoFilter && geoFilter !== "ALL") {
+      items = items.filter((g) => g.targetGeo === geoFilter.toUpperCase());
+    }
+
+    items.sort((a, b) => {
+      const da = new Date(a.pushedLiveAt || a.reviewedAt || 0).getTime();
+      const db = new Date(b.pushedLiveAt || b.reviewedAt || 0).getTime();
+      return db - da;
     });
-    for (const row of dbRows) {
-      const dbBundle = mapDbPostToBundle(row);
-      const existingFs = map.get(row.slug);
-      map.set(row.slug, existingFs ? pickNewerGuide(dbBundle, existingFs) : dbBundle);
-    }
-  } catch {
-    // Graceful skip on static/edge read
+
+    _fullMemCache.set(fullKey, { items, expiresAt: Date.now() + GUIDE_MEM_TTL_MS });
+    return items;
+  })();
+
+  _fullInFlight.set(fullKey, task);
+  try {
+    return await task;
+  } finally {
+    _fullInFlight.delete(fullKey);
   }
-
-  let items = Array.from(map.values());
-  if (geoFilter && geoFilter !== "ALL") {
-    items = items.filter((g) => g.targetGeo === geoFilter.toUpperCase());
-  }
-
-  items.sort((a, b) => {
-    const da = new Date(a.pushedLiveAt || a.reviewedAt || 0).getTime();
-    const db = new Date(b.pushedLiveAt || b.reviewedAt || 0).getTime();
-    return db - da;
-  });
-
-  _fullMemCache.set(fullKey, { items, expiresAt: Date.now() + GUIDE_MEM_TTL_MS });
-  return items;
 }
 
 export async function getPublishedGuideBySlug(slug: string): Promise<GeneratedSeoBundle | null> {
@@ -622,8 +694,9 @@ export async function getPublishedGuideBySlug(slug: string): Promise<GeneratedSe
   try {
     const storageRoot = path.resolve(getGuidesStorageDir());
     const filePath = path.resolve(storageRoot, `${cleanSlug}.json`);
-    if (filePath.startsWith(storageRoot + path.sep) && fs.existsSync(filePath)) {
-      const parsed = safeParse<GeneratedSeoBundle | null>(fs.readFileSync(filePath, "utf8"), null);
+    if (filePath.startsWith(storageRoot + path.sep)) {
+      const raw = await fs.promises.readFile(filePath, "utf8");
+      const parsed = safeParse<GeneratedSeoBundle | null>(raw, null);
       if (parsed && parsed.status === "PUBLISHED") {
         fsBundle = withFreshSchema(parsed);
       }
@@ -643,6 +716,10 @@ export async function getPublishedGuideBySlug(slug: string): Promise<GeneratedSe
   }
 
   const resolved = dbBundle && fsBundle ? pickNewerGuide(dbBundle, fsBundle) : (dbBundle || fsBundle);
+  if (_guideBySlugMemCache.size >= 600) {
+    const oldestKey = _guideBySlugMemCache.keys().next().value;
+    if (oldestKey) _guideBySlugMemCache.delete(oldestKey);
+  }
   _guideBySlugMemCache.set(cleanSlug, { bundle: resolved, expiresAt: Date.now() + GUIDE_MEM_TTL_MS });
   return resolved;
 }

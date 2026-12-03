@@ -11,12 +11,23 @@ import { buildHreflangLanguages, extractGeoFromHeaders } from "@/lib/seoEngine/h
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams?: { geo?: string; q?: string; intent?: string; page?: string };
+}): Promise<Metadata> {
   const { detectedCountry, acceptLanguage } = extractGeoFromHeaders(headers());
+  const hasQueryParams = Boolean(
+    (searchParams?.geo && searchParams.geo.toUpperCase() !== "ALL") ||
+      (searchParams?.intent && searchParams.intent.toUpperCase() !== "ALL") ||
+      (searchParams?.q && searchParams.q.trim()) ||
+      (searchParams?.page && Number(searchParams.page) > 1)
+  );
   return {
     title: "Prefab Room Cost, Permits & Backyard Pod Guides",
     description:
       "In-depth, engineer-reviewed guides covering prefab ADUs, backyard office pods, UK garden rooms, rooftop portacabins, crane access, insulation & financing.",
+    ...(hasQueryParams ? { robots: { index: false, follow: true } } : {}),
     alternates: {
       canonical: "/guides",
       languages: buildHreflangLanguages("/guides", { detectedCountry, acceptLanguage }),
@@ -212,9 +223,9 @@ export default async function GuidesIndexPage({
 
           <div className="flex flex-wrap gap-2">
             {geos.map((g) => (
-              <Link title={`Filter guides by ${g.label}`}
+              <Link title={`Browse ${g.label} guides`}
                 key={g.id}
-                href={buildFilterHref(g.id, activeIntent)}
+                href={g.id === "ALL" ? "/guides" : `/guides/region/${g.id.toLowerCase()}`}
                 prefetch={false}
                 className={`px-3 py-1 rounded-full text-xs font-semibold border transition ${
                   activeGeo === g.id
@@ -232,6 +243,7 @@ export default async function GuidesIndexPage({
               <Link title={`Filter guides by ${it.label}`}
                 key={it.id}
                 href={buildFilterHref(activeGeo, it.id)}
+                rel="nofollow"
                 prefetch={false}
                 className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition ${
                   activeIntent === it.id
@@ -323,6 +335,7 @@ export default async function GuidesIndexPage({
                 {currentPage > 1 && (
                   <Link title="Previous Guides Page"
                     href={buildFilterHref(activeGeo, activeIntent, searchQuery, currentPage - 1)}
+                    rel="nofollow"
                     prefetch={false}
                     className="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:border-emerald-500/50 text-xs font-bold text-slate-900"
                   >
@@ -335,6 +348,7 @@ export default async function GuidesIndexPage({
                 {currentPage < totalPages && (
                   <Link title="Next Guides Page"
                     href={buildFilterHref(activeGeo, activeIntent, searchQuery, currentPage + 1)}
+                    rel="nofollow"
                     prefetch={false}
                     className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold"
                   >

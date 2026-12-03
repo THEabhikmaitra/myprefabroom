@@ -513,6 +513,27 @@ export const AdminSeoEnginePanel: React.FC<{
     }
   };
 
+  const handleSeedPrefabNicheClusters = async () => {
+    setQueueingLocKey("__NICHE_SEED__");
+    try {
+      const res = await fetch("/api/admin/seo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "SEED_PREFAB_NICHE_TOPICS", metroLimit: 12 }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed seeding prefab topics");
+      onNotify(
+        `Seeded ${data.seededNiche || 0} prefab niche topics + ${data.seededMetros || 0} metro cluster topics across ${data.metrosTargeted || 0} cities.`
+      );
+      await loadData(true);
+    } catch (err: any) {
+      onNotify(`Niche Seed Error: ${err.message}`);
+    } finally {
+      setQueueingLocKey(null);
+    }
+  };
+
   const handleGenerate = async (topic?: any) => {
     setGenerating(true);
     try {
@@ -2114,6 +2135,15 @@ export const AdminSeoEnginePanel: React.FC<{
                         Restore Defaults
                       </button>
                     )}
+                    <button
+                      type="button"
+                      disabled={queueingLocKey !== null}
+                      onClick={handleSeedPrefabNicheClusters}
+                      className="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 font-bold disabled:opacity-40"
+                      title="Seed all 12 prefab niche clusters + Top-12 metro 3-blog gaps"
+                    >
+                      + Seed Prefab Niches &amp; Metros
+                    </button>
                   </div>
                 </div>
 

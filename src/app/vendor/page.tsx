@@ -102,6 +102,7 @@ export default function VendorPortalPage() {
   const [counterOffer, setCounterOffer] = useState("");
 
   const [isSaving, setIsSaving] = useState(false);
+  const [isPortalLoading, setIsPortalLoading] = useState(true);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -129,19 +130,20 @@ export default function VendorPortalPage() {
   }, [regCity]);
 
   const fetchVendorData = useCallback(async (vendorIdOverride?: string) => {
+    setIsPortalLoading(true);
     try {
       setAuthError(null);
       setAuthStatusCode(null);
       const qs = vendorIdOverride ? `?vendorId=${vendorIdOverride}` : "";
       const [rateRes, quotesRes] = await Promise.all([
-        fetch(`/api/vendor/rate-cards${qs}`),
-        fetch(`/api/quotes${qs}`),
+        fetch(`/api/vendor/rate-cards${qs}`, { cache: "no-store" }),
+        fetch(`/api/quotes${qs}`, { cache: "no-store" }),
       ]);
 
       if (rateRes.status === 401 || rateRes.status === 403) {
         const errBody = await rateRes.json().catch(() => ({}));
         setAuthStatusCode(rateRes.status);
-        setAuthError(errBody.error || "Sign in with a Maker / Vendor or Admin account to open this console.");
+        setAuthError(errBody.error || "Sign in to access Maker Portal.");
         return;
       }
 
@@ -208,6 +210,8 @@ export default function VendorPortalPage() {
       }
     } catch (err) {
       console.error("Error loading vendor data:", err);
+    } finally {
+      setIsPortalLoading(false);
     }
   }, []);
 
@@ -215,7 +219,8 @@ export default function VendorPortalPage() {
     if (sessionStatus === "loading") return;
     if (sessionStatus === "unauthenticated") {
       setAuthStatusCode(401);
-      setAuthError("Sign in with a Maker / Vendor or Admin account to open this console.");
+      setAuthError("Sign in to access Maker Portal.");
+      setIsPortalLoading(false);
       return;
     }
     fetchVendorData();
@@ -515,17 +520,31 @@ export default function VendorPortalPage() {
     },
   ];
 
+  if (
+    sessionStatus === "loading" ||
+    (sessionStatus === "authenticated" && isPortalLoading && !profile && !authError)
+  ) {
+    return (
+      <main className="min-h-[100dvh] bg-slate-50 text-slate-900 flex items-center justify-center p-4">
+        <div className="flex flex-col items-center gap-3 text-slate-600 text-xs font-semibold">
+          <Loader2 className="w-6 h-6 animate-spin text-emerald-700" />
+          <span>Loading Maker Portal...</span>
+        </div>
+      </main>
+    );
+  }
+
   if (authError || !profile) {
     const signedInUser = session?.user as
       | { email?: string | null; name?: string | null; role?: string | null }
       | undefined;
     const isUnauthenticated =
-      authStatusCode === 401 || (!signedInUser && sessionStatus !== "authenticated");
+      sessionStatus === "unauthenticated" || (!signedInUser && authStatusCode === 401);
     const canSelfRegisterVendor =
-      Boolean(signedInUser) && signedInUser?.role !== "ADMIN" && authStatusCode === 403;
+      Boolean(signedInUser) && signedInUser?.role !== "ADMIN" && (authStatusCode === 403 || !profile);
 
     return (
-      <main className="min-h-screen bg-slate-50 text-slate-900 flex items-center justify-center p-4">
+      <main className="min-h-[100dvh] bg-slate-50 text-slate-900 flex items-center justify-center p-4">
         <div className="max-w-xl w-full p-5 sm:p-7 rounded-3xl bg-white border border-slate-200 space-y-5 shadow-2xl">
           <div className="flex items-center justify-between gap-3">
             <Link title="Back to 3D Studio"
@@ -578,9 +597,9 @@ export default function VendorPortalPage() {
               <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-300 text-amber-800 flex items-center justify-center mx-auto">
                 <Lock className="w-6 h-6" />
               </div>
-              <h1 className="text-lg font-bold text-slate-900">Maker / Vendor Partner Portal</h1>
+              <h1 className="text-lg font-bold text-slate-900">Maker Portal</h1>
               <p className="text-xs text-slate-600">
-                {authError || "Sign in with a Maker / Vendor or Admin account to publish factory rate cards, delivery hubs, and receive buyer quotes."}
+                {authError || "Sign in to manage rates and buyer quotes."}
               </p>
               <div className="flex flex-wrap justify-center gap-2 pt-2">
                 {isUnauthenticated ? (
@@ -642,11 +661,8 @@ export default function VendorPortalPage() {
               )}
               <div>
                 <h1 className="text-sm sm:text-base font-bold text-slate-900 leading-tight">
-                  {companyName || "Maker & Vendor Console"}
+                  {companyName || "Maker Portal"}
                 </h1>
-                <div className="text-[10px] text-slate-600 hidden sm:block">
-                  Manage live buyer quotes, factory pricing & featured ad rank
-                </div>
               </div>
             </div>
           </div>
@@ -695,10 +711,10 @@ export default function VendorPortalPage() {
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
         {profile && profile.approvalStatus !== "APPROVED" && (
-          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-xs text-amber-800 flex items-center space-x-2.5">
+          <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 text-xs text-amber-800 flex items-center space-x-2.5">
             <AlertTriangle className="w-4 h-4 text-amber-800 shrink-0" />
             <span>
-              <strong>Account Status: {profile.approvalStatus}.</strong> You can pre-configure your rate cards and logistics now. Buyers will see your quotes once Admin approves your factory.
+              <strong>Status: {profile.approvalStatus}.</strong> Set rates now; listing goes live after approval.
               {profile.approvalNotes ? ` Note: ${profile.approvalNotes}` : ""}
             </span>
           </div>
@@ -801,7 +817,7 @@ export default function VendorPortalPage() {
             <div className="space-y-3">
               {quotes.length === 0 ? (
                 <div className="p-6 rounded-2xl bg-white border border-slate-200 text-center text-xs text-slate-600">
-                  No quote requests for this maker yet. Buyers requesting callbacks in 3D Studio appear here!
+                  No quote requests yet.
                 </div>
               ) : (
                 quotes.map((q) => (
@@ -1072,7 +1088,7 @@ export default function VendorPortalPage() {
               ) : (
                 <div className="h-[400px] rounded-3xl bg-white border border-slate-200 flex flex-col items-center justify-center text-slate-600 text-xs space-y-2">
                   <MessageSquare className="w-8 h-8 text-slate-700" />
-                  <span>Select a customer inquiry on the left to inspect & quote</span>
+                  <span>Select a quote to reply</span>
                 </div>
               )}
             </div>
@@ -1086,8 +1102,7 @@ export default function VendorPortalPage() {
             <div className="p-4 rounded-2xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center space-x-2 text-xs">
                 <Percent className="w-4 h-4 text-emerald-800" />
-                <span className="font-bold text-slate-900">Bulk Steel & Margin Adjuster:</span>
-                <span className="text-slate-600 hidden sm:inline">Update all element rates in 1 click</span>
+                <span className="font-bold text-slate-900">Bulk Margin:</span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -1222,23 +1237,23 @@ export default function VendorPortalPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2 p-6 rounded-3xl bg-white border border-slate-200 space-y-5">
               <h2 className="text-sm font-bold text-slate-900 border-b border-slate-200 pb-3">
-                Factory Details & Delivery SLA
+                Factory Profile &amp; SLA
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs text-slate-600 mb-1">Company / Factory Name</label>
+                  <label className="block text-xs text-slate-600 mb-1">Company Name</label>
                   <input
                     type="text"
                     value={companyName}
                     onChange={(e) => setCompanyName(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-emerald-400"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-xs text-slate-900 focus:outline-none focus:border-emerald-400"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="block text-xs text-slate-600 mb-1">Delivery Hub / Global City</label>
+                  <label className="block text-xs text-slate-600 mb-1">Primary City</label>
                   <GlobalLocationSelect
                     compact
-                    label="Pick Global Dispatch Location"
+                    label="Pick Dispatch City"
                     onSelect={(loc) => {
                       setCity(loc.formattedCity);
                       setCountryCode(loc.countryCode);
@@ -1252,15 +1267,15 @@ export default function VendorPortalPage() {
                     type="text"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-emerald-400"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-xs text-slate-900 focus:outline-none focus:border-emerald-400"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-600 mb-1">Factory Quoting Currency</label>
+                  <label className="block text-xs text-slate-600 mb-1">Currency</label>
                   <select
                     value={vendorCurrency}
                     onChange={(e) => handleSwitchVendorCurrency(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-emerald-400"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-emerald-400"
                   >
                     {POPULAR_CURRENCIES.map((c) => (
                       <option key={c.code} value={c.code}>
@@ -1270,60 +1285,60 @@ export default function VendorPortalPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-600 mb-1">Workshop Street Address</label>
+                  <label className="block text-xs text-slate-600 mb-1">Street Address</label>
                   <input
                     type="text"
                     value={streetAddress}
                     onChange={(e) => setStreetAddress(e.target.value)}
-                    placeholder="Plot / Industrial Zone / Street"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-emerald-400"
+                    placeholder="Plot / Industrial Zone"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-xs text-slate-900 focus:outline-none focus:border-emerald-400"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-600 mb-1">Postal / ZIP / PIN Code</label>
+                  <label className="block text-xs text-slate-600 mb-1">Postal / ZIP</label>
                   <input
                     type="text"
                     value={postalCode}
                     onChange={(e) => setPostalCode(e.target.value)}
-                    placeholder="e.g. 411019 or E15 2GW"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 font-mono focus:outline-none focus:border-emerald-400"
+                    placeholder="e.g. 411019"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-xs text-slate-900 font-mono focus:outline-none focus:border-emerald-400"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-600 mb-1">Company Website (Optional)</label>
+                  <label className="block text-xs text-slate-600 mb-1">Website</label>
                   <input
                     type="url"
                     value={websiteUrl}
                     onChange={(e) => setWebsiteUrl(e.target.value)}
                     placeholder="https://yourcompany.com"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-emerald-400"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-xs text-slate-900 focus:outline-none focus:border-emerald-400"
                   />
                 </div>
                 <div className="sm:col-span-2">
                   <BrandLogoInput
                     idPrefix="factory"
-                    label="Brand / Factory Logo (Shown in 3D Quote Drawer & City Hubs)"
+                    label="Logo"
                     value={logoUrl}
                     onChange={setLogoUrl}
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-xs text-slate-600 mb-1">Short Business Bio Shown on Local Pages</label>
+                  <label className="block text-xs text-slate-600 mb-1">Tagline</label>
                   <input
                     type="text"
                     value={tagline}
                     onChange={(e) => setTagline(e.target.value)}
-                    placeholder="e.g. 15-day factory cabins, backyard offices & weatherproof panels delivered across Pune & Mumbai"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-emerald-400"
+                    placeholder="e.g. 15-day factory cabins & offices"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-xs text-slate-900 focus:outline-none focus:border-emerald-400"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-600 mb-1">Phone / WhatsApp Number</label>
+                  <label className="block text-xs text-slate-600 mb-1">Phone / WhatsApp</label>
                   <input
                     type="text"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 font-mono focus:outline-none focus:border-emerald-400"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-xs text-slate-900 font-mono focus:outline-none focus:border-emerald-400"
                   />
                 </div>
                 <div>
@@ -1332,48 +1347,43 @@ export default function VendorPortalPage() {
                     type="email"
                     value={contactEmail}
                     onChange={(e) => setContactEmail(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-emerald-400"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-xs text-slate-900 focus:outline-none focus:border-emerald-400"
                   />
                 </div>
                 <div>
                   <label className="flex items-center space-x-1 text-xs text-slate-600 mb-1">
                     <Clock className="w-3.5 h-3.5 text-cyan-800" />
-                    <span>Delivery Lead Time (Days)</span>
+                    <span>Lead Days</span>
                   </label>
                   <input
                     type="number"
                     value={leadDays}
                     onChange={(e) => setLeadDays(parseInt(e.target.value, 10) || 10)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-cyan-800 font-mono font-bold focus:outline-none focus:border-cyan-400"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-xs text-cyan-800 font-mono font-bold focus:outline-none focus:border-cyan-400"
                   />
                 </div>
                 <div>
                   <label className="flex items-center space-x-1 text-xs text-slate-600 mb-1">
                     <Shield className="w-3.5 h-3.5 text-emerald-800" />
-                    <span>Warranty (Years)</span>
+                    <span>Warranty (Yrs)</span>
                   </label>
                   <input
                     type="number"
                     value={warrantyYears}
                     onChange={(e) => setWarrantyYears(parseInt(e.target.value, 10) || 5)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-emerald-800 font-mono font-bold focus:outline-none focus:border-emerald-400"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-xs text-emerald-800 font-mono font-bold focus:outline-none focus:border-emerald-400"
                   />
                 </div>
               </div>
 
               {/* Multi-Location Business Directory Listings */}
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                <div>
-                  <h3 className="text-xs font-extrabold text-slate-900">
-                    Cities, Neighborhoods &amp; Localities Where Your Business Appears ({serviceAreas.length}/40)
-                  </h3>
-                  <p className="text-[11px] text-slate-600">
-                    Add every city and area you deliver to so homeowners browsing those location pages can find and quote you directly.
-                  </p>
-                </div>
+                <h3 className="text-xs font-extrabold text-slate-900">
+                  Service Areas ({serviceAreas.length}/40)
+                </h3>
                 <GlobalLocationSelect
                   compact
-                  label="+ Add City / Neighborhood / Locality You Serve"
+                  label="+ Add Delivery City"
                   onSelect={handleAddServiceArea}
                 />
                 {serviceAreas.length > 0 && (
@@ -1408,10 +1418,10 @@ export default function VendorPortalPage() {
                   <div>
                     <div className="text-xs font-bold text-amber-800 flex items-center space-x-1.5">
                       <Sparkles className="w-4 h-4" />
-                      <span>Featured Partner Ad Boost</span>
+                      <span>Featured Boost</span>
                     </div>
                     <div className="text-[11px] text-slate-600 mt-0.5">
-                      Pin your factory at top of buyer quote drawer
+                      Rank higher in quotes
                     </div>
                   </div>
                   <button
@@ -1446,7 +1456,7 @@ export default function VendorPortalPage() {
                 <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                   <div className="flex items-center space-x-2 text-xs font-bold text-cyan-800">
                     <Truck className="w-4 h-4" />
-                    <span>Transport, Crane & Narrow-Lane Flat-Pack Rates</span>
+                    <span>Transport &amp; Crane Rates</span>
                   </div>
                   <label className="flex items-center space-x-2 text-xs text-slate-700 cursor-pointer">
                     <input
@@ -1457,7 +1467,7 @@ export default function VendorPortalPage() {
                       }
                       className="rounded border-slate-300 bg-white text-cyan-500"
                     />
-                    <span>Supports Knock-Down Flat-Pack</span>
+                    <span>Flat-Pack</span>
                   </label>
                 </div>
 
@@ -1554,7 +1564,7 @@ export default function VendorPortalPage() {
                 <div className="flex items-center justify-between border-b border-emerald-300 pb-2">
                   <div className="flex items-center space-x-2 text-xs font-bold text-emerald-800">
                     <Recycle className="w-4 h-4" />
-                    <span>2nd Hand / Refurbished Yard Stock</span>
+                    <span>Used / Refurbished Stock</span>
                   </div>
                   <label className="flex items-center space-x-2 text-xs text-slate-700 cursor-pointer">
                     <input
@@ -1565,7 +1575,7 @@ export default function VendorPortalPage() {
                       }
                       className="rounded border-slate-300 bg-white text-emerald-500"
                     />
-                    <span>Sells Refurbished / Used</span>
+                    <span>Available</span>
                   </label>
                 </div>
 
@@ -1642,44 +1652,84 @@ export default function VendorPortalPage() {
               </div>
             </div>
 
-            {/* Live Competitor Bid Leaderboard */}
-            <div className="p-6 rounded-3xl bg-white border border-slate-200 space-y-4">
-              <h3 className="text-sm font-bold text-slate-900 border-b border-slate-200 pb-3">
-                Live Ad Rank Leaderboard
-              </h3>
-              <div className="space-y-2.5">
-                {rankedVendors.map((v, idx) => {
-                  const isMe = v.id === profile?.id;
-                  const sp = isMe ? isSponsored : v.isSponsored;
-                  const bid = isMe ? sponsoredBidAmt : v.sponsoredBidAmt;
-                  return (
-                    <div
-                      key={v.id}
-                      className={`p-3 rounded-2xl border flex items-center justify-between text-xs ${
-                        isMe ? "border-amber-400/60 bg-amber-50" : "border-slate-200 bg-slate-50"
-                      }`}
-                    >
-                      <div>
-                        <div className="font-bold text-slate-900 flex items-center space-x-1.5">
-                          <span className="font-mono text-amber-800">#{idx + 1}</span>
-                          <span>{v.companyName}</span>
-                          {isMe && (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800">
-                              YOU
-                            </span>
-                          )}
+            {/* Live Competitor Bid Leaderboard + Embed 3D Widget */}
+            <div className="space-y-5">
+              <div className="p-6 rounded-3xl bg-white border border-slate-200 space-y-4">
+                <h3 className="text-sm font-bold text-slate-900 border-b border-slate-200 pb-3">
+                  Live Ad Rank Leaderboard
+                </h3>
+                <div className="space-y-2.5">
+                  {rankedVendors.map((v, idx) => {
+                    const isMe = v.id === profile?.id;
+                    const sp = isMe ? isSponsored : v.isSponsored;
+                    const bid = isMe ? sponsoredBidAmt : v.sponsoredBidAmt;
+                    return (
+                      <div
+                        key={v.id}
+                        className={`p-3 rounded-2xl border flex items-center justify-between text-xs ${
+                          isMe ? "border-amber-400/60 bg-amber-50" : "border-slate-200 bg-slate-50"
+                        }`}
+                      >
+                        <div>
+                          <div className="font-bold text-slate-900 flex items-center space-x-1.5">
+                            <span className="font-mono text-amber-800">#{idx + 1}</span>
+                            <span>{v.companyName}</span>
+                            {isMe && (
+                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800">
+                                YOU
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] text-slate-600 mt-0.5">
+                            {sp ? "Featured Ad Active" : "Organic Listing"}
+                          </div>
                         </div>
-                        <div className="text-[10px] text-slate-600 mt-0.5">
-                          {sp ? "Featured Ad Active" : "Organic Listing"}
+                        <div className="font-mono font-bold text-amber-800">
+                          {formatMoney(bid || 0, normalizeCurrencyCode(v.currency, vendorCurrency))}
                         </div>
                       </div>
-                      <div className="font-mono font-bold text-amber-800">
-                        {formatMoney(bid || 0, normalizeCurrencyCode(v.currency, vendorCurrency))}
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
+
+              {profile?.id && (
+                <div className="p-6 rounded-3xl bg-emerald-50/70 border-2 border-emerald-300 text-slate-900 space-y-4">
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-extrabold text-emerald-900">
+                      Embed Interactive 3D Badge on Your Website
+                    </h3>
+                    <p className="text-xs text-slate-700 leading-relaxed">
+                      Add one snippet below to turn visitors on your company website into instant 3D cabin configurator leads linked directly to your rate card.
+                    </p>
+                  </div>
+                  <div className="space-y-2 text-[11px]">
+                    <div className="text-slate-700 font-semibold">Zero-CSS Script Widget:</div>
+                    <pre className="p-3 rounded-xl bg-white border border-slate-300 overflow-x-auto font-mono text-emerald-900 select-all">
+{`<script src="https://myprefabroom.com/api/embed/badge.js?maker=${encodeURIComponent(profile.slug || profile.id)}" async></script>`}
+                    </pre>
+                    <div className="text-slate-700 font-semibold pt-1">Or Responsive Iframe Card:</div>
+                    <pre className="p-3 rounded-xl bg-white border border-slate-300 overflow-x-auto font-mono text-cyan-900 select-all">
+{`<iframe src="https://myprefabroom.com/embed/maker/${encodeURIComponent(profile.slug || profile.id)}" width="100%" height="260" style="border:0;border-radius:16px;" loading="lazy" title="Configure in 3D"></iframe>`}
+                    </pre>
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-1 text-xs">
+                    <Link
+                      href={`/makers/${encodeURIComponent(profile.slug || profile.id)}`}
+                      target="_blank"
+                      className="px-3.5 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 font-bold"
+                    >
+                      View Public Maker Page →
+                    </Link>
+                    <Link
+                      href="/partners"
+                      className="px-3.5 py-2 rounded-xl bg-emerald-700 text-white font-bold"
+                    >
+                      Scale With Partner Plans →
+                    </Link>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}

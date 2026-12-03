@@ -362,27 +362,26 @@ async function bootstrap() {
     }
   }
 
-  // 6. Core Room Presets & Missions (Dynamic DB Config)
-  const existingPresetCount = await prisma.roomPreset.count();
-  if (existingPresetCount === 0) {
-    for (let i = 0; i < ROOM_PRESETS.length; i++) {
-      const p = ROOM_PRESETS[i];
-      await prisma.roomPreset.create({
-        data: {
-          code: p.id,
-          title: p.title,
-          subtitle: p.subtitle,
-          sizeLabel: p.sizeLabel,
-          approxPriceLabel: p.approxPriceLabel,
-          badge: p.badge,
-          iconName: p.id,
-          environment: p.environment,
-          targetBudget: p.targetBudget,
-          sceneJson: JSON.stringify({ cabins: p.cabins, equipment: p.equipment }),
-          sortOrder: i + 1,
-        },
-      });
-    }
+  // 6. Core Room Presets & Missions (Idempotent Upsert — preserves existing admin customizations while seeding new prefab blueprints)
+  for (let i = 0; i < ROOM_PRESETS.length; i++) {
+    const p = ROOM_PRESETS[i];
+    await prisma.roomPreset.upsert({
+      where: { code: p.id },
+      update: { sortOrder: i + 1 },
+      create: {
+        code: p.id,
+        title: p.title,
+        subtitle: p.subtitle,
+        sizeLabel: p.sizeLabel,
+        approxPriceLabel: p.approxPriceLabel,
+        badge: p.badge,
+        iconName: p.id,
+        environment: p.environment,
+        targetBudget: p.targetBudget,
+        sceneJson: JSON.stringify({ cabins: p.cabins, equipment: p.equipment }),
+        sortOrder: i + 1,
+      },
+    });
   }
 
   const existingChallengeCount = await prisma.designChallenge.count();

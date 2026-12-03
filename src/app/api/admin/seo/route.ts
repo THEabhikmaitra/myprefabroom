@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRole, logAdminAction } from "@/lib/authGuard";
 import { detectLlmProviders, generateWithBestLlm, isLocalSeoEngineAllowed } from "@/lib/seoEngine/llmRouter";
 import { GLOBAL_PREFAB_TOPICS } from "@/lib/seoEngine/defaultTopics";
+import { PREFAB_NICHE_TOPICS } from "@/lib/seoEngine/prefabNicheTopics";
 import {
   appendDeepSectionToPost,
   generateFullSeoArticle,
@@ -508,6 +509,56 @@ export async function POST(req: NextRequest) {
         }
       }
       return NextResponse.json({ success: true, seeded });
+    }
+
+    if (action === "SEED_PREFAB_NICHE_TOPICS") {
+      let seededNiche = 0;
+      for (const t of PREFAB_NICHE_TOPICS) {
+        const [existingQ, existingP] = await Promise.all([
+          prisma.seoTopicQueue.findUnique({ where: { slug: t.slug }, select: { id: true } }),
+          prisma.seoPost.findUnique({ where: { slug: t.slug }, select: { id: true } }),
+        ]);
+        if (!existingQ && !existingP) {
+          await upsertTopicQueueEntry(t);
+          seededNiche++;
+        }
+      }
+
+      const queueRows = await prisma.seoTopicQueue.findMany({
+        select: { keyword: true, slug: true, status: true, notes: true },
+      });
+      const { locationGaps } = await loadLocationGapSnapshot(queueRows);
+      const metroLimit = Math.min(15, Math.max(5, Number(body.metroLimit) || 12));
+      const metroTargets = locationGaps
+        .filter((g) => g.missingBlogsNeeded > 0 && g.queuedBlogCount < 3)
+        .slice(0, metroLimit);
+
+      let seededMetros = 0;
+      for (const loc of metroTargets) {
+        const toQueue = Math.max(1, loc.missingBlogsNeeded - loc.queuedBlogCount);
+        for (const topic of loc.recommendedTopics.slice(0, toQueue)) {
+          const existingPost = await prisma.seoPost.findUnique({
+            where: { slug: topic.slug },
+            select: { status: true },
+          });
+          if (existingPost?.status === "PUBLISHED") continue;
+          await upsertTopicQueueEntry(topic);
+          seededMetros++;
+        }
+      }
+
+      await logAdminAction(auth.actor.id, "SEO_SEED_PREFAB_NICHE", "SeoTopicQueue", undefined, {
+        seededNiche,
+        seededMetros,
+        metrosTargeted: metroTargets.length,
+      });
+
+      return NextResponse.json({
+        success: true,
+        seededNiche,
+        seededMetros,
+        metrosTargeted: metroTargets.length,
+      });
     }
 
     if (action === "DISCOVER_GOOGLE_TOPICS") {

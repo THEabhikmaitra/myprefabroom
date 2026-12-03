@@ -33,9 +33,18 @@ const nextConfig = {
       "frame-ancestors 'self'",
     ].join("; ");
 
+    const embedCsp = [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "img-src 'self' data: blob: https:",
+      "font-src 'self' data: https://fonts.gstatic.com",
+      "frame-ancestors *",
+    ].join("; ");
+
     return [
       {
-        source: "/(.*)",
+        source: "/((?!embed/).*)",
         headers: [
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
           { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
@@ -44,6 +53,15 @@ const nextConfig = {
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(self), xr-spatial-tracking=(self)" },
+        ],
+      },
+      {
+        source: "/embed/(.*)",
+        headers: [
+          { key: "Content-Security-Policy", value: embedCsp },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "X-Robots-Tag", value: "noindex, follow" },
         ],
       },
       {
@@ -101,6 +119,13 @@ const nextConfig = {
         headers: [
           { key: "Content-Type", value: "image/x-icon" },
           { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=3600" },
+          { key: "X-Robots-Tag", value: "index, follow" },
+        ],
+      },
+      {
+        source: "/:kind(guides|design|floorplans)/:slug/opengraph-image",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=3600, s-maxage=604800, stale-while-revalidate=86400" },
           { key: "X-Robots-Tag", value: "index, follow" },
         ],
       },

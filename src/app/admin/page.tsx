@@ -33,11 +33,12 @@ import {
 } from "@/components/admin/AdminCatalogPanels";
 import { AdminSeoEnginePanel } from "@/components/admin/AdminSeoEnginePanel";
 import { AdminTechSeoPanel } from "@/components/admin/AdminTechSeoPanel";
+import { AdminPartnersPanel } from "@/components/admin/AdminPartnersPanel";
 import { CurrencySwitcher } from "@/components/ui/CurrencySwitcher";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { formatMoney, normalizeCurrencyCode } from "@/lib/currency/fxEngine";
 
-type AdminTab = "overview" | "vendors" | "ads" | "users" | "elements" | "attributes" | "presets" | "seo" | "tech_seo";
+type AdminTab = "overview" | "vendors" | "partners" | "ads" | "users" | "elements" | "attributes" | "presets" | "seo" | "tech_seo";
 
 export default function AdminPortalPage() {
   const { currency, formatFromInr, formatFromCurrency } = useCurrency();
@@ -358,6 +359,7 @@ export default function AdminPortalPage() {
             [
               ["overview", "Overview & Deals", BarChart3],
               ["vendors", `Vendors (${vendors.length})`, Building2],
+              ["partners", "Partners B2B", Users],
               ["ads", "Ads & Sponsored", Sparkles],
               ["users", `Users (${users.length})`, Users],
               ["elements", `Modules + AI (${elements.length})`, Box],
@@ -920,6 +922,9 @@ export default function AdminPortalPage() {
 
         {/* TAB 9: TECH SEO, CUSTOM SCRIPTS, AUDIT & FAST INDEXING */}
         {activeTab === "tech_seo" && <AdminTechSeoPanel onNotify={setStatusMsg} />}
+
+        {/* TAB 10: PREFAB & PORTA PARTNERS CRM */}
+        {activeTab === "partners" && <AdminPartnersPanel onNotify={setStatusMsg} />}
       </main>
     </div>
   );

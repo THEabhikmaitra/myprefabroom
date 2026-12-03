@@ -61,13 +61,17 @@ model VendorProfile {
   adSpentMonth    Float    @default(0.0)
   adImpressions   Int      @default(0)
   adClicks        Int      @default(0)
+  slug            String?  @unique
+  isPartnerFeatured Boolean @default(false)
+  partnerTier     String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  rateCards      VendorRateCard[]
-  quotesReceived QuoteRequest[]      @relation("VendorQuotes")
-  serviceAreas   VendorServiceArea[]
+  user             User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rateCards        VendorRateCard[]
+  quotesReceived   QuoteRequest[]      @relation("VendorQuotes")
+  serviceAreas     VendorServiceArea[]
+  partnerInquiries PartnerInquiry[]
 
   @@index([approvalStatus, rating])
   @@index([countryCode, stateCode])
@@ -365,4 +369,30 @@ model GeoZoneCache {
   @@unique([countryCode, stateCode, citySlug])
   @@index([countryCode, stateCode])
   @@index([citySlug])
+}
+
+model PartnerInquiry {
+  id                   String   @id @default(cuid())
+  companyName          String
+  contactName          String
+  email                String
+  phone                String?
+  countryCode          String   @default("IN")
+  city                 String
+  websiteUrl           String?
+  track                String   @default("GROWTH_MARKETING") // LAUNCH_TECH | GROWTH_MARKETING | NEW_MARKET_GTM | HIRING_OPS
+  selectedServicesJson String   @default("[]")
+  monthlyCapacityUnits String?
+  planInterest         String   @default("GROWTH")
+  notes                String?
+  vendorProfileId      String?
+  status               String   @default("NEW") // NEW | QUALIFIED | PROPOSAL_SENT | ACTIVE_PARTNER | ARCHIVED
+  adminNotes           String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  vendor VendorProfile? @relation(fields: [vendorProfileId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([track, countryCode])
 }

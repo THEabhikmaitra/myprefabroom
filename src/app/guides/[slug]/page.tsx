@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { buildSchemaJsonLd, getPublishedGuideBySlug, getRelatedClusterGuides } from "@/lib/seoEngine/guideReader";
@@ -136,6 +137,8 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
       title: rg.title,
       targetGeo: rg.targetGeo,
     })),
+    linkedPresetCode: guide.linkedPresetCode || null,
+    video: guide.video || null,
     wordCount: guide.wordCount,
     updatedAt: guide.pushedLiveAt || guide.reviewedAt || undefined,
   });
@@ -204,9 +207,10 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
 
           <div className="p-4 rounded-2xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-4 text-xs">
             <div className="flex items-center space-x-3">
-              <img
+              <Image
                 title={guide.authorName || "Author"}
                 loading="eager"
+                unoptimized
                 src={getAuthorAvatarUrl(guide.authorName)}
                 alt={guide.authorName || "Author"}
                 width={44}
@@ -220,9 +224,10 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
                 </p>
                 {guide.reviewerName && (
                   <p className="text-emerald-800 flex items-center space-x-1.5">
-                    <img
+                    <Image
                       title={guide.reviewerName}
                       loading="eager"
+                      unoptimized
                       src={getAuthorAvatarUrl(guide.reviewerName)}
                       alt={guide.reviewerName}
                       width={20}
@@ -266,12 +271,54 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
           <p className="aeo-tldr-box text-sm sm:text-base text-slate-900 leading-relaxed font-medium">{guide.tldrAnswer}</p>
         </section>
 
+        {/* Interactive 3D Blueprint & Assembly Walkthrough Link */}
+        {guide.linkedPresetCode && (
+          <section
+            id="video"
+            className="p-4 sm:p-5 rounded-2xl bg-emerald-50 border border-emerald-300 text-slate-900 flex flex-wrap items-center justify-between gap-4"
+          >
+            <div className="space-y-1">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                Interactive 3D Assembly &amp; Blueprint Spec
+              </div>
+              <p className="text-xs text-slate-700">
+                Inspect frame components, PUF canopy &amp; itemized BOM pricing for this layout in real-time 3D.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs">
+              <Link
+                href={`/floorplans/${encodeURIComponent(guide.linkedPresetCode)}`}
+                prefetch={false}
+                className="px-3.5 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 font-bold hover:bg-slate-50 transition"
+              >
+                Inspect Floorplan &amp; BOM →
+              </Link>
+              <Link
+                href={`/?preset=${encodeURIComponent(guide.linkedPresetCode)}&replay=1`}
+                prefetch={false}
+                className="px-3.5 py-2 rounded-xl bg-emerald-700 text-white font-extrabold hover:bg-emerald-800 transition"
+              >
+                Replay 3D Assembly →
+              </Link>
+            </div>
+          </section>
+        )}
+
         {/* Admin-Uploaded Original Diagrams / Hero Visuals */}
         {guide.guideImages?.length > 0 && (
           <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {guide.guideImages.map((img, idx) => (
               <figure key={idx} className="rounded-2xl overflow-hidden border border-slate-200 bg-white">
-                <img title={img.alt || guide.title} loading="lazy" src={img.url} alt={img.alt || guide.title} className="w-full h-56 object-cover" />
+                <Image
+                  title={img.alt || guide.title}
+                  loading={idx === 0 ? "eager" : "lazy"}
+                  unoptimized
+                  width={800}
+                  height={450}
+                  src={img.url}
+                  alt={img.alt || guide.title}
+                  className="w-full h-56 object-cover"
+                />
                 {(img.caption || img.alt) && (
                   <figcaption className="px-4 py-2.5 text-xs text-slate-700 border-t border-slate-200">
                     {img.caption || img.alt}

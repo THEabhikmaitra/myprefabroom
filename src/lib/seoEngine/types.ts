@@ -67,6 +67,16 @@ export interface SeoGuideImage {
   caption?: string;
 }
 
+export interface SeoGuideVideo {
+  title: string;
+  description: string;
+  thumbnailUrl?: string;
+  embedUrl?: string;
+  contentUrl?: string;
+  durationIso?: string;
+  uploadDate?: string;
+}
+
 export interface SeoScoreBreakdown {
   total: number;
   wordCount: number;
@@ -113,6 +123,7 @@ export interface GeneratedSeoBundle {
   reviewerCreds: string | null;
   reviewedAt: string | null;
   linkedPresetCode: string | null;
+  video?: SeoGuideVideo | null;
   score: SeoScoreBreakdown;
   schemaJsonLd: Record<string, any>;
   pushedLiveAt?: string | null;

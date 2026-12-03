@@ -23,10 +23,9 @@ import {
 } from "@/types";
 import { soundEngine } from "@/lib/soundEngine";
 import {
-  calculateSiteLogistics,
-  defaultsToVendorLogistics,
   DEFAULT_LOGISTICS_CONFIG,
 } from "@/lib/logisticsEngine";
+import { computePrefabBom } from "@/lib/prefabBomCalculator";
 
 export interface SelectedEntity {
   type: "cabin" | "door" | "window" | "equipment";
@@ -816,133 +815,22 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   getBom: () => {
     const { cabins, equipment, logistics, catalogElements, catalogAttributes, catalogLogisticsDefaults } =
       get();
-    const items: BomSummary["items"] = [];
-
-    const elMap = new Map(catalogElements.map((e) => [e.code, e]));
-    const attrMap = new Map(catalogAttributes.map((a) => [a.code, a]));
-
-    const vendorDefaults = defaultsToVendorLogistics(catalogLogisticsDefaults);
-    const siteLogistics = calculateSiteLogistics(
+    const res = computePrefabBom({
       cabins,
+      equipment,
       logistics,
-      vendorDefaults,
-      catalogLogisticsDefaults
-    );
-    const cabinMultiplier = 1 - siteLogistics.conditionDiscountPct / 100;
-
-    cabins.forEach((c) => {
-      const cabinEl = elMap.get(c.type);
-      const rawCost = cabinEl?.baseCost ?? 0;
-      const baseCost = Math.round(rawCost * cabinMultiplier);
-      const condTag =
-        logistics.condition === "REFURB_READY"
-          ? " (2nd Hand Refurbished)"
-          : logistics.condition === "USED_WWT"
-          ? " (Used WWT Shell)"
-          : "";
-
-      items.push({
-        code: c.type,
-        name: (cabinEl?.friendlyName || cabinEl?.name || c.type) + condTag,
-        category: "Structure",
-        count: 1,
-        unitPrice: baseCost,
-        total: baseCost,
-      });
-
-      const finishAttr = attrMap.get(c.wallFinish);
-      if (finishAttr && finishAttr.costModifier > 0) {
-        items.push({
-          code: finishAttr.code,
-          name: `Finish: ${finishAttr.friendlyName || finishAttr.name}`,
-          category: "Finish",
-          brand: finishAttr.brand || undefined,
-          count: 1,
-          unitPrice: finishAttr.costModifier,
-          total: finishAttr.costModifier,
-        });
-      }
-
-      c.doors.forEach((d) => {
-        const doorEl = elMap.get(d.type);
-        const glassAttr = d.glassType ? attrMap.get(d.glassType) : undefined;
-        const frameAttr = d.frameMaterial ? attrMap.get(d.frameMaterial) : undefined;
-        const unitPrice =
-          (doorEl?.baseCost ?? 0) +
-          (glassAttr?.costModifier ?? 0) +
-          (frameAttr?.costModifier ?? 0);
-
-        items.push({
-          code: d.type,
-          name: `${doorEl?.friendlyName || doorEl?.name || d.type}${glassAttr ? ` (${glassAttr.friendlyName || glassAttr.name})` : ""}`,
-          category: "Doors",
-          brand: d.brand || glassAttr?.brand || frameAttr?.brand || undefined,
-          count: 1,
-          unitPrice,
-          total: unitPrice,
-        });
-      });
-
-      c.windows.forEach((w) => {
-        const winEl = elMap.get(w.type);
-        const glassAttr = attrMap.get(w.glassType);
-        const frameAttr = attrMap.get(w.frameMaterial);
-        const unitPrice =
-          (winEl?.baseCost ?? 0) +
-          (glassAttr?.costModifier ?? 0) +
-          (frameAttr?.costModifier ?? 0);
-
-        items.push({
-          code: w.type,
-          name: `${winEl?.friendlyName || winEl?.name || w.type}${glassAttr ? ` (${glassAttr.friendlyName || glassAttr.name})` : ""}`,
-          category: "Glazing",
-          brand: w.brand || glassAttr?.brand || undefined,
-          count: 1,
-          unitPrice,
-          total: unitPrice,
-        });
-      });
+      catalogElements,
+      catalogAttributes,
+      catalogLogisticsDefaults,
     });
-
-    equipment.forEach((eq) => {
-      const def = elMap.get(eq.type);
-      let price = def ? def.baseCost : 0;
-
-      const brandMatch = def?.options?.brands?.find((b) => b.name === eq.brand);
-      if (brandMatch) price += brandMatch.modifier || 0;
-
-      const capMatch = def?.options?.capacities?.find((c) => c.label === eq.capacity);
-      if (capMatch) price += capMatch.modifier || 0;
-
-      const finMatch = def?.options?.finishes?.find((f) => f.label === eq.finish);
-      if (finMatch) price += finMatch.modifier || 0;
-
-      items.push({
-        code: eq.type,
-        name: `${def?.friendlyName || def?.name || eq.type} [${eq.brand}]`,
-        category: def?.subCategory || def?.category || "Equipment",
-        brand: eq.brand,
-        count: 1,
-        unitPrice: price,
-        total: price,
-      });
-    });
-
-    const productSubtotal = items.reduce((sum, item) => sum + item.total, 0);
-    const subtotal = productSubtotal + siteLogistics.foundationOrCanopyCost;
-    const gstRate = (catalogLogisticsDefaults?.gstRatePct ?? 18) / 100;
-    const tax = Math.round(subtotal * gstRate);
-    const totalCost =
-      subtotal + tax + siteLogistics.transportCost + siteLogistics.craneOrAssemblyCost;
-
     return {
-      items,
-      subtotal,
-      tax,
-      transportCost: siteLogistics.transportCost,
-      craneOrAssemblyCost: siteLogistics.craneOrAssemblyCost,
-      foundationOrCanopyCost: siteLogistics.foundationOrCanopyCost,
-      totalCost,
+      items: res.items,
+      subtotal: res.subtotal,
+      tax: res.tax,
+      transportCost: res.transportCost,
+      craneOrAssemblyCost: res.craneOrAssemblyCost,
+      foundationOrCanopyCost: res.foundationOrCanopyCost,
+      totalCost: res.totalCost,
     };
   },
 

@@ -11,6 +11,7 @@ import { SiteFooter } from "@/components/ui/SiteFooter";
 import { ConvertedPrice } from "@/components/ui/ConvertedPrice";
 import { buildProductReviewFields } from "@/lib/seoEngine/productReviewSchema";
 import { buildHreflangLanguages, extractGeoFromHeaders } from "@/lib/seoEngine/hreflang";
+import { resolveValidPreviewImage } from "@/lib/previewImageResolver";
 
 export const dynamic = "force-dynamic";
 import {
@@ -37,6 +38,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 
   const { detectedCountry, acceptLanguage } = extractGeoFromHeaders(headers());
+  const validPreview = resolveValidPreviewImage(
+    design.previewImage,
+    `/design/${encodeURIComponent(design.slug)}/opengraph-image`
+  );
 
   return {
     title: `${design.title} - 3D Modular Portacabin Spec`,
@@ -50,7 +55,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     openGraph: {
       title: design.title,
       description: design.description || "Interactive 3D Prefab Container Blueprint",
-      ...(design.previewImage ? { images: [design.previewImage] } : {}),
+      images: [{ url: validPreview, width: 1200, height: 630, alt: design.title }],
+    },
+    other: {
+      "pin:description": `${design.title} — Custom 3D modular prefab specification, BOM breakdown & turnkey manufacturer estimate.`,
     },
   };
 }
@@ -80,12 +88,21 @@ export default async function PublicDesignPage({ params }: Props) {
     notFound();
   }
 
-  // Increment view count asynchronously
-  const refreshedDesign = await prisma.design.update({
-    where: { id: design.id },
-    data: { viewCount: { increment: 1 } },
-    select: { viewCount: true, shareCount: true, remixCount: true },
-  });
+  const refreshedDesign = {
+    viewCount: design.viewCount,
+    shareCount: design.shareCount,
+    remixCount: design.remixCount,
+  };
+  const ua = headers().get("user-agent") || "";
+  if (!/bot|crawl|spider|slurp|mediapartners|facebookexternalhit|lighthouse/i.test(ua)) {
+    refreshedDesign.viewCount += 1;
+    void prisma.design
+      .update({
+        where: { id: design.id },
+        data: { viewCount: { increment: 1 } },
+      })
+      .catch(() => {});
+  }
 
   const latestVersion = design.versions[0];
   let bomData: any = { items: [], totalCost: 0, subtotal: 0, tax: 0 };
@@ -102,10 +119,13 @@ export default async function PublicDesignPage({ params }: Props) {
     console.error("JSON parse error:", e);
   }
 
-  // JSON-LD Structured Schema for Search Engines (Product + BOM ItemList + BreadcrumbList)
+  // JSON-LD Structured Schema for Search Engines (Product + VideoObject + BreadcrumbList)
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://myprefabroom.com").replace(/\/$/, "");
   const designUrl = `${siteUrl}/design/${design.slug}`;
-  const rawImg = design.previewImage || "/og-prefab-studio.png";
+  const rawImg = resolveValidPreviewImage(
+    design.previewImage,
+    `/design/${encodeURIComponent(design.slug)}/opengraph-image`
+  );
   const resolvedImg = rawImg.startsWith("http") ? rawImg : `${siteUrl}${rawImg.startsWith("/") ? "" : "/"}${rawImg}`;
 
   const bomItems = Array.isArray(bomData?.items) ? bomData.items.slice(0, 20) : [];
@@ -152,11 +172,22 @@ export default async function PublicDesignPage({ params }: Props) {
         : {}),
     },
     {
+      "@type": "VideoObject",
+      "@id": `${designUrl}#walkthrough`,
+      name: `${design.title} — 3D Prefab Assembly & Walkthrough`,
+      description: `Interactive 3D configuration walkthrough and step-by-step BOM assembly replay for ${design.title}.`,
+      thumbnailUrl: [resolvedImg],
+      uploadDate: (design.createdAt || new Date()).toISOString(),
+      duration: "PT45S",
+      embedUrl: `${siteUrl}/?design=${encodeURIComponent(design.slug)}`,
+    },
+    {
       "@type": "BreadcrumbList",
       "@id": `${designUrl}#breadcrumb`,
       itemListElement: [
         { "@type": "ListItem", position: 1, name: "Home", item: siteUrl },
-        { "@type": "ListItem", position: 2, name: design.title, item: designUrl },
+        { "@type": "ListItem", position: 2, name: "3D Gallery", item: `${siteUrl}/designs` },
+        { "@type": "ListItem", position: 3, name: design.title, item: designUrl },
       ],
     },
   ];
@@ -298,17 +329,17 @@ export default async function PublicDesignPage({ params }: Props) {
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          <div tabIndex={0} role="region" aria-label="Bill of Materials schedule" className="overflow-x-auto rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-600 uppercase tracking-wider text-[11px]">
-                  <th className="py-3 px-2">Line Item Code</th>
-                  <th className="py-3 px-2">Description / Component</th>
-                  <th className="py-3 px-2">Classification</th>
-                  <th className="py-3 px-2">Brand / Origin</th>
-                  <th className="py-3 px-2 text-center">Qty</th>
-                  <th className="py-3 px-2 text-right">Unit Rate</th>
-                  <th className="py-3 px-2 text-right">Extended Total</th>
+                  <th scope="col" className="py-3 px-2">Line Item Code</th>
+                  <th scope="col" className="py-3 px-2">Description / Component</th>
+                  <th scope="col" className="py-3 px-2">Classification</th>
+                  <th scope="col" className="py-3 px-2">Brand / Origin</th>
+                  <th scope="col" className="py-3 px-2 text-center">Qty</th>
+                  <th scope="col" className="py-3 px-2 text-right">Unit Rate</th>
+                  <th scope="col" className="py-3 px-2 text-right">Extended Total</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 text-slate-800">

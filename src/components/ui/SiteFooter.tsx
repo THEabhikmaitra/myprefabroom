@@ -18,6 +18,18 @@ export const SiteFooter: React.FC = () => {
             <Link href="/designs" prefetch={false} title="Browse Community 3D Prefab Gallery" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
               3D Gallery
             </Link>
+            <Link href="/floorplans" prefetch={false} title="18+ Prefab & Portacabin Floorplan Blueprints" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
+              Floorplans
+            </Link>
+            <Link href="/calculators" prefetch={false} title="Cost, Crane & Solar Prefab Calculators" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
+              Calculators
+            </Link>
+            <Link href="/makers" prefetch={false} title="Verified Prefab & Portacabin Makers Directory" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
+              Makers
+            </Link>
+            <Link href="/partners" prefetch={false} title="Prefab & Porta Partners — Marketing, Hiring & 3D Tech Plans" className="inline-flex items-center min-h-[24px] py-0.5 text-emerald-800 hover:text-emerald-900 font-bold transition">
+              Partners
+            </Link>
             <Link href="/prefab-rooms" prefetch={false} title="Explore Global Prefab Locations" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
               Global Locations
             </Link>

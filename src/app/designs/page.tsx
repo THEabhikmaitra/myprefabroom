@@ -1,5 +1,6 @@
 import React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Box, Sparkles, ArrowRight } from "lucide-react";
@@ -9,15 +10,22 @@ import { SiteFooter } from "@/components/ui/SiteFooter";
 import { ConvertedPrice } from "@/components/ui/ConvertedPrice";
 import { DesignLiveCounters, DesignShareActions } from "@/components/ui/DesignShareActions";
 import { buildHreflangLanguages, extractGeoFromHeaders } from "@/lib/seoEngine/hreflang";
+import { resolveValidPreviewImage } from "@/lib/previewImageResolver";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams?: { sort?: string };
+}): Promise<Metadata> {
   const { detectedCountry, acceptLanguage } = extractGeoFromHeaders(headers());
+  const hasSort = Boolean(searchParams?.sort && searchParams.sort !== "popular");
   return {
     title: "Public 3D Prefab Room Designs & Floorplans",
     description:
       "Browse community and architect-designed 3D modular prefab rooms, inspect itemized BOM specs, and remix any layout in one click.",
+    ...(hasSort ? { robots: { index: false, follow: true } } : {}),
     alternates: {
       canonical: "/designs",
       languages: buildHreflangLanguages("/designs", { detectedCountry, acceptLanguage }),
@@ -67,7 +75,7 @@ export default async function PublicDesignsGalleryPage({
       .findMany({
         where: { isActive: true },
         orderBy: { sortOrder: "asc" },
-        take: 8,
+        take: 24,
       })
       .catch(() => []),
   ]);
@@ -140,6 +148,7 @@ export default async function PublicDesignsGalleryPage({
               <Link title={`Sort community designs by ${s.label}`}
                 key={s.id}
                 href={`/designs?sort=${s.id}`}
+                rel="nofollow"
                 prefetch={false}
                 className={`px-3.5 py-2 rounded-xl font-semibold border transition ${
                   sort === s.id
@@ -181,18 +190,20 @@ export default async function PublicDesignsGalleryPage({
                     className="lazy-card-item rounded-2xl bg-white border border-slate-200 overflow-hidden flex flex-col justify-between"
                   >
                     <div>
-                      <div className="h-44 bg-slate-50 border-b border-slate-200 flex items-center justify-center overflow-hidden">
-                        {d.previewImage ? (
-                          <img title={d.title}
-                            src={d.previewImage}
-                            alt={d.title}
-                            loading="lazy"
-                            decoding="async"
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <Box className="w-10 h-10 text-slate-700" />
-                        )}
+                      <div className="h-44 bg-slate-900 border-b border-slate-200 flex items-center justify-center overflow-hidden">
+                        <Image
+                          title={d.title}
+                          src={resolveValidPreviewImage(
+                            d.previewImage,
+                            `/design/${encodeURIComponent(d.slug)}/opengraph-image`
+                          )}
+                          alt={d.title}
+                          width={600}
+                          height={315}
+                          unoptimized
+                          loading="lazy"
+                          className="w-full h-full object-cover"
+                        />
                       </div>
                       <div className="p-4 space-y-2">
                         <div className="flex items-start justify-between gap-2">
@@ -248,17 +259,34 @@ export default async function PublicDesignsGalleryPage({
         {/* Official Starter Floorplans */}
         {presets.length > 0 && (
           <section className="space-y-4 pt-4">
-            <h2 className="text-lg font-bold text-slate-900">Starter Studio Presets ({presets.length})</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-bold text-slate-900">Engineered Prefab Floorplans ({presets.length})</h2>
+              <Link href="/floorplans" prefetch={false} className="text-xs font-bold text-emerald-800 hover:underline">
+                View Full Blueprint Catalog →
+              </Link>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {presets.map((p) => (
                 <div key={p.code} className="p-4 rounded-2xl bg-white border border-slate-200 flex flex-col justify-between space-y-3">
                   <div className="space-y-1.5">
                     <div className="text-[10px] font-mono uppercase tracking-wider text-cyan-800">{p.sizeLabel}</div>
-                    <h3 className="font-bold text-slate-900 text-sm">{p.title}</h3>
+                    <h3 className="font-bold text-slate-900 text-sm">
+                      <Link href={`/floorplans/${encodeURIComponent(p.code)}`} prefetch={false} className="hover:text-emerald-700">
+                        {p.title}
+                      </Link>
+                    </h3>
                     <p className="text-xs text-slate-600 line-clamp-2">{p.subtitle}</p>
                   </div>
                   <div className="flex items-center justify-between pt-2 border-t border-slate-200 text-xs">
-                    <span className="font-mono font-bold text-emerald-800">{p.approxPriceLabel}</span>
+                    <Link
+                      href={`/floorplans/${encodeURIComponent(p.code)}`}
+                      prefetch={false}
+                      className="font-semibold text-cyan-800 hover:underline inline-flex items-center gap-1"
+                    >
+                      <span>Spec</span>
+                      <span className="text-slate-500">·</span>
+                      <ConvertedPrice amount={Number(p.targetBudget || 350000)} compact className="font-mono text-emerald-800" />
+                    </Link>
                     <Link title={`Load ${p.title} preset in 3D Configurator`}
                       href={`/?preset=${encodeURIComponent(p.code)}`}
                       className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 font-semibold"
