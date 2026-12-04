@@ -15,16 +15,20 @@ interface DesignViewportSwitcherProps {
   slug: string;
   title: string;
   scene: CompactArScene;
+  arPath?: string;
 }
 
 export const DesignViewportSwitcher: React.FC<DesignViewportSwitcherProps> = ({
   slug,
   title,
   scene,
+  arPath,
 }) => {
   const [mode, setMode] = useState<"studio" | "ar">("studio");
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [showQrBox, setShowQrBox] = useState(false);
+
+  const resolvedArPath = arPath ?? `/design/${encodeURIComponent(slug)}?ar=1`;
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -36,12 +40,12 @@ export const DesignViewportSwitcher: React.FC<DesignViewportSwitcherProps> = ({
 
   useEffect(() => {
     if (!showQrBox || qrDataUrl || typeof window === "undefined") return;
-    const target = `${window.location.origin}/design/${encodeURIComponent(slug)}?ar=1`;
+    const target = `${window.location.origin}${resolvedArPath}`;
     import("qrcode")
       .then((QRCode) => QRCode.toDataURL(target, { width: 200, margin: 1 }))
       .then(setQrDataUrl)
       .catch(() => {});
-  }, [showQrBox, qrDataUrl, slug]);
+  }, [showQrBox, qrDataUrl, resolvedArPath]);
 
   return (
     <div className="space-y-3">
@@ -92,7 +96,7 @@ export const DesignViewportSwitcher: React.FC<DesignViewportSwitcherProps> = ({
             <div className="space-y-1">
               <div className="font-bold text-slate-900">Scan to Place on Tabletop / Rooftop</div>
               <p className="text-[11px] text-slate-600">
-                Opens mobile AR viewer directly (`/design/{slug}?ar=1`) with `.GLB` &amp; iOS `.USDZ`.
+                Opens mobile AR viewer directly ({resolvedArPath}) with `.GLB` &amp; iOS `.USDZ`.
               </p>
             </div>
           </div>

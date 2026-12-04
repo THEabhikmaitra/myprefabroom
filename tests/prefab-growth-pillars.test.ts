@@ -9,6 +9,7 @@ import { isLocalUploadAvailable, resolveValidPreviewImage } from "@/lib/previewI
 import { buildSchemaJsonLd } from "@/lib/seoEngine/guideReader";
 import { PARTNER_SERVICE_MODULES, PARTNER_TRACKS } from "@/lib/partners/partnerCatalog";
 import { PREFAB_NICHE_TOPICS } from "@/lib/seoEngine/prefabNicheTopics";
+import nextConfig from "../next.config.mjs";
 
 describe("Prefab Growth Pillars (Blueprints, Calculators, Image Hygiene, VideoObject, Partners)", () => {
   it("exposes 18+ unique prefab blueprints that price cleanly via shared BOM engine", () => {
@@ -120,5 +121,27 @@ describe("Prefab Growth Pillars (Blueprints, Calculators, Image Hygiene, VideoOb
 
     const slugs = new Set(PREFAB_NICHE_TOPICS.map((t) => t.slug));
     expect(slugs.size).toBe(PREFAB_NICHE_TOPICS.length);
+  });
+
+  it("allows WebGL 3D iframe embedding on /embed/(.*) while keeping SAMEORIGIN on app pages", async () => {
+    expect(typeof nextConfig.headers).toBe("function");
+    const headerRules = await nextConfig.headers!();
+    const embedRule = headerRules.find((r) => r.source === "/embed/(.*)");
+    const appRule = headerRules.find((r) => r.source === "/((?!embed/).*)");
+
+    expect(embedRule).toBeDefined();
+    expect(appRule).toBeDefined();
+
+    const embedHeaders = Object.fromEntries(embedRule!.headers.map((h) => [h.key, h.value]));
+    const appHeaders = Object.fromEntries(appRule!.headers.map((h) => [h.key, h.value]));
+
+    expect(embedHeaders["X-Frame-Options"]).toBeUndefined();
+    expect(embedHeaders["Content-Security-Policy"]).toContain("frame-ancestors *");
+    expect(embedHeaders["Content-Security-Policy"]).toContain("'unsafe-eval'");
+    expect(embedHeaders["Content-Security-Policy"]).toContain("worker-src 'self' blob:");
+    expect(embedHeaders["Content-Security-Policy"]).toContain("connect-src 'self' data: blob:");
+
+    expect(appHeaders["X-Frame-Options"]).toBe("SAMEORIGIN");
+    expect(appHeaders["Content-Security-Policy"]).toContain("frame-ancestors 'self'");
   });
 });

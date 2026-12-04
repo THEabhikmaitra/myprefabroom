@@ -14,6 +14,7 @@ import {
   trackDesignTelemetry,
   type DesignTelemetryResult,
 } from "@/lib/browserShare";
+import { EmbedCodeBox } from "@/components/embed/EmbedCodeBox";
 
 interface DesignLiveCountersProps {
   slug: string;
@@ -199,6 +200,11 @@ export const DesignShareActions: React.FC<DesignShareActionsProps> = ({
           <span>Share Design</span>
         </button>
       )}
+      <EmbedCodeBox
+        embedPath={`/embed/design/${encodeURIComponent(slug)}`}
+        title={title}
+        designSlug={slug}
+      />
     </div>
   );
 };

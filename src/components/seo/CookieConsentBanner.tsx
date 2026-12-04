@@ -2,20 +2,24 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 const CONSENT_KEY = "mpr_cookie_consent_v1";
 
 export function CookieConsentBanner() {
+  const pathname = usePathname();
+  const isEmbedRoute = Boolean(pathname?.startsWith("/embed"));
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
+    if (isEmbedRoute) return;
     try {
       const saved = window.localStorage.getItem(CONSENT_KEY);
       if (!saved) setVisible(true);
     } catch {
       setVisible(false);
     }
-  }, []);
+  }, [isEmbedRoute]);
 
   const choose = (choice: "accepted" | "essential") => {
     try {
@@ -27,7 +31,7 @@ export function CookieConsentBanner() {
     setVisible(false);
   };
 
-  if (!visible) return null;
+  if (isEmbedRoute || !visible) return null;
 
   return (
     <aside

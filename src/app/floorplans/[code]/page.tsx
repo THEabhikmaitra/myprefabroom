@@ -17,6 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { getRoomPresetByCode } from "@/lib/roomPresets";
 import { computePrefabBom } from "@/lib/prefabBomCalculator";
 import { DesignViewportSwitcher } from "@/components/ar/DesignViewportSwitcher";
+import { EmbedCodeBox } from "@/components/embed/EmbedCodeBox";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
 import { ConvertedPrice } from "@/components/ui/ConvertedPrice";
@@ -245,6 +246,7 @@ export default async function FloorplanDetailPage({ params }: Props) {
               slug={params.code}
               title={title}
               scene={sceneData}
+              arPath={`/floorplans/${encodeURIComponent(params.code)}?ar=1`}
             />
 
             <div className="p-6 rounded-3xl bg-white border border-slate-200 space-y-3">
@@ -315,6 +317,10 @@ export default async function FloorplanDetailPage({ params }: Props) {
                 <Truck className="w-4 h-4 text-emerald-700" />
                 <span>Check Crane &amp; Street Width</span>
               </Link>
+              <EmbedCodeBox
+                embedPath={`/embed/floorplan/${encodeURIComponent(params.code)}`}
+                title={title}
+              />
             </div>
 
             {approvedVendors.length > 0 && (
