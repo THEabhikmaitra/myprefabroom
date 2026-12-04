@@ -17,6 +17,7 @@ import {
 import { GlobalLocationSelect, type SelectedGlobalLocation } from "@/components/geo/GlobalLocationSelect";
 import { BrandLogoInput } from "@/components/vendor/BrandLogoInput";
 import { POPULAR_CURRENCIES, resolveCurrencyForCountry } from "@/lib/currency/fxEngine";
+import { getCountryPlaybook } from "@/lib/global/countryPlaybook";
 
 const SPECIALTY_CHIPS = [
   "Office pods",
@@ -65,6 +66,18 @@ export interface VendorOnboardingWizardProps {
   setWarrantyYears: (v: number) => void;
   isRegistering: boolean;
   regError: string | null;
+  entityType?: string;
+  setEntityType?: (v: string) => void;
+  taxRegistrationId?: string;
+  setTaxRegistrationId?: (v: string) => void;
+  monthlyCapacityUnits?: number;
+  setMonthlyCapacityUnits?: (v: number) => void;
+  supportsMilestones?: boolean;
+  setSupportsMilestones?: (v: boolean) => void;
+  shipsInternationally?: boolean;
+  setShipsInternationally?: (v: boolean) => void;
+  slaAccepted?: boolean;
+  setSlaAccepted?: (v: boolean) => void;
   onSubmit: (e: React.FormEvent) => void;
   onSignOut: () => void;
 }
@@ -97,9 +110,22 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
   setWarrantyYears,
   isRegistering,
   regError,
+  entityType = "Company / LLC / Pvt Ltd",
+  setEntityType,
+  taxRegistrationId = "",
+  setTaxRegistrationId,
+  monthlyCapacityUnits = 10,
+  setMonthlyCapacityUnits,
+  supportsMilestones = true,
+  setSupportsMilestones,
+  shipsInternationally = false,
+  setShipsInternationally,
+  slaAccepted = true,
+  setSlaAccepted,
   onSubmit,
   onSignOut,
 }) => {
+  const playbook = getCountryPlaybook(locMeta.countryCode || "US");
   const uid = useId();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [stepError, setStepError] = useState<string | null>(null);
@@ -757,6 +783,95 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
               />
             </div>
           </div>
+
+          {setTaxRegistrationId && (
+            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+              <div className="text-xs font-extrabold text-slate-900">
+                Verification, Tax &amp; Order Terms ({playbook.countryCode})
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label htmlFor={`${uid}-entity`} className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Business Type
+                  </label>
+                  <select
+                    id={`${uid}-entity`}
+                    value={entityType}
+                    onChange={(e) => setEntityType?.(e.target.value)}
+                    className="w-full min-h-[44px] px-2.5 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900"
+                  >
+                    <option value="Sole Proprietor">Sole Proprietor</option>
+                    <option value="Partnership / LLP">Partnership / LLP</option>
+                    <option value="Company / LLC / Pvt Ltd">Company / LLC / Pvt Ltd</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor={`${uid}-taxid`} className="block text-[11px] font-bold text-slate-700 mb-1">
+                    {playbook.taxIdLabel} (Optional)
+                  </label>
+                  <input
+                    id={`${uid}-taxid`}
+                    type="text"
+                    value={taxRegistrationId}
+                    onChange={(e) => setTaxRegistrationId?.(e.target.value)}
+                    placeholder="For Verified Tax badge"
+                    className="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-mono text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label htmlFor={`${uid}-cap`} className="block text-[11px] font-bold text-slate-700 mb-1">
+                    Units / Month Capacity
+                  </label>
+                  <input
+                    id={`${uid}-cap`}
+                    type="text"
+                    inputMode="numeric"
+                    value={monthlyCapacityUnits}
+                    onChange={(e) =>
+                      setMonthlyCapacityUnits?.(
+                        Math.min(500, Math.max(1, parseInt(e.target.value.replace(/\D/g, "") || "1", 10)))
+                      )
+                    }
+                    className="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-mono text-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-4 text-[11px] text-slate-700">
+                <label className="inline-flex items-center gap-1.5 font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={supportsMilestones}
+                    onChange={(e) => setSupportsMilestones?.(e.target.checked)}
+                    className="w-4 h-4 accent-emerald-700"
+                  />
+                  <span>Stage Milestones OK (30/40/30)</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={shipsInternationally}
+                    onChange={(e) => setShipsInternationally?.(e.target.checked)}
+                    className="w-4 h-4 accent-emerald-700"
+                  />
+                  <span>Ships Flat-Pack Export (HS 9406)</span>
+                </label>
+              </div>
+
+              <label className="flex items-start gap-2 text-[11px] text-slate-800 cursor-pointer pt-1 border-t border-slate-200">
+                <input
+                  type="checkbox"
+                  required
+                  checked={slaAccepted}
+                  onChange={(e) => setSlaAccepted?.(e.target.checked)}
+                  className="w-4 h-4 mt-0.5 accent-emerald-700 shrink-0"
+                />
+                <span>
+                  I confirm active business/tax status, quoted BOM &amp; warranty adherence, and transit/safety docs ({playbook.transitDocLabel}).
+                </span>
+              </label>
+            </div>
+          )}
 
           <div className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-700">
             <strong className="text-slate-900">{companyName || "Workshop"}</strong> · {city || locMeta.cityName || "City"} · {currency} · {leadDays}d · {warrantyYears}yr{" "}

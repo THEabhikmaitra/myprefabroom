@@ -37,3 +37,6 @@ next-env.d.ts
 
 # Runner logs
 logs/
+
+# Private KYC & order documents
+/storage/

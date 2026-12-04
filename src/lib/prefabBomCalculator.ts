@@ -1,3 +1,4 @@
+import { getDefaultTaxPctForCountry } from "@/lib/currency/fxEngine";
 import { EQUIPMENT_CATALOG } from "@/lib/equipmentCatalog";
 import {
   calculateSiteLogistics,
@@ -73,6 +74,9 @@ export interface ComputePrefabBomInput {
   catalogElements?: CatalogElementItem[];
   catalogAttributes?: CatalogAttributeItem[];
   catalogLogisticsDefaults?: Partial<LogisticsDefaultsConfig> | null;
+  countryCode?: string | null;
+  taxRateOverridePct?: number | null;
+  quantity?: number;
 }
 
 export interface ComputedPrefabBomResult extends BomSummary {
@@ -98,14 +102,25 @@ export function computePrefabBom({
   catalogElements = [],
   catalogAttributes = [],
   catalogLogisticsDefaults = null,
+  countryCode = null,
+  taxRateOverridePct = null,
+  quantity = 1,
 }: ComputePrefabBomInput): ComputedPrefabBomResult {
+  const safeQty = Math.max(1, Math.min(20, Math.round(Number(quantity) || 1)));
+  const isIndia = !countryCode || countryCode.toUpperCase() === "IN";
   const items: BomSummary["items"] = [];
   const elMap = new Map(catalogElements.map((e) => [e.code, e]));
   const attrMap = new Map(catalogAttributes.map((a) => [a.code, a]));
 
   const defaults = catalogLogisticsDefaults ?? DEFAULT_LOGISTICS_CONFIG;
   const vendorDefaults = defaultsToVendorLogistics(defaults);
-  const siteLogistics = calculateSiteLogistics(cabins, logistics, vendorDefaults, defaults);
+  const siteLogistics = calculateSiteLogistics(
+    cabins,
+    logistics,
+    vendorDefaults,
+    defaults,
+    countryCode || "US"
+  );
   const cabinMultiplier = 1 - siteLogistics.conditionDiscountPct / 100;
 
   const lookupElement = (code: string) => {
@@ -248,23 +263,58 @@ export function computePrefabBom({
     });
   }
 
-  const productSubtotal = items.reduce((sum, item) => sum + item.total, 0);
-  const subtotal = productSubtotal + siteLogistics.foundationOrCanopyCost;
-  const gstRatePct = defaults.gstRatePct ?? 18;
-  const tax = Math.round(subtotal * (gstRatePct / 100));
-  const totalCost =
-    subtotal + tax + siteLogistics.transportCost + siteLogistics.craneOrAssemblyCost;
+  const productSubtotal = items.reduce((sum, item) => sum + item.total, 0) * safeQty;
+  const scaledFoundation = siteLogistics.foundationOrCanopyCost * safeQty;
+  const scaledTransport = siteLogistics.transportCost * safeQty;
+  const scaledCrane = siteLogistics.craneOrAssemblyCost * safeQty;
+  const subtotal = productSubtotal + scaledFoundation;
+  const resolvedTaxPct =
+    typeof taxRateOverridePct === "number" && Number.isFinite(taxRateOverridePct)
+      ? taxRateOverridePct
+      : countryCode
+      ? getDefaultTaxPctForCountry(countryCode)
+      : defaults.gstRatePct ?? 18;
+  const tax = Math.round(subtotal * (resolvedTaxPct / 100));
+  const totalCost = subtotal + tax + scaledTransport + scaledCrane;
+
+  if (!isIndia) {
+    const neutralBrand = (b?: string) => {
+      if (!b) return undefined;
+      if (/tata|jindal|fenesta|ais|asian paints|berger|godrej|voltas|havells/i.test(b)) {
+        return "Certified Industrial Grade";
+      }
+      return b;
+    };
+    for (const item of items) {
+      if (item.brand) item.brand = neutralBrand(item.brand);
+      if (safeQty > 1) {
+        item.count = item.count * safeQty;
+        item.total = item.total * safeQty;
+      }
+    }
+  } else if (safeQty > 1) {
+    for (const item of items) {
+      item.count = item.count * safeQty;
+      item.total = item.total * safeQty;
+    }
+  }
 
   return {
     items,
     subtotal,
     tax,
-    transportCost: siteLogistics.transportCost,
-    craneOrAssemblyCost: siteLogistics.craneOrAssemblyCost,
-    foundationOrCanopyCost: siteLogistics.foundationOrCanopyCost,
+    transportCost: scaledTransport,
+    craneOrAssemblyCost: scaledCrane,
+    foundationOrCanopyCost: scaledFoundation,
     totalCost,
-    gstRatePct,
-    siteLogistics,
+    gstRatePct: resolvedTaxPct,
+    siteLogistics: {
+      ...siteLogistics,
+      transportCost: scaledTransport,
+      craneOrAssemblyCost: scaledCrane,
+      foundationOrCanopyCost: scaledFoundation,
+      estimatedWeightKg: siteLogistics.estimatedWeightKg * safeQty,
+    },
   };
 }
 

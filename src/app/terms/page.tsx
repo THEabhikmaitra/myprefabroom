@@ -92,17 +92,44 @@ export default function TermsPage() {
           </p>
         </section>
 
-        <section className="space-y-2">
-          <h2 className="text-base font-bold text-slate-900">2. Platform Role &amp; Vendor Quotes</h2>
+        <section className="space-y-3">
+          <h2 className="text-base font-bold text-slate-900">2. Platform Role &amp; Responsibility Matrix (All Countries)</h2>
           <p className="text-xs sm:text-sm leading-7 text-slate-700">
-            MyPrefabRoom is an independent 3D planning tool and quote-comparison directory. We do not manufacture, ship, or install prefabricated structures directly unless explicitly stated in a separate written contract. Any fabrication agreement, warranty, GST invoice, or payment schedule is solely between you and the verified manufacturer you choose.
+            MyPrefabRoom operates strictly as a <strong>Guided Coordinator</strong>, 3D planning studio, and quote-comparison platform — not a factory, builder, escrow custodian, or regulated lender. Unless covered by a separate written contract, each party owns clear responsibilities:
+          </p>
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="bg-slate-100 border-b border-slate-200 text-slate-900">
+                  <th className="p-3">Role</th>
+                  <th className="p-3">What They Own</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 text-slate-700">
+                <tr>
+                  <td className="p-3 font-bold text-slate-900">Buyer</td>
+                  <td className="p-3">Property / landlord / society NOC, local zoning or building permits, site foundation plinth, crane access &amp; power/water hookups, written PO &amp; direct milestone payments.</td>
+                </tr>
+                <tr>
+                  <td className="p-3 font-bold text-slate-900">Maker / Seller</td>
+                  <td className="p-3">Active business &amp; Tax/VAT/GST registration, tax invoice &amp; waybill / E-Way / HS 9406 export docs, adhering to quoted BOM gauge/core specs, transport safety, and written defect/leak warranty.</td>
+                </tr>
+                <tr>
+                  <td className="p-3 font-bold text-slate-900">MyPrefabRoom</td>
+                  <td className="p-3">3D specs, itemized BOM &amp; Scope sheets, milestone tracking, KYC badge review, dispute mediation, and routing optional financing leads to regulated partner lenders.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p className="text-[11px] text-slate-600 leading-relaxed">
+            <strong>Maker SLA &amp; Onboarding Terms:</strong> Participating fabricators attest active tax/business compliance, accurate BOM spec adherence, dispatch/lead-time updates, and transparent warranty exclusions before listing.
           </p>
         </section>
 
         <section className="space-y-2">
-          <h2 className="text-base font-bold text-slate-900">3. Planning, Zoning &amp; Cost Estimates</h2>
+          <h2 className="text-base font-bold text-slate-900">3. Planning, Zoning, Tax &amp; Financing Disclaimer</h2>
           <p className="text-xs sm:text-sm leading-7 text-slate-700">
-            All cost estimates, crane access notes, municipal permit summaries, load tables, and tax or loan examples are provided strictly for planning reference. Always verify site-specific structural safety, wind/seismic compliance, electrical earthing, and local municipal bylaws with licensed engineers and legal/tax professionals before construction.
+            All prices, HS/HSN/SAC codes (such as WCO HS 9406 or India HSN 9406 / SAC 9973 / SAC 9954), indicative EMIs, crane access checks, and zoning notes are informational planning benchmarks — <strong>not legal, tax, structural engineering, or financial advice</strong>. Regulated third-party lenders/NBFCs/banks handle KYC, credit underwriting (typically based on borrower income/cash flow rather than relocatable unit collateral), sanction, and collections directly. Confirm municipal permits, bylaws, and tax/contract wording with licensed professionals before committing funds.
           </p>
         </section>
 

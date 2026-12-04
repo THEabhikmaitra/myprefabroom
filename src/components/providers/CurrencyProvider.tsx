@@ -6,7 +6,10 @@ import {
   convertCurrency,
   formatConvertedMoney,
   formatDistanceValue,
+  formatLengthSpan,
+  formatAreaValue,
   formatMoney,
+  getDefaultTaxPctForCountry,
   getDistanceUnitForCountry,
   getTaxLabelForCountry,
   normalizeCurrencyCode,
@@ -14,6 +17,7 @@ import {
   resolveCurrencyForCountry,
   STATIC_FX_PER_INR,
 } from "@/lib/currency/fxEngine";
+import { getCountryPlaybook, type CountryPlaybook } from "@/lib/global/countryPlaybook";
 import { currencySymbolFor } from "@/lib/geo/worldGeo";
 import { resolveHreflangCodeForLocation } from "@/lib/seoEngine/hreflang";
 
@@ -31,7 +35,9 @@ interface CurrencyContextValue {
   fxSource: string;
   isManual: boolean;
   taxLabel: string;
+  taxPct: number;
   distanceUnit: "mi" | "km";
+  playbook: CountryPlaybook;
   countryCurrencies: Array<{ code: string; name: string; flag: string; currency: string }>;
   setManualCurrency: (currencyCode: string, countryCode?: string) => void;
   syncLocationCountry: (countryCode: string) => void;
@@ -44,6 +50,8 @@ interface CurrencyContextValue {
     opts?: { compact?: boolean; decimals?: number }
   ) => string;
   formatDistance: (km: number) => string;
+  formatArea: (sqFt: number) => string;
+  formatSpan: (feet: number) => string;
 }
 
 const CurrencyContext = createContext<CurrencyContextValue | null>(null);
@@ -237,6 +245,10 @@ export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, [countryCode]);
 
+  const playbook = useMemo(() => getCountryPlaybook(countryCode), [countryCode]);
+  const formatArea = useCallback((sqFt: number) => formatAreaValue(sqFt, countryCode), [countryCode]);
+  const formatSpan = useCallback((feet: number) => formatLengthSpan(feet, countryCode), [countryCode]);
+
   const value = useMemo<CurrencyContextValue>(
     () => ({
       currency,
@@ -246,7 +258,9 @@ export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       fxSource,
       isManual,
       taxLabel: getTaxLabelForCountry(countryCode, currency),
+      taxPct: getDefaultTaxPctForCountry(countryCode, currency),
       distanceUnit: getDistanceUnitForCountry(countryCode, currency),
+      playbook,
       countryCurrencies: EMPTY_COUNTRIES,
       setManualCurrency,
       syncLocationCountry,
@@ -255,6 +269,8 @@ export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       formatFromInr,
       formatFromCurrency,
       formatDistance,
+      formatArea,
+      formatSpan,
     }),
     [
       currency,
@@ -262,6 +278,7 @@ export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       ratesPerInr,
       fxSource,
       isManual,
+      playbook,
       setManualCurrency,
       syncLocationCountry,
       resetToAutoDetect,
@@ -269,6 +286,8 @@ export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       formatFromInr,
       formatFromCurrency,
       formatDistance,
+      formatArea,
+      formatSpan,
     ]
   );
 
@@ -283,7 +302,9 @@ const FALLBACK_CTX: CurrencyContextValue = {
   fxSource: "static-fallback",
   isManual: false,
   taxLabel: "Est. Tax",
+  taxPct: 7.5,
   distanceUnit: "mi",
+  playbook: getCountryPlaybook("US"),
   countryCurrencies: [],
   setManualCurrency: () => {},
   syncLocationCountry: () => {},
@@ -293,6 +314,8 @@ const FALLBACK_CTX: CurrencyContextValue = {
   formatFromCurrency: (a, f = "INR", opts) =>
     formatMoney(convertCurrency(a, f || "INR", "USD", STATIC_FX_PER_INR), "USD", opts),
   formatDistance: (km) => formatDistanceValue(km, "US", "USD"),
+  formatArea: (sqFt) => formatAreaValue(sqFt, "US"),
+  formatSpan: (feet) => formatLengthSpan(feet, "US"),
 };
 
 export function useCurrency(): CurrencyContextValue {

@@ -8,6 +8,12 @@ import { signIn } from "next-auth/react";
 import { useStudioStore } from "@/store/useStudioStore";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { formatMoney } from "@/lib/currency/fxEngine";
+import {
+  filterAndRankVendors,
+  type RankableVendorItem,
+  type VendorFilterKey,
+  type VendorSortMode,
+} from "@/lib/vendors/vendorRanking";
 import { GoogleAuthPrompt } from "./GoogleAuthPrompt";
 import {
   X,
@@ -27,25 +33,39 @@ import {
   Truck,
 } from "lucide-react";
 
-interface VendorQuote {
+interface VendorQuote extends RankableVendorItem {
   vendorId: string;
   companyName: string;
   logoUrl?: string | null;
   city: string;
+  countryCode?: string;
   currency?: string;
   phone?: string;
   rating: number;
   leadDays: number;
+  transitDays?: number;
+  totalEtaDays?: number;
   warrantyYears: number;
   isSponsored: boolean;
+  isPartnerFeatured?: boolean;
   sponsoredBidAmt?: number;
   adHeadline?: string | null;
   subtotal?: number;
   tax?: number;
+  taxRatePct?: number;
   transportCost?: number;
   craneOrAssemblyCost?: number;
   totalCost: number;
+  normalizedPriceInr: number;
   savingsVsBase: number;
+  distanceKm?: number | null;
+  inServiceArea?: boolean;
+  isLocalCountry?: boolean;
+  fulfillmentType?: "DOMESTIC" | "EXPORT";
+  incotermHint?: string;
+  kycVerified?: boolean;
+  supportsMilestones?: boolean;
+  shipsInternationally?: boolean;
   knockDownSupported?: boolean;
   sellsRefurbished?: boolean;
   refurbStockCount?: number;
@@ -64,15 +84,18 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
   const customerContact = useStudioStore((state) => state.customerContact);
   const updateCustomerContact = useStudioStore((state) => state.updateCustomerContact);
   const getBom = useStudioStore((state) => state.getBom);
-  const { currency, convertAmount, formatFromCurrency, formatDistance } = useCurrency();
+  const { currency, countryCode, playbook, convertAmount, formatFromCurrency, formatDistance } =
+    useCurrency();
 
   const bom = getBom();
 
   const [rawVendorQuotes, setRawVendorQuotes] = useState<Omit<VendorQuote, "savingsVsBase">[]>([]);
   const [isLoadingQuotes, setIsLoadingQuotes] = useState(false);
-  const [sortBy, setSortBy] = useState<"price" | "timeline" | "warranty">("price");
+  const [sortBy, setSortBy] = useState<VendorSortMode>("recommended");
+  const [activeFilters, setActiveFilters] = useState<VendorFilterKey[]>([]);
   const [viewMode, setViewMode] = useState<"cards" | "matrix">("cards");
   const [emiMonths, setEmiMonths] = useState<number>(36);
+  const [emiApr, setEmiApr] = useState<number>(10.5);
   const [activeVendorId, setActiveVendorId] = useState<string | null>(null);
   const [activeQuoteId, setActiveQuoteId] = useState<string | null>(null);
   const [chatMessages, setChatMessages] = useState<
@@ -94,7 +117,17 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
     fetch("/api/quotes/compare", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cabins, equipment, logistics }),
+      body: JSON.stringify({
+        cabins,
+        equipment,
+        logistics,
+        buyer: {
+          countryCode: customerContact.countryCode || countryCode,
+          city: customerContact.city,
+          latitude: customerContact.latitude,
+          longitude: customerContact.longitude,
+        },
+      }),
     })
       .then((res) => res.json())
       .then((data) => {
@@ -109,36 +142,49 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [activeDrawer, cabins, equipment, logistics]);
+  }, [
+    activeDrawer,
+    cabins,
+    equipment,
+    logistics,
+    countryCode,
+    customerContact.countryCode,
+    customerContact.city,
+    customerContact.latitude,
+    customerContact.longitude,
+  ]);
 
   const vendorQuotes: VendorQuote[] = useMemo(() => {
     const baseline = bom.totalCost || 1;
-    return rawVendorQuotes.map((q) => ({
-      ...q,
-      savingsVsBase: baseline - convertAmount(q.totalCost, q.currency || "INR", "INR"),
-    }));
+    return rawVendorQuotes.map((q) => {
+      const normalized =
+        q.normalizedPriceInr || convertAmount(q.totalCost, q.currency || "INR", "INR");
+      return {
+        ...q,
+        normalizedPriceInr: normalized,
+        savingsVsBase: baseline - normalized,
+      };
+    });
   }, [rawVendorQuotes, bom.totalCost, convertAmount]);
 
   const activeVendor = vendorQuotes.find((v) => v.vendorId === activeVendorId) || null;
 
-  const sortedQuotes = [...vendorQuotes].sort((a, b) => {
-    if (a.isSponsored && !b.isSponsored) return -1;
-    if (!a.isSponsored && b.isSponsored) return 1;
-    if (a.isSponsored && b.isSponsored && (b.sponsoredBidAmt || 0) !== (a.sponsoredBidAmt || 0)) {
-      if (sortBy === "price") {
-        return (b.sponsoredBidAmt || 0) - (a.sponsoredBidAmt || 0);
-      }
-    }
-    if (sortBy === "price") {
-      return (
-        convertAmount(a.totalCost, a.currency || "INR", "INR") -
-        convertAmount(b.totalCost, b.currency || "INR", "INR")
-      );
-    }
-    if (sortBy === "timeline") return a.leadDays - b.leadDays;
-    if (sortBy === "warranty") return b.warrantyYears - a.warrantyYears;
-    return 0;
-  });
+  const { sorted: sortedQuotes, featuredSlot } = useMemo(
+    () =>
+      filterAndRankVendors(vendorQuotes, {
+        sortBy,
+        filters: activeFilters,
+        prefersKnockDown:
+          logistics.deliveryMode === "KNOCK_DOWN" || logistics.roadWidth === "NARROW",
+      }),
+    [vendorQuotes, sortBy, activeFilters, logistics.deliveryMode, logistics.roadWidth]
+  );
+
+  const toggleQuoteFilter = (key: VendorFilterKey) => {
+    setActiveFilters((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  };
 
   const handleStartInquiry = (vendor: VendorQuote) => {
     setActiveVendorId(vendor.vendorId);
@@ -444,6 +490,7 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
                       type="text"
                       name="city"
                       required
+                      autoComplete="address-level2"
                       placeholder="City / Town *"
                       aria-label="Delivery city or town"
                       toolparamdescription="Destination city or town for prefab room delivery."
@@ -455,9 +502,10 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
                       type="text"
                       name="pincode"
                       required
-                      placeholder="6-Digit PIN Code *"
-                      aria-label="Postal or PIN code"
-                      toolparamdescription="Delivery postal, ZIP, or 6-digit PIN code."
+                      autoComplete="postal-code"
+                      placeholder={`${playbook.postalLabel} *`}
+                      aria-label={playbook.postalLabel}
+                      toolparamdescription="Delivery postal, ZIP, or PIN code."
                       value={customerContact.pincode}
                       onChange={(e) => updateCustomerContact({ pincode: e.target.value })}
                       className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-slate-900 font-mono placeholder-slate-500 focus:outline-none focus:border-amber-400"
@@ -661,56 +709,86 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
                 Change
               </button>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center space-x-1.5 text-slate-600">
-                <ArrowUpDown className="w-3.5 h-3.5" />
-                <span>Sort:</span>
-                <div className="flex items-center space-x-1 bg-slate-100 p-0.5 rounded-xl border border-slate-300">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-300 text-[11px]">
+                  {(
+                    [
+                      { id: "recommended", label: "Recommended" },
+                      { id: "nearby", label: "Nearby" },
+                      { id: "price_asc", label: "Low → High" },
+                      { id: "price_desc", label: "High → Low" },
+                      { id: "quickest", label: "Quickest" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setSortBy(opt.id)}
+                      className={`px-2 py-1 rounded-lg transition ${
+                        sortBy === opt.id
+                          ? "bg-emerald-600 text-white font-bold"
+                          : "text-slate-700 hover:text-slate-900"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center space-x-1 bg-slate-100 p-0.5 rounded-xl border border-slate-300 text-[11px]">
                   <button
-                    onClick={() => setSortBy("price")}
+                    type="button"
+                    onClick={() => setViewMode("cards")}
                     className={`px-2 py-1 rounded-lg transition ${
-                      sortBy === "price" ? "bg-emerald-500 text-slate-950 font-bold" : "text-slate-700 hover:text-slate-900"
+                      viewMode === "cards"
+                        ? "bg-cyan-600 text-white font-bold"
+                        : "text-slate-700 hover:text-slate-900"
                     }`}
                   >
-                    Best
+                    Cards
                   </button>
                   <button
-                    onClick={() => setSortBy("timeline")}
+                    type="button"
+                    onClick={() => setViewMode("matrix")}
                     className={`px-2 py-1 rounded-lg transition ${
-                      sortBy === "timeline" ? "bg-emerald-500 text-slate-950 font-bold" : "text-slate-700 hover:text-slate-900"
+                      viewMode === "matrix"
+                        ? "bg-cyan-600 text-white font-bold"
+                        : "text-slate-700 hover:text-slate-900"
                     }`}
                   >
-                    Fastest
-                  </button>
-                  <button
-                    onClick={() => setSortBy("warranty")}
-                    className={`px-2 py-1 rounded-lg transition ${
-                      sortBy === "warranty" ? "bg-emerald-500 text-slate-950 font-bold" : "text-slate-700 hover:text-slate-900"
-                    }`}
-                  >
-                    Warranty
+                    Table
                   </button>
                 </div>
               </div>
-              <div className="flex items-center space-x-1 bg-slate-100 p-0.5 rounded-xl border border-slate-300 text-[11px]">
-                <button
-                  type="button"
-                  onClick={() => setViewMode("cards")}
-                  className={`px-2 py-1 rounded-lg transition ${
-                    viewMode === "cards" ? "bg-cyan-500 text-slate-950 font-bold" : "text-slate-700 hover:text-slate-900"
-                  }`}
-                >
-                  Cards
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode("matrix")}
-                  className={`px-2 py-1 rounded-lg transition ${
-                    viewMode === "matrix" ? "bg-cyan-500 text-slate-950 font-bold" : "text-slate-700 hover:text-slate-900"
-                  }`}
-                >
-                  Compare Table
-                </button>
+
+              <div className="flex flex-wrap gap-1 text-[10px]">
+                {(
+                  [
+                    { id: "within_radius", label: "Near Me" },
+                    { id: "flat_pack", label: "Flat-Pack" },
+                    { id: "refurbished", label: "Used/Refurb" },
+                    { id: "warranty_5y", label: "5yr+ Warranty" },
+                    { id: "milestones_ok", label: "Stage Pay" },
+                    { id: "export_capable", label: "Global Export" },
+                  ] as const
+                ).map((f) => {
+                  const active = activeFilters.includes(f.id);
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => toggleQuoteFilter(f.id)}
+                      className={`px-2 py-0.5 rounded-full border font-semibold transition ${
+                        active
+                          ? "bg-cyan-700 border-cyan-700 text-white"
+                          : "bg-slate-50 border-slate-300 text-slate-700 hover:border-cyan-500"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -738,21 +816,40 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
               </div>
             ) : viewMode === "matrix" ? (
               <div className="space-y-3">
-                <div className="flex items-center justify-between text-[11px] bg-white p-2.5 rounded-xl border border-slate-200">
-                  <span className="text-slate-700 font-medium">EMI Tenure (10.5% p.a.)</span>
-                  <div className="flex gap-1">
-                    {[12, 24, 36, 60].map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setEmiMonths(m)}
-                        className={`px-2 py-0.5 rounded-lg font-mono ${
-                          emiMonths === m ? "bg-emerald-500 text-slate-950 font-bold" : "bg-slate-100 text-slate-700"
-                        }`}
-                      >
-                        {m}m
-                      </button>
-                    ))}
+                <div className="space-y-1.5 text-[11px] bg-white p-2.5 rounded-xl border border-slate-200">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-slate-700 font-medium">
+                      Indicative EMI (~{emiApr.toFixed(1)}% · non-binding)
+                    </span>
+                    <div className="flex gap-1">
+                      {[12, 24, 36, 60].map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setEmiMonths(m)}
+                          className={`px-2 py-0.5 rounded-lg font-mono ${
+                            emiMonths === m ? "bg-emerald-600 text-white font-bold" : "bg-slate-100 text-slate-700"
+                          }`}
+                        >
+                          {m}m
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="quote-apr-slider" className="text-[10px] text-slate-600 shrink-0">
+                      Est. APR %:
+                    </label>
+                    <input
+                      id="quote-apr-slider"
+                      type="range"
+                      min={8}
+                      max={18}
+                      step={0.5}
+                      value={emiApr}
+                      onChange={(e) => setEmiApr(Number(e.target.value))}
+                      className="flex-1 accent-emerald-600"
+                    />
                   </div>
                 </div>
                 <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-slate-50">
@@ -762,13 +859,13 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
                         <th className="p-2.5">Maker</th>
                         <th className="p-2.5 text-right">Landed</th>
                         <th className="p-2.5 text-right">EMI/mo</th>
-                        <th className="p-2.5 text-center">Lead</th>
+                        <th className="p-2.5 text-center">ETA</th>
                         <th className="p-2.5 text-right">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-800/70 text-slate-800">
                       {sortedQuotes.map((q) => {
-                        const r = 0.105 / 12;
+                        const r = emiApr / 100 / 12;
                         const emi = Math.round(
                           (q.totalCost * r * Math.pow(1 + r, emiMonths)) /
                             (Math.pow(1 + r, emiMonths) - 1)
@@ -817,99 +914,141 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
                 </div>
               </div>
             ) : (
-              sortedQuotes.map((q) => (
-                <div
-                  key={q.vendorId}
-                  className={`p-4 rounded-2xl border transition-all ${
-                    q.isSponsored
-                      ? "border-amber-300 bg-gradient-to-br from-slate-900 to-amber-950/20 shadow-xl"
-                      : "border-slate-200 bg-slate-850/60 hover:border-slate-300"
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    {q.isSponsored ? (
-                      <span className="flex items-center space-x-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-[10px] font-bold text-amber-800">
-                        <Sparkles className="w-3 h-3 text-amber-800" />
-                        <span>FEATURED PARTNER</span>
+              <>
+                {featuredSlot && sortBy !== "recommended" && (
+                  <div className="p-3 rounded-2xl bg-amber-50 border border-amber-300 flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-bold text-amber-900">
+                        Featured Partner Spotlight
                       </span>
-                    ) : (
-                      <span className="text-[10px] font-mono text-slate-600">VERIFIED MAKER</span>
-                    )}
-                    <div className="flex items-center space-x-1 text-amber-800 text-xs font-semibold">
-                      <Star className="w-3.5 h-3.5 fill-amber-400" />
-                      <span>{q.rating}</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      {q.logoUrl && (
-                        <img
-                          title={`${q.companyName} logo`}
-                          loading="lazy"
-                          decoding="async"
-                          src={q.logoUrl}
-                          alt={`${q.companyName} logo`}
-                          className="w-9 h-9 rounded-xl border border-slate-200 bg-white object-contain shrink-0 mt-0.5"
-                        />
-                      )}
-                      <div className="min-w-0">
-                        <h3 className="text-sm font-bold text-slate-900">{q.companyName}</h3>
-                        {q.isSponsored && q.adHeadline && (
-                          <div className="text-[11px] text-amber-800 font-medium">{q.adHeadline}</div>
-                        )}
-                        <div className="flex items-center space-x-1 text-xs text-slate-600 mt-0.5">
-                          <Building2 className="w-3.5 h-3.5" />
-                          <span>{q.city}</span>
-                        </div>
+                      <div className="font-bold text-slate-900 truncate">
+                        {featuredSlot.companyName} ·{" "}
+                        {formatFromCurrency(featuredSlot.totalCost, featuredSlot.currency || "INR")}
                       </div>
                     </div>
-                    <div className="text-right">
-                      <div className="text-lg font-bold font-mono text-emerald-800">
-                        {formatFromCurrency(q.totalCost, q.currency || "INR")}
-                      </div>
-                      {(q.currency || "INR") !== currency && (
-                        <div className="text-[10px] text-slate-600 font-mono">
-                          Maker quote: {formatMoney(q.totalCost, q.currency || "INR")} ({q.currency})
-                        </div>
-                      )}
-                      <div className="text-[10px] text-slate-600 font-mono">
-                        {logistics.deliveryMode === "SELF_PICKUP"
-                          ? "Ex-Factory Self-Pickup"
-                          : `incl. ${formatFromCurrency((q.transportCost || 0) + (q.craneOrAssemblyCost || 0), q.currency || "INR", { compact: true })} logistics`}
-                      </div>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleStartInquiry(featuredSlot)}
+                      className="px-2.5 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-bold text-[11px] shrink-0"
+                    >
+                      Quote
+                    </button>
                   </div>
-
-                  <div className="grid grid-cols-2 gap-2 my-3 py-2 px-3 rounded-xl bg-white border border-slate-200 text-xs">
-                    <div className="flex items-center space-x-1.5 text-slate-700">
-                      <Clock className="w-3.5 h-3.5 text-cyan-800" />
-                      <span>Ready in <strong>{q.leadDays} Days</strong></span>
-                    </div>
-                    <div className="flex items-center space-x-1.5 text-slate-700">
-                      <Shield className="w-3.5 h-3.5 text-emerald-800" />
-                      <span><strong>{q.warrantyYears} Yr</strong> Warranty</span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1 mb-3.5 text-[11px] text-slate-700">
-                    {q.features.map((f, idx) => (
-                      <div key={idx} className="flex items-center space-x-1.5">
-                        <Check className="w-3 h-3 text-emerald-800 shrink-0" />
-                        <span>{f}</span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <button
-                    onClick={() => handleStartInquiry(q)}
-                    className="w-full flex items-center justify-center space-x-2 py-2.5 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-500/30 border border-emerald-300 text-emerald-800 font-bold text-xs transition"
+                )}
+                {sortedQuotes.map((q) => (
+                  <div
+                    key={q.vendorId}
+                    className={`p-4 rounded-2xl border transition-all ${
+                      q.isSponsored
+                        ? "border-amber-300 bg-amber-50/30 shadow-sm"
+                        : "border-slate-200 bg-white hover:border-slate-300"
+                    }`}
                   >
-                    <PhoneCall className="w-3.5 h-3.5" />
-                    <span>Get Actual Final Price</span>
-                  </button>
-                </div>
-              ))
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {q.isSponsored ? (
+                          <span className="flex items-center space-x-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-[10px] font-bold text-amber-800">
+                            <Sparkles className="w-3 h-3 text-amber-800" />
+                            <span>FEATURED</span>
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-mono text-slate-600">
+                            {q.kycVerified ? "TAX VERIFIED" : "LISTED MAKER"}
+                          </span>
+                        )}
+                        {q.fulfillmentType === "EXPORT" ? (
+                          <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 text-[10px] font-semibold">
+                            Export Flat-Pack
+                          </span>
+                        ) : q.distanceKm ? (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[10px] font-semibold">
+                            {formatDistance(q.distanceKm)}
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="flex items-center space-x-1 text-amber-800 text-xs font-semibold">
+                        <Star className="w-3.5 h-3.5 fill-amber-400" />
+                        <span>{q.rating}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start justify-between">
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        {q.logoUrl && (
+                          <img
+                            title={`${q.companyName} logo`}
+                            loading="lazy"
+                            decoding="async"
+                            src={q.logoUrl}
+                            alt={`${q.companyName} logo`}
+                            className="w-9 h-9 rounded-xl border border-slate-200 bg-white object-contain shrink-0 mt-0.5"
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-bold text-slate-900">{q.companyName}</h3>
+                          {q.isSponsored && q.adHeadline && (
+                            <div className="text-[11px] text-amber-800 font-medium">{q.adHeadline}</div>
+                          )}
+                          <div className="flex items-center space-x-1 text-xs text-slate-600 mt-0.5">
+                            <Building2 className="w-3.5 h-3.5" />
+                            <span>
+                              {q.city}
+                              {q.countryCode ? `, ${q.countryCode}` : ""}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-lg font-bold font-mono text-emerald-800">
+                          {formatFromCurrency(q.totalCost, q.currency || "INR")}
+                        </div>
+                        {(q.currency || "INR") !== currency && (
+                          <div className="text-[10px] text-slate-600 font-mono">
+                            Maker: {formatMoney(q.totalCost, q.currency || "INR")}
+                          </div>
+                        )}
+                        <div className="text-[10px] text-slate-600 font-mono">
+                          {logistics.deliveryMode === "SELF_PICKUP"
+                            ? "Self-Pickup (Ex-Works)"
+                            : `incl. ${formatFromCurrency((q.transportCost || 0) + (q.craneOrAssemblyCost || 0), q.currency || "INR", { compact: true })} logistics`}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 my-3 py-2 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                      <div className="flex items-center space-x-1.5 text-slate-700">
+                        <Clock className="w-3.5 h-3.5 text-cyan-800" />
+                        <span>
+                          Est. <strong>{q.totalEtaDays || q.leadDays}d</strong>
+                        </span>
+                      </div>
+                      <div className="flex items-center space-x-1.5 text-slate-700">
+                        <Shield className="w-3.5 h-3.5 text-emerald-800" />
+                        <span>
+                          <strong>{q.warrantyYears} Yr</strong> Warranty
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1 mb-3.5 text-[11px] text-slate-700">
+                      {q.features.map((f, idx) => (
+                        <div key={idx} className="flex items-center space-x-1.5">
+                          <Check className="w-3 h-3 text-emerald-800 shrink-0" />
+                          <span>{f}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    <button
+                      onClick={() => handleStartInquiry(q)}
+                      className="w-full flex items-center justify-center space-x-2 py-2.5 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 font-bold text-xs transition"
+                    >
+                      <PhoneCall className="w-3.5 h-3.5" />
+                      <span>Get Actual Final Price</span>
+                    </button>
+                  </div>
+                ))}
+              </>
             )}
           </div>
         </>

@@ -47,11 +47,13 @@ export function ExactLocationPicker({
   const updateCustomerContact = useStudioStore((s) => s.updateCustomerContact);
   const logistics = useStudioStore((s) => s.logistics);
   const updateLogistics = useStudioStore((s) => s.updateLogistics);
-  const { syncLocationCountry, formatDistance } = useCurrency();
+  const { countryCode, syncLocationCountry, formatDistance } = useCurrency();
+  const isIndiaMode =
+    countryCode === "IN" || (customerContact.countryCode || "").toUpperCase() === "IN";
 
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
-  const [showMap, setShowMap] = useState(!compact);
+  const [showMap, setShowMap] = useState(!compact && isIndiaMode);
   const [showCoordsEditor, setShowCoordsEditor] = useState(false);
   const [manualLat, setManualLat] = useState(
     customerContact.latitude !== undefined ? String(customerContact.latitude) : ""
@@ -92,15 +94,19 @@ export function ExactLocationPicker({
     lng: number,
     accuracyM?: number,
     overrideCity?: string,
-    overridePin?: string
+    overridePin?: string,
+    overrideCountryCode?: string
   ) => {
     const cleanLat = Number(lat.toFixed(6));
     const cleanLng = Number(lng.toFixed(6));
+    const activeCountry = (overrideCountryCode || countryCode || "US").toUpperCase();
     const nearest = findNearestHub(cleanLat, cleanLng);
     const roadKm = estimateRoadDistanceKm(cleanLat, cleanLng, vendorHub.lat, vendorHub.lng);
 
-    const detectedCity = overrideCity ?? nearest.hub.name;
-    const detectedPin = overridePin ?? (customerContact.pincode.trim() || nearest.hub.pinPrefix);
+    const detectedCity = overrideCity ?? (activeCountry === "IN" ? nearest.hub.name : customerContact.city || "Detected Site");
+    const detectedPin =
+      overridePin ??
+      (customerContact.pincode.trim() || (activeCountry === "IN" ? nearest.hub.pinPrefix : ""));
     const autoAddress =
       customerContact.addressLine.trim() ||
       `GPS Pin (${cleanLat.toFixed(4)}, ${cleanLng.toFixed(4)}) near ${detectedCity}`;
@@ -109,6 +115,7 @@ export function ExactLocationPicker({
       latitude: cleanLat,
       longitude: cleanLng,
       locationAccuracyM: accuracyM,
+      countryCode: activeCountry,
       city: detectedCity,
       pincode: detectedPin,
       addressLine: autoAddress,
@@ -200,9 +207,12 @@ export function ExactLocationPicker({
         onSelect={(loc) => {
           if (loc.countryCode) syncLocationCountry(loc.countryCode);
           if (loc.lat || loc.lng) {
-            applyCoordinates(loc.lat, loc.lng, undefined, loc.formattedCity);
+            applyCoordinates(loc.lat, loc.lng, undefined, loc.formattedCity, undefined, loc.countryCode);
           } else {
-            updateCustomerContact({ city: loc.formattedCity });
+            updateCustomerContact({
+              city: loc.formattedCity,
+              countryCode: loc.countryCode || customerContact.countryCode,
+            });
           }
         }}
       />
@@ -219,21 +229,23 @@ export function ExactLocationPicker({
           ) : (
             <Navigation className="w-3.5 h-3.5" />
           )}
-          <span>{locating ? "Detecting GPS..." : "Use Current Exact Location"}</span>
+          <span>{locating ? "Detecting GPS..." : "Use Current Location"}</span>
         </button>
 
-        <button
-          type="button"
-          onClick={() => setShowMap((v) => !v)}
-          className={`py-2 px-2.5 rounded-lg border text-[11px] font-semibold flex items-center space-x-1 transition-all ${
-            showMap
-              ? "bg-amber-400/20 border-amber-400/50 text-amber-800"
-              : "bg-slate-100 border-slate-300 text-slate-700 hover:text-slate-900"
-          }`}
-        >
-          <MapIcon className="w-3.5 h-3.5" />
-          <span>{showMap ? "Hide Map" : "Pin on Map"}</span>
-        </button>
+        {isIndiaMode && (
+          <button
+            type="button"
+            onClick={() => setShowMap((v) => !v)}
+            className={`py-2 px-2.5 rounded-lg border text-[11px] font-semibold flex items-center space-x-1 transition-all ${
+              showMap
+                ? "bg-amber-400/20 border-amber-400/50 text-amber-800"
+                : "bg-slate-100 border-slate-300 text-slate-700 hover:text-slate-900"
+            }`}
+          >
+            <MapIcon className="w-3.5 h-3.5" />
+            <span>{showMap ? "Hide Map" : "Pin on Map"}</span>
+          </button>
+        )}
 
         <button
           type="button"
@@ -318,7 +330,7 @@ export function ExactLocationPicker({
         </div>
       )}
 
-      {showMap && (
+      {showMap && isIndiaMode && (
         <div className="space-y-2">
           <div className="relative rounded-xl bg-slate-50 border border-slate-200 overflow-hidden p-2">
             <div className="flex items-center justify-between text-[10px] text-slate-600 mb-1">

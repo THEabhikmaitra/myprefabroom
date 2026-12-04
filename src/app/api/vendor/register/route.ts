@@ -59,7 +59,22 @@ export async function POST(req: NextRequest) {
     const city = String(body.city || "").trim().slice(0, 120);
     const phone = body.phone ? String(body.phone).trim().slice(0, 30) : null;
     const contactEmail = String(body.contactEmail || auth.actor.email).trim().slice(0, 160);
-    const gstin = body.gstin ? String(body.gstin).trim().slice(0, 40) : null;
+    const taxRegistrationId = body.taxRegistrationId
+      ? String(body.taxRegistrationId).trim().slice(0, 60)
+      : body.gstin
+      ? String(body.gstin).trim().slice(0, 60)
+      : null;
+    const gstin = taxRegistrationId;
+    const entityType = body.entityType ? String(body.entityType).trim().slice(0, 40) : null;
+    const businessRegNumber = body.businessRegNumber
+      ? String(body.businessRegNumber).trim().slice(0, 60)
+      : null;
+    const monthlyCapacityUnits = body.monthlyCapacityUnits
+      ? Math.min(500, Math.max(1, Number(body.monthlyCapacityUnits) || 5))
+      : null;
+    const supportsMilestones = body.supportsMilestones !== false;
+    const shipsInternationally = Boolean(body.shipsInternationally);
+    const slaAcceptedAt = body.slaAccepted ? new Date() : null;
     const rawLeadDays = body.leadDays ?? body.leadTimeDays;
     const leadDays = Math.min(90, Math.max(1, Number(rawLeadDays) || 14));
     const warrantyYears = Math.min(25, Math.max(1, Number(body.warrantyYears) || 5));
@@ -121,6 +136,13 @@ export async function POST(req: NextRequest) {
               contactEmail,
               ...(phone !== null ? { phone } : {}),
               ...(gstin !== null ? { gstin } : {}),
+              ...(taxRegistrationId !== null ? { taxRegistrationId } : {}),
+              ...(entityType !== null ? { entityType } : {}),
+              ...(businessRegNumber !== null ? { businessRegNumber } : {}),
+              ...(monthlyCapacityUnits !== null ? { monthlyCapacityUnits } : {}),
+              supportsMilestones,
+              shipsInternationally,
+              ...(slaAcceptedAt ? { slaAcceptedAt } : {}),
               leadDays,
               warrantyYears,
               ...(adHeadline !== null ? { adHeadline } : {}),
@@ -135,6 +157,13 @@ export async function POST(req: NextRequest) {
               contactEmail,
               phone,
               gstin,
+              taxRegistrationId,
+              entityType,
+              businessRegNumber,
+              monthlyCapacityUnits,
+              supportsMilestones,
+              shipsInternationally,
+              slaAcceptedAt,
               leadDays,
               warrantyYears,
               adHeadline,

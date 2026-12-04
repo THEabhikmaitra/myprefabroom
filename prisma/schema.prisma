@@ -26,6 +26,7 @@ model User {
   designs       Design[]
   quotesSent    QuoteRequest[]  @relation("BuyerQuotes")
   auditLogs     AdminAuditLog[] @relation("AuditActor")
+  ordersBuyer   Order[]         @relation("BuyerOrders")
 }
 
 model VendorProfile {
@@ -64,6 +65,15 @@ model VendorProfile {
   slug            String?
   isPartnerFeatured Boolean @default(false)
   partnerTier     String?
+  entityType           String?
+  taxRegistrationId    String?
+  businessRegNumber    String?
+  monthlyCapacityUnits Int?
+  supportsMilestones   Boolean   @default(true)
+  shipsInternationally Boolean   @default(false)
+  supportedRegionsCsv  String?
+  kycVerified          Boolean   @default(false)
+  slaAcceptedAt        DateTime?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -72,6 +82,7 @@ model VendorProfile {
   quotesReceived   QuoteRequest[]      @relation("VendorQuotes")
   serviceAreas     VendorServiceArea[]
   partnerInquiries PartnerInquiry[]
+  ordersReceived   Order[]             @relation("VendorOrders")
 
   @@index([approvalStatus, rating])
   @@index([countryCode, stateCode])
@@ -269,6 +280,7 @@ model QuoteRequest {
   design Design        @relation(fields: [designId], references: [id], onDelete: Cascade)
   buyer  User          @relation("BuyerQuotes", fields: [buyerId], references: [id], onDelete: Cascade)
   vendor VendorProfile @relation("VendorQuotes", fields: [vendorId], references: [id], onDelete: Cascade)
+  order  Order?
 }
 
 model SeoTopicQueue {
@@ -396,4 +408,154 @@ model PartnerInquiry {
 
   @@index([status, createdAt])
   @@index([track, countryCode])
+}
+
+model SiteFeasibilityLead {
+  id             String   @id @default(cuid())
+  countryCode    String   @default("US")
+  city           String
+  postalCode     String?
+  roadWidth      String   @default("WIDE") // WIDE | NARROW
+  placementLevel String   @default("GROUND") // GROUND | MID_FLOOR | TERRACE
+  powerReady     Boolean  @default(true)
+  waterReady     Boolean  @default(true)
+  paymentIntent  String   @default("SELF_FUND") // SELF_FUND | MILESTONE | FINANCING
+  buyerName      String
+  buyerPhone     String
+  presetCode     String?
+  sceneJson      String?
+  estMinCost     Float    @default(0)
+  estMaxCost     Float    @default(0)
+  verdictSummary String?
+  status         String   @default("NEW") // NEW | QUALIFIED | ROUTED | ARCHIVED
+  routedVendorId String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([countryCode, status, createdAt])
+}
+
+model LenderPartner {
+  id               String     @id @default(cuid())
+  name             String
+  countryCode      String     @default("GLOBAL")
+  buyerSegmentsCsv String     @default("RESIDENTIAL,COMMERCIAL,HOSPITALITY_CLINIC")
+  productTypesCsv  String     @default("Personal,Home Improvement,SME Asset")
+  minAmount        Float      @default(100000)
+  maxAmount        Float      @default(10000000)
+  indicativeAprMin Float      @default(9.5)
+  indicativeAprMax Float      @default(16.0)
+  regulatorName    String
+  applyUrl         String?
+  webhookUrl       String?
+  isActive         Boolean    @default(true)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  loanLeads        LoanLead[]
+
+  @@index([countryCode, isActive])
+}
+
+model LoanLead {
+  id                String         @id @default(cuid())
+  buyerName         String
+  buyerPhone        String
+  buyerEmail        String?
+  countryCode       String         @default("US")
+  buyerSegment      String         @default("RESIDENTIAL") // RESIDENTIAL | COMMERCIAL | HOSPITALITY_CLINIC
+  requestedAmount   Float
+  currency          String         @default("USD")
+  tenureMonths      Int            @default(36)
+  quoteRequestId    String?
+  feasibilityLeadId String?
+  lenderPartnerId   String?
+  bomSnapshotJson   String         @default("{}")
+  status            String         @default("SUBMITTED") // SUBMITTED | ROUTED_TO_LENDER | UNDERWRITING | SANCTIONED | DISBURSED | REJECTED
+  lenderNotes       String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  lenderPartner LenderPartner? @relation(fields: [lenderPartnerId], references: [id], onDelete: SetNull)
+
+  @@index([countryCode, status, createdAt])
+}
+
+model Order {
+  id             String   @id @default(cuid())
+  orderNumber    String   @unique
+  buyerId        String
+  vendorId       String
+  quoteRequestId String?  @unique
+  designId       String?
+  countryCode    String   @default("IN")
+  currency       String   @default("INR")
+  agreedTotal    Float
+  incoterm       String   @default("EXW / Site Delivered")
+  scopeJson      String   @default("{}")
+  paymentMethod  String   @default("MILESTONE_DIRECT") // MILESTONE_DIRECT | SELF_FUND | FINANCING
+  platformFeePct Float    @default(3.5)
+  status         String   @default("LOCKED") // LOCKED | FABRICATING | DISPATCHED | INSTALLED | HANDED_OVER | COMPLETED | DISPUTED
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  buyer        User             @relation("BuyerOrders", fields: [buyerId], references: [id], onDelete: Cascade)
+  vendor       VendorProfile    @relation("VendorOrders", fields: [vendorId], references: [id], onDelete: Cascade)
+  quoteRequest QuoteRequest?    @relation(fields: [quoteRequestId], references: [id], onDelete: SetNull)
+  milestones   OrderMilestone[]
+  documents    OrderDocument[]
+  disputes     OrderDispute[]
+
+  @@index([buyerId, status])
+  @@index([vendorId, status])
+}
+
+model OrderMilestone {
+  id            String   @id @default(cuid())
+  orderId       String
+  stepOrder     Int
+  title         String
+  pct           Float
+  amount        Float
+  status        String   @default("PENDING") // PENDING | BUYER_PAID | VENDOR_DONE | VERIFIED
+  proofPhotoUrl String?
+  paymentRef    String?
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, stepOrder])
+}
+
+model OrderDocument {
+  id             String   @id @default(cuid())
+  orderId        String
+  docType        String   // SCOPE_BOM_PO | TAX_INVOICE | WAYBILL_EWAY | BUYER_PERMIT_NOC | FAB_QC_REPORT | HANDOVER_WARRANTY
+  title          String
+  fileUrl        String
+  uploadedByRole String   // BUYER | VENDOR | ADMIN
+  uploadedById   String
+  createdAt      DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, docType])
+}
+
+model OrderDispute {
+  id             String   @id @default(cuid())
+  orderId        String
+  raisedByRole   String
+  raisedById     String
+  category       String
+  summary        String
+  status         String   @default("OPEN") // OPEN | MEDIATING | RESOLVED
+  resolutionNote String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, status])
 }

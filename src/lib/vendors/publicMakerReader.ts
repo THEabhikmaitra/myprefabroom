@@ -26,6 +26,9 @@ export interface PublicMakerSummary {
   city: string;
   countryCode: string | null;
   stateCode: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  serviceRadiusKm: number;
   currency: string;
   tagline: string | null;
   websiteUrl: string | null;
@@ -38,6 +41,10 @@ export interface PublicMakerSummary {
   partnerTier: string | null;
   knockDownSupported: boolean;
   sellsRefurbished: boolean;
+  refurbStockCount: number;
+  kycVerified: boolean;
+  supportsMilestones: boolean;
+  shipsInternationally: boolean;
   cabin20RateInr: number | null;
   cabin40RateInr: number | null;
   serviceAreas: Array<{
@@ -51,11 +58,13 @@ export interface PublicMakerSummary {
 
 function mapVendorRow(v: any): PublicMakerSummary {
   let parsedLog: Record<string, any> = {};
+  const logCard = v.rateCards?.find((r: any) => r.elementCode === "__VENDOR_LOGISTICS__");
   try {
-    parsedLog = JSON.parse(v.logisticsConfigJson || "{}");
+    parsedLog = JSON.parse(logCard?.attributeModifiersJson || v.logisticsConfigJson || "{}");
   } catch {}
   const c20 = v.rateCards?.find((r: any) => r.elementCode === "CABIN_20FT");
   const c40 = v.rateCards?.find((r: any) => r.elementCode === "CABIN_40FT");
+  const kycVerified = Boolean(v.kycVerified || (v.gstin && String(v.gstin).trim()) || v.kycDocUrl);
 
   return {
     id: v.id,
@@ -64,6 +73,9 @@ function mapVendorRow(v: any): PublicMakerSummary {
     city: v.city,
     countryCode: v.countryCode || null,
     stateCode: v.stateCode || null,
+    latitude: typeof v.latitude === "number" ? v.latitude : null,
+    longitude: typeof v.longitude === "number" ? v.longitude : null,
+    serviceRadiusKm: Number(v.serviceRadiusKm) || 150,
     currency: v.currency || "INR",
     tagline: v.tagline || null,
     websiteUrl: v.websiteUrl || null,
@@ -76,6 +88,10 @@ function mapVendorRow(v: any): PublicMakerSummary {
     partnerTier: v.partnerTier || null,
     knockDownSupported: parsedLog.knockDownSupported !== false,
     sellsRefurbished: Boolean(parsedLog.sellsRefurbished),
+    refurbStockCount: Number(parsedLog.refurbStockCount) || 0,
+    kycVerified,
+    supportsMilestones: parsedLog.supportsMilestones !== false,
+    shipsInternationally: Boolean(parsedLog.shipsInternationally ?? v.shipsInternationally ?? parsedLog.knockDownSupported !== false),
     cabin20RateInr: typeof c20?.baseUnitPrice === "number" ? c20.baseUnitPrice : null,
     cabin40RateInr: typeof c40?.baseUnitPrice === "number" ? c40.baseUnitPrice : null,
     serviceAreas: Array.isArray(v.serviceAreas) ? v.serviceAreas : [],
@@ -91,8 +107,8 @@ export async function listPublicMakers(limit = 60): Promise<PublicMakerSummary[]
       take: limit,
       include: {
         rateCards: {
-          where: { elementCode: { in: ["CABIN_20FT", "CABIN_40FT"] } },
-          select: { elementCode: true, baseUnitPrice: true },
+          where: { elementCode: { in: ["CABIN_20FT", "CABIN_40FT", "__VENDOR_LOGISTICS__"] } },
+          select: { elementCode: true, baseUnitPrice: true, attributeModifiersJson: true },
         },
         serviceAreas: {
           select: { countryCode: true, stateCode: true, citySlug: true, cityName: true },
@@ -116,7 +132,7 @@ export async function getPublicMakerBySlug(slugOrId: string): Promise<PublicMake
         OR: [{ slug: clean }, { id: clean }],
       },
       include: {
-        rateCards: { select: { elementCode: true, baseUnitPrice: true } },
+        rateCards: { select: { elementCode: true, baseUnitPrice: true, attributeModifiersJson: true } },
         serviceAreas: {
           select: { countryCode: true, stateCode: true, citySlug: true, cityName: true },
         },

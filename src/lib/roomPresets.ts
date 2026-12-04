@@ -35,6 +35,15 @@ export const ROOM_PRESETS: RoomPreset[] = [
     badge: "Most Popular",
     environment: "urban",
     targetBudget: 380000,
+    specs: {
+      sector: "Residential",
+      footprintSqFt: 160,
+      stories: 1,
+      wallInsulation: "75mm Canopy Shield + 50mm PUF Walls",
+      frameSteelSpec: "2.0mm RHS Tubular Steel Frame",
+      transportMode: "Flat-Pack Knock-Down or Mobile Crane Lift",
+      idealUses: ["Rooftop extra bedroom", "Terrace chill lounge", "Guest suite"],
+    },
     cabins: [
       {
         id: "cabin-terrace-1",
@@ -100,6 +109,15 @@ export const ROOM_PRESETS: RoomPreset[] = [
     badge: "Work From Home",
     environment: "forest",
     targetBudget: 400000,
+    specs: {
+      sector: "Residential",
+      footprintSqFt: 160,
+      stories: 1,
+      wallInsulation: "50mm PUF + Acoustic Double Glazing",
+      frameSteelSpec: "2.0mm Galvanized RHS Frame",
+      transportMode: "20ft Flatbed or Narrow-Lane Flat-Pack",
+      idealUses: ["Backyard office pod", "Creative studio", "Quiet study"],
+    },
     cabins: [
       {
         id: "cabin-garden-1",
@@ -176,6 +194,15 @@ export const ROOM_PRESETS: RoomPreset[] = [
     badge: "Attached Bath",
     environment: "forest",
     targetBudget: 450000,
+    specs: {
+      sector: "Residential",
+      footprintSqFt: 160,
+      stories: 1,
+      wallInsulation: "50mm PUF + Waterproof Wet-Pod Core",
+      frameSteelSpec: "2.0mm Structural RHS Steel Frame",
+      transportMode: "20ft Truck Crane or Flat-Pack Assembly",
+      idealUses: ["Private guest room", "In-law backyard suite", "Farm stay"],
+    },
     cabins: [
       {
         id: "cabin-guest-1",
@@ -252,6 +279,15 @@ export const ROOM_PRESETS: RoomPreset[] = [
     badge: "Business Ready",
     environment: "urban",
     targetBudget: 380000,
+    specs: {
+      sector: "Commercial",
+      footprintSqFt: 160,
+      stories: 1,
+      wallInsulation: "50mm PUF Thermal Wall + Glass Front",
+      frameSteelSpec: "2.0mm Heavy Commercial RHS Frame",
+      transportMode: "20ft Trailer Drop or Bolt-On-Site Kit",
+      idealUses: ["Garden cafe kiosk", "Boutique retail shop", "Tuition studio"],
+    },
     cabins: [
       {
         id: "cabin-shop-1",

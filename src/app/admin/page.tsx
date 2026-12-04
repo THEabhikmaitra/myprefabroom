@@ -34,11 +34,12 @@ import {
 import { AdminSeoEnginePanel } from "@/components/admin/AdminSeoEnginePanel";
 import { AdminTechSeoPanel } from "@/components/admin/AdminTechSeoPanel";
 import { AdminPartnersPanel } from "@/components/admin/AdminPartnersPanel";
+import { AdminMarketplaceOpsPanel } from "@/components/admin/AdminMarketplaceOpsPanel";
 import { CurrencySwitcher } from "@/components/ui/CurrencySwitcher";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { formatMoney, normalizeCurrencyCode } from "@/lib/currency/fxEngine";
 
-type AdminTab = "overview" | "vendors" | "partners" | "ads" | "users" | "elements" | "attributes" | "presets" | "seo" | "tech_seo";
+type AdminTab = "overview" | "vendors" | "partners" | "ops" | "ads" | "users" | "elements" | "attributes" | "presets" | "seo" | "tech_seo";
 
 export default function AdminPortalPage() {
   const { currency, formatFromInr, formatFromCurrency } = useCurrency();
@@ -360,6 +361,7 @@ export default function AdminPortalPage() {
               ["overview", "Overview & Deals", BarChart3],
               ["vendors", `Vendors (${vendors.length})`, Building2],
               ["partners", "Partners B2B", Users],
+              ["ops", "Site Checks, Orders & Lenders", ShieldCheck],
               ["ads", "Ads & Sponsored", Sparkles],
               ["users", `Users (${users.length})`, Users],
               ["elements", `Modules + AI (${elements.length})`, Box],
@@ -568,6 +570,27 @@ export default function AdminPortalPage() {
                           <XCircle className="w-3.5 h-3.5" />
                           <span>Reject</span>
                         </button>
+                        <button
+                          onClick={() => patchVendor(v.id, { kycVerified: !v.kycVerified })}
+                          className={`flex items-center space-x-1 px-3 py-1.5 rounded-lg border font-bold ${
+                            v.kycVerified
+                              ? "bg-emerald-700 border-emerald-700 text-white"
+                              : "bg-white border-slate-300 text-slate-800"
+                          }`}
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          <span>{v.kycVerified ? "Tax/KYC Verified ✓" : "Verify Tax/KYC"}</span>
+                        </button>
+                        {v.kycDocUrl && (
+                          <a
+                            href={`/api/docs/${encodeURIComponent(`kyc:${v.id}`)}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-2.5 py-1.5 rounded-lg bg-cyan-50 border border-cyan-300 text-cyan-900 font-bold"
+                          >
+                            View KYC ↗
+                          </a>
+                        )}
                         <label className="ml-auto flex items-center space-x-1 text-slate-600">
                           <span>Rating:</span>
                           <input
@@ -925,6 +948,9 @@ export default function AdminPortalPage() {
 
         {/* TAB 10: PREFAB & PORTA PARTNERS CRM */}
         {activeTab === "partners" && <AdminPartnersPanel onNotify={setStatusMsg} />}
+
+        {/* TAB 11: SITE CHECKS, TRACKED ORDERS & REGULATED LENDERS */}
+        {activeTab === "ops" && <AdminMarketplaceOpsPanel onNotify={setStatusMsg} />}
       </main>
     </div>
   );

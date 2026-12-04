@@ -22,6 +22,7 @@ import {
 import { copyTextToClipboard, trackDesignTelemetry } from "@/lib/browserShare";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { formatMoney, normalizeCurrencyCode } from "@/lib/currency/fxEngine";
+import { OrderMilestonesPanel } from "@/components/orders/OrderMilestonesPanel";
 
 interface DesignItem {
   id: string;
@@ -156,7 +157,25 @@ export const ProfileClient: React.FC<{
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [quotesSent, setQuotesSent] = useState<any[]>([]);
-  const { currency, taxLabel, formatFromInr, formatFromCurrency } = useCurrency();
+  const [lockingQuoteId, setLockingQuoteId] = useState<string | null>(null);
+  const { currency, countryCode, taxLabel, formatFromInr, formatFromCurrency } = useCurrency();
+
+  const handleLockQuoteAsOrder = async (quoteId: string) => {
+    setLockingQuoteId(quoteId);
+    try {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ quoteRequestId: quoteId, countryCode }),
+      });
+      if (res.ok) {
+        setProfileMsg("Order locked with 3-stage milestones!");
+        window.location.reload();
+      }
+    } finally {
+      setLockingQuoteId(null);
+    }
+  };
 
   const loadProfile = async () => {
     if (!profile) setLoading(true);
@@ -544,7 +563,7 @@ export const ProfileClient: React.FC<{
                       {new Date(q.updatedAt).toLocaleDateString()}
                     </div>
                   </div>
-                  <div className="text-right shrink-0">
+                  <div className="text-right shrink-0 space-y-1">
                     <div className="font-mono font-bold text-sm text-emerald-800">
                       {formatMoney(Number(q.negotiatedTotal || 0), qCur)}
                     </div>
@@ -553,6 +572,14 @@ export const ProfileClient: React.FC<{
                         ≈ {formatFromCurrency(Number(q.negotiatedTotal || 0), qCur)}
                       </div>
                     )}
+                    <button
+                      type="button"
+                      disabled={lockingQuoteId === q.id}
+                      onClick={() => handleLockQuoteAsOrder(q.id)}
+                      className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[11px] transition disabled:opacity-50"
+                    >
+                      {lockingQuoteId === q.id ? "Locking..." : "Lock Order & Milestones"}
+                    </button>
                   </div>
                 </div>
               );
@@ -560,6 +587,8 @@ export const ProfileClient: React.FC<{
           </div>
         </section>
       )}
+
+      <OrderMilestonesPanel mode="BUYER" onStatusMsg={(m) => setProfileMsg(m)} />
     </div>
   );
 };

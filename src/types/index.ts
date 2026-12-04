@@ -176,6 +176,7 @@ export interface CustomerContactInfo {
   fullName: string;
   phone: string;
   email: string;
+  countryCode?: string;
   city: string;
   pincode: string;
   addressLine: string;
@@ -209,6 +210,7 @@ export interface VendorLogisticsSettings {
   refurbStockCount: number;
   refurbWarrantyYears: number;
   flyRoofCanopyPrice: number;
+  shipsInternationally?: boolean;
 }
 
 export interface DoorConfig {

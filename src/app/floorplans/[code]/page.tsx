@@ -18,6 +18,7 @@ import { getRoomPresetByCode } from "@/lib/roomPresets";
 import { computePrefabBom } from "@/lib/prefabBomCalculator";
 import { DesignViewportSwitcher } from "@/components/ar/DesignViewportSwitcher";
 import { EmbedCodeBox } from "@/components/embed/EmbedCodeBox";
+import { FloorplanDetailInteractive } from "@/components/floorplans/FloorplanDetailInteractive";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
 import { ConvertedPrice } from "@/components/ui/ConvertedPrice";
@@ -257,39 +258,30 @@ export default async function FloorplanDetailPage({ params }: Props) {
               arPath={`/floorplans/${encodeURIComponent(params.code)}?ar=1`}
             />
 
-            <div className="p-6 rounded-3xl bg-white border border-slate-200 space-y-3">
+            <div className="p-6 rounded-3xl bg-white border border-slate-200 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
                   {title}
                 </h1>
                 <ConvertedPrice
                   amount={bom.totalCost}
-                  className="text-2xl font-mono font-bold text-emerald-800"
+                  className="text-xl font-mono font-bold text-emerald-800"
                 />
               </div>
               <p className="text-sm text-slate-700 leading-relaxed">{subtitle}</p>
-
-              {specs && (
-                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-200 text-xs">
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                    <dt className="text-slate-600 font-semibold">Wall &amp; Roof Insulation</dt>
-                    <dd className="text-slate-900 font-medium mt-0.5">{specs.wallInsulation}</dd>
-                  </div>
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                    <dt className="text-slate-600 font-semibold">Structural Steel Spec</dt>
-                    <dd className="text-slate-900 font-medium mt-0.5">{specs.frameSteelSpec}</dd>
-                  </div>
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                    <dt className="text-slate-600 font-semibold">Delivery &amp; Rigging Mode</dt>
-                    <dd className="text-slate-900 font-medium mt-0.5">{specs.transportMode}</dd>
-                  </div>
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                    <dt className="text-slate-600 font-semibold">Top Industry Use Cases</dt>
-                    <dd className="text-slate-900 font-medium mt-0.5">{specs.idealUses.join(" • ")}</dd>
-                  </div>
-                </dl>
-              )}
             </div>
+
+            <FloorplanDetailInteractive
+              presetCode={params.code}
+              presetTitle={title}
+              baseTotalInr={bom.totalCost}
+              footprintSqFt={specs?.footprintSqFt || 160}
+              sector={specs?.sector || "Residential"}
+              wallInsulation={specs?.wallInsulation}
+              frameSteelSpec={specs?.frameSteelSpec}
+              transportMode={specs?.transportMode}
+              idealUses={specs?.idealUses}
+            />
           </div>
 
           <aside className="space-y-5">

@@ -105,17 +105,46 @@ export const PurposePickerOverlay: React.FC<{ initialPresets?: CatalogPresetItem
     };
   }, [showPurposePicker]);
 
+  const [quickFilter, setQuickFilter] = useState<"ALL" | "BUDGET" | "HOT_ROOF" | "BUSINESS" | "STAY">("ALL");
   const q = searchQuery.trim().toLowerCase();
 
   const filteredPresets = useMemo(() => {
-    if (!q) return effectivePresets;
-    return effectivePresets.filter(
-      (p) =>
+    return effectivePresets.filter((p) => {
+      if (quickFilter === "BUDGET" && p.targetBudget > 450000) return false;
+      if (
+        quickFilter === "HOT_ROOF" &&
+        !p.code.includes("terrace") &&
+        !p.code.includes("rooftop") &&
+        !p.code.includes("glamping")
+      ) {
+        return false;
+      }
+      if (
+        quickFilter === "BUSINESS" &&
+        !p.code.includes("cafe") &&
+        !p.code.includes("office") &&
+        !p.code.includes("kiosk") &&
+        !p.code.includes("clinic")
+      ) {
+        return false;
+      }
+      if (
+        quickFilter === "STAY" &&
+        !p.code.includes("guest") &&
+        !p.code.includes("glamping") &&
+        !p.code.includes("terrace") &&
+        !p.code.includes("garden")
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
         p.title.toLowerCase().includes(q) ||
         (p.subtitle || "").toLowerCase().includes(q) ||
         p.code.toLowerCase().includes(q)
-    );
-  }, [effectivePresets, q]);
+      );
+    });
+  }, [effectivePresets, q, quickFilter]);
 
   const filteredPublic = useMemo(() => {
     if (!q) return publicDesigns;
@@ -176,16 +205,42 @@ export const PurposePickerOverlay: React.FC<{ initialPresets?: CatalogPresetItem
           </div>
         </div>
 
-        {/* Search Field */}
-        <div className="relative">
-          <Search className="w-4 h-4 text-slate-600 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search starter models, public designs, or creator name..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
-          />
+        {/* Search Field + Quick Picked-For-You Chips */}
+        <div className="space-y-2">
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-600 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search starter models, public designs, or creator name..."
+              className="w-full pl-9 pr-3 py-2 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
+            />
+          </div>
+          <div className="flex flex-wrap gap-1.5 text-[11px]">
+            {(
+              [
+                { id: "ALL", label: "All Rooms" },
+                { id: "BUDGET", label: "Budget Friendly" },
+                { id: "HOT_ROOF", label: "Cool Hot Roofs" },
+                { id: "BUSINESS", label: "Shop & Office" },
+                { id: "STAY", label: "Guest & Stay" },
+              ] as const
+            ).map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setQuickFilter(chip.id)}
+                className={`px-2.5 py-1 rounded-full font-semibold border transition ${
+                  quickFilter === chip.id
+                    ? "bg-emerald-700 border-emerald-700 text-white"
+                    : "bg-white border-slate-300 text-slate-700 hover:border-emerald-500"
+                }`}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Section 1: Starter Models (from Admin) */}
@@ -230,9 +285,7 @@ export const PurposePickerOverlay: React.FC<{ initialPresets?: CatalogPresetItem
                         {preset.title}
                       </span>
                       <span className="text-[11px] font-bold font-mono text-emerald-700 shrink-0">
-                        {preset.targetBudget > 0
-                          ? `~${formatFromInr(preset.targetBudget, { compact: true })}`
-                          : preset.approxPriceLabel}
+                        ~{formatFromInr(preset.targetBudget > 0 ? preset.targetBudget : 360000, { compact: true })}
                       </span>
                     </div>
                   </button>

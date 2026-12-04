@@ -4,9 +4,9 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { ArrowRight, Building2, CheckCircle2, MapPin, ShieldCheck, Star } from "lucide-react";
 import { listPublicMakers } from "@/lib/vendors/publicMakerReader";
+import { MakersDirectoryClient } from "@/components/makers/MakersDirectoryClient";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
-import { ConvertedPrice } from "@/components/ui/ConvertedPrice";
 import { buildHreflangLanguages, extractGeoFromHeaders } from "@/lib/seoEngine/hreflang";
 
 export const dynamic = "force-dynamic";
@@ -122,94 +122,7 @@ export default async function MakersDirectoryPage() {
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {makers.map((m) => (
-              <article
-                key={m.id}
-                className="p-5 rounded-3xl bg-white border border-slate-200 shadow-sm flex flex-col justify-between space-y-4 hover:border-emerald-400 transition"
-              >
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-800">
-                        <ShieldCheck className="w-3.5 h-3.5" />
-                        <span>{m.isPartnerFeatured ? "Featured Partner Yard" : "Approved Manufacturer"}</span>
-                      </div>
-                      <h2 className="text-lg font-extrabold text-slate-900 mt-1">
-                        <Link href={`/makers/${encodeURIComponent(m.slug)}`} prefetch={false} className="hover:text-emerald-700">
-                          {m.companyName}
-                        </Link>
-                      </h2>
-                      <div className="text-xs text-slate-600 inline-flex items-center gap-1 mt-0.5">
-                        <MapPin className="w-3 h-3 text-cyan-700" />
-                        <span>
-                          {m.city}
-                          {m.countryCode ? `, ${m.countryCode}` : ""}
-                        </span>
-                      </div>
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-mono font-bold inline-flex items-center gap-1 shrink-0">
-                      <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
-                      {m.rating.toFixed(1)}
-                    </span>
-                  </div>
-
-                  {m.tagline && <p className="text-xs text-slate-600 line-clamp-2">{m.tagline}</p>}
-
-                  <div className="grid grid-cols-2 gap-2 text-xs pt-2 border-t border-slate-100">
-                    <div>
-                      <div className="text-[11px] text-slate-500">20ft Base Shell</div>
-                      <div className="font-mono font-bold text-emerald-800">
-                        {m.cabin20RateInr ? (
-                          <ConvertedPrice amount={m.cabin20RateInr} fromCurrency={m.currency} />
-                        ) : (
-                          "On Quote"
-                        )}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] text-slate-500">Production Lead / Warranty</div>
-                      <div className="font-mono font-semibold text-slate-800">
-                        {m.leadDays}d • {m.warrantyYears}yr
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5 text-[11px]">
-                    {m.knockDownSupported && (
-                      <span className="px-2 py-0.5 rounded-full bg-cyan-50 text-cyan-900 font-semibold inline-flex items-center gap-1">
-                        <CheckCircle2 className="w-3 h-3" />
-                        Flat-Pack KD
-                      </span>
-                    )}
-                    {m.sellsRefurbished && (
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-900 font-semibold">
-                        Refurbished Stock
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs">
-                  <Link
-                    href={`/makers/${encodeURIComponent(m.slug)}`}
-                    prefetch={false}
-                    className="font-bold text-cyan-800 hover:underline inline-flex items-center gap-1"
-                  >
-                    <span>Factory Profile</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </Link>
-                  <Link
-                    href={`/?vendor=${encodeURIComponent(m.id)}`}
-                    prefetch={false}
-                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold"
-                  >
-                    Configure in 3D
-                  </Link>
-                </div>
-              </article>
-            ))}
-          </div>
+          <MakersDirectoryClient makers={makers} />
         )}
       </main>
 

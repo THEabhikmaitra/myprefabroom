@@ -67,7 +67,8 @@ export function calculateSiteLogistics(
   cabins: CabinConfig[],
   logistics: LogisticsConfig,
   vendorCfg: VendorLogisticsSettings = DEFAULT_VENDOR_LOGISTICS,
-  platformDefaults?: Partial<LogisticsDefaultsConfig> | null
+  platformDefaults?: Partial<LogisticsDefaultsConfig> | null,
+  countryCode = "US"
 ) {
   const cabinCount = cabins.length;
   if (cabinCount === 0) {
@@ -150,24 +151,28 @@ export function calculateSiteLogistics(
     conditionDiscountPct = vendorCfg.usedWwtDiscountPct;
   }
 
-  // 6. Real-World Site Alerts
+  // 6. Real-World Site Alerts (Global + Plain Language)
   const alerts: SiteAlert[] = [];
+  const isIndia = String(countryCode || "").toUpperCase() === "IN";
+  const lightTruckLabel = isIndia ? "Light Pickup (Tata Ace / Mini-Truck)" : "Light Flatbed Pickup / Van";
+  const permitShortLabel = isIndia
+    ? "Check Owner / RWA NOC & municipal permit before lifting."
+    : "Check owner consent & local zoning rules before lifting.";
 
   if (isSelfPickup) {
     alerts.push({
       severity: "success",
-      title: "Self-Pickup from Maker's Yard (₹0 Transport & ₹0 Crane)",
+      title: "Self-Pickup at Maker Yard (Zero Delivery & Crane Fee)",
       detail:
-        "Ex-Factory price only! Arrange your own flatbed trailer & offloading crane. Maker loads onto your truck at factory gate.",
+        "Ex-works price only. Bring your own trailer — factory crew loads onto your truck at the gate.",
     });
   } else {
     if (logistics.roadWidth === "NARROW" && logistics.deliveryMode === "READY_BUILT") {
       alerts.push({
         severity: "warning",
-        title: "Trailer Cannot Enter <12ft Street!",
-        detail:
-          "20ft/40ft trucks & Hydra cranes need a 14ft+ lane. Switch to Knock-Down Flat-Pack (Tata Ace pickup).",
-        actionLabel: "Switch to Knock-Down",
+        title: "Narrow Street Alert (<3.6m / 12ft Lane)",
+        detail: `Heavy crane trucks need wider access. Switch to Flat-Pack (${lightTruckLabel}).`,
+        actionLabel: "Switch to Flat-Pack",
         actionType: "SWITCH_KNOCKDOWN",
       });
     }
@@ -175,10 +180,10 @@ export function calculateSiteLogistics(
     if (logistics.overheadClearance === "WIRES_OR_GATE" && logistics.deliveryMode === "READY_BUILT") {
       alerts.push({
         severity: "warning",
-        title: "Overhead Wires / Low Gate Risk!",
+        title: "Overhead Wires / Low Gate Risk",
         detail:
-          "Hydra/Mobile crane booms cannot safely lift under electric cables or low society gates. Use Knock-Down Flat-Pack.",
-        actionLabel: "Switch to Knock-Down",
+          "Mobile crane booms need clear overhead space. Switch to Flat-Pack bolt-together panels.",
+        actionLabel: "Switch to Flat-Pack",
         actionType: "SWITCH_KNOCKDOWN",
       });
     }
@@ -189,18 +194,16 @@ export function calculateSiteLogistics(
     ) {
       alerts.push({
         severity: "warning",
-        title: `Heavy Lift (~${estimatedWeightKg} kg) + High-Reach Mobile Crane`,
-        detail:
-          "Standard terrace slabs carry 150–200 kg/m². Knock-Down PUF modules weigh 55% less (₹0 crane) + require I-beam grid & Society NOC.",
-        actionLabel: "Use Lightweight Knock-Down",
+        title: `Heavy Rooftop Lift (~${estimatedWeightKg} kg)`,
+        detail: `Roof slabs carry 150–200 kg/m². Flat-Pack weighs ~55% less with zero crane. ${permitShortLabel}`,
+        actionLabel: "Use Lightweight Flat-Pack",
         actionType: "SWITCH_KNOCKDOWN",
       });
     } else if (logistics.placementLevel === "TERRACE" || logistics.placementLevel === "MID_FLOOR") {
       alerts.push({
         severity: "info",
-        title: "Upper Floor / Terrace Compliance",
-        detail:
-          "Includes lightweight I-beam load grid to protect roof slab & waterproofing. Check Society NOC & municipal FSI (>4.5 sq.m).",
+        title: "Rooftop Load Grid Included",
+        detail: `Includes I-beam load spreader to protect roof waterproofing. ${permitShortLabel}`,
       });
     }
   }

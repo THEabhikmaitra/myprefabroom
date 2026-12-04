@@ -27,7 +27,7 @@ export const SiteLogisticsDrawer: React.FC = () => {
   const logistics = useStudioStore((state) => state.logistics);
   const updateLogistics = useStudioStore((state) => state.updateLogistics);
   const catalogLogisticsDefaults = useStudioStore((state) => state.catalogLogisticsDefaults);
-  const { formatFromInr, formatDistance } = useCurrency();
+  const { countryCode, formatFromInr, formatDistance } = useCurrency();
 
   if (activeDrawer !== "logistics") return null;
 
@@ -35,7 +35,8 @@ export const SiteLogisticsDrawer: React.FC = () => {
     cabins,
     logistics,
     defaultsToVendorLogistics(catalogLogisticsDefaults),
-    catalogLogisticsDefaults
+    catalogLogisticsDefaults,
+    countryCode
   );
 
   const conditionOptions: { id: ConditionMode; title: string; tag: string; desc: string }[] = [
@@ -46,7 +47,7 @@ export const SiteLogisticsDrawer: React.FC = () => {
 
   const deliveryOptions: { id: DeliveryMode; title: string; tag: string; desc: string }[] = [
     { id: "READY_BUILT", title: "Deliver Ready-Built (Truck + Crane)", tag: "1-Day Drop", desc: "Pre-built on flatbed trailer, lifted via crane" },
-    { id: "KNOCK_DOWN", title: "Deliver Flat-Pack (Narrow Lane / Terrace)", tag: "No Crane Needed", desc: "Ships on small Tata Ace pickup, bolted on-site" },
+    { id: "KNOCK_DOWN", title: "Deliver Flat-Pack (Narrow Lane / Terrace)", tag: "No Crane Needed", desc: "Ships on light pickup truck, bolted on-site" },
     { id: "SELF_PICKUP", title: "Self-Pickup from Maker Yard", tag: `${formatFromInr(0)} Transport & Crane`, desc: "Bring your own truck/trailer to maker's factory gate" },
   ];
 
@@ -325,7 +326,7 @@ export const SiteLogisticsDrawer: React.FC = () => {
                 ? "Top Floor / Terrace Mobile Crane"
                 : logistics.placementLevel === "MID_FLOOR"
                 ? "1st / 2nd Floor Crane"
-                : "Ground Hydra Crane"}
+                : "Ground Mobile Crane"}
             </span>
             <span className="font-mono text-slate-900">
               {formatFromInr(calc.craneOrAssemblyCost)}

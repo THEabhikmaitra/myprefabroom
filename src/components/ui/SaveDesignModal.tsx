@@ -6,9 +6,11 @@ import { useStudioStore } from "@/store/useStudioStore";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { GoogleAuthPrompt } from "./GoogleAuthPrompt";
 import {
+  buildWhatsAppBomUrl,
   captureCompressedCanvasSnapshot,
   clearPendingDesignDraft,
   copyTextToClipboard,
+  encodeSceneToShareParam,
   savePendingDesignDraft,
   trackDesignTelemetry,
 } from "@/lib/browserShare";
@@ -42,6 +44,7 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
   const [isSaving, setIsSaving] = useState(false);
   const [savedSlug, setSavedSlug] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copiedGuest, setCopiedGuest] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [needsAuth, setNeedsAuth] = useState(false);
 
@@ -66,6 +69,23 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
     equipment,
     targetBudget,
     sourceDesignSlug,
+  });
+
+  const guestShareToken = encodeSceneToShareParam({
+    environment,
+    dayNight,
+    cabins,
+    equipment,
+  });
+  const guestShareUrl =
+    typeof window !== "undefined" && guestShareToken
+      ? `${window.location.origin}/?layout=${guestShareToken}`
+      : "";
+  const guestWhatsAppHref = buildWhatsAppBomUrl({
+    title: title || "My Custom Prefab Room",
+    totalFormatted: formatFromInr(bom.totalCost),
+    itemCount: bom.items.length,
+    shareUrl: guestShareUrl,
   });
 
   const handleContinueWithGoogle = () => {
@@ -289,12 +309,47 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
             </div>
           </div>
         ) : (
-          <form
-            onSubmit={handleSave}
-            toolname="save_prefab_design"
-            tooldescription="Save the current 3D prefab room layout to your account with a title, notes, and shareable link preference."
-            className="p-6 space-y-4"
-          >
+          <div className="p-6 space-y-4">
+            {/* Instant Zero-Login Guest Share */}
+            {guestShareUrl && (
+              <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2">
+                <div className="text-xs font-extrabold text-emerald-950">
+                  Instant Share (No Sign-In Needed)
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const ok = await copyTextToClipboard(guestShareUrl);
+                      if (ok) {
+                        setCopiedGuest(true);
+                        setTimeout(() => setCopiedGuest(false), 2000);
+                      }
+                    }}
+                    className="flex-1 min-h-[40px] px-3 py-2 rounded-xl bg-white border border-emerald-300 text-emerald-900 font-bold text-xs inline-flex items-center justify-center gap-1.5"
+                  >
+                    {copiedGuest ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedGuest ? "Link Copied ✓" : "Copy 3D Link"}</span>
+                  </button>
+                  <a
+                    href={guestWhatsAppHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex-1 min-h-[40px] px-3 py-2 rounded-xl bg-[#25D366] hover:bg-[#22c35e] text-slate-950 font-bold text-xs inline-flex items-center justify-center gap-1.5"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    <span>WhatsApp BOM</span>
+                  </a>
+                </div>
+              </div>
+            )}
+
+            <form
+              onSubmit={handleSave}
+              toolname="save_prefab_design"
+              tooldescription="Save the current 3D prefab room layout to your account with a title, notes, and shareable link preference."
+              className="space-y-4"
+            >
             {error && (
               <div className="p-3 rounded-xl bg-red-950/40 border border-red-800 text-xs text-red-300">
                 {error}
@@ -386,6 +441,7 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
               </button>
             </div>
           </form>
+          </div>
         )}
       </div>
     </div>

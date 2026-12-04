@@ -10,6 +10,7 @@ import { useStudioStore } from "@/store/useStudioStore";
 import { CatalogPresetItem } from "@/types";
 import {
   consumePendingDesignDraft,
+  decodeSceneFromShareParam,
   readAutosaveDraft,
   saveAutosaveDraft,
   trackDesignTelemetry,
@@ -104,11 +105,21 @@ export const StudioPortalClient: React.FC<{ initialPresets?: CatalogPresetItem[]
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const pendingSave = params.get("pendingSave") === "1";
+    const layoutToken = params.get("layout");
     const designId = params.get("design") || params.get("load") || params.get("remix");
     const presetCode = params.get("preset");
 
     let cancelIdleCatalog: (() => void) | undefined;
-    if (pendingSave) {
+    const sharedLayout = layoutToken ? decodeSceneFromShareParam(layoutToken) : null;
+    if (sharedLayout?.cabins?.length) {
+      loadCatalog();
+      loadScene({
+        environment: sharedLayout.environment || "forest",
+        dayNight: sharedLayout.dayNight || "day",
+        cabins: sharedLayout.cabins,
+        equipment: sharedLayout.equipment || [],
+      });
+    } else if (pendingSave) {
       loadCatalog();
       const draft = consumePendingDesignDraft();
       if (draft?.sceneData) {

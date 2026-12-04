@@ -61,10 +61,26 @@ function base64ToUint8Array(dataUrl: string): Uint8Array | null {
 export function downloadDesignSummaryPdf(
   bom: BomSummary,
   canvasDataUrl?: string | null,
-  currencyOpts?: { currency?: string; ratesPerInr?: Record<string, number>; taxLabel?: string }
+  currencyOpts?: {
+    currency?: string;
+    ratesPerInr?: Record<string, number>;
+    taxLabel?: string;
+    taxPct?: number;
+    countryCode?: string;
+    goodsClassification?: string;
+    incotermHint?: string;
+    disclaimerShort?: string;
+  }
 ): void {
   const cur = normalizeCurrencyCode(currencyOpts?.currency, "INR");
   const taxLbl = currencyOpts?.taxLabel || "GST";
+  const taxPctVal = typeof currencyOpts?.taxPct === "number" ? currencyOpts.taxPct : 18;
+  const cc = currencyOpts?.countryCode || "GLOBAL";
+  const hsClass = currencyOpts?.goodsClassification || "WCO HS 9406 (Prefabricated Building)";
+  const incoterm = currencyOpts?.incotermHint || "Ex-Works / Site Delivery (Per Quote)";
+  const notice =
+    currencyOpts?.disclaimerShort ||
+    "Planning & Lender Reference Only. Confirm permits, foundation & tax with licensed pros.";
   const pageW = 595; // A4 pt
   const pageH = 842;
   const margin = 40;
@@ -116,11 +132,11 @@ export function downloadDesignSummaryPdf(
   ops.push(`1 0 0 1 ${pageW - margin - 75} ${y} Tm (Amount) Tj ET`);
   y -= 22;
 
-  // Rows (cap neatly so page never overflows)
-  const maxRows = Math.min(bom.items.length, 18);
+  // Rows (cap neatly so Scope, Milestones & Disclaimer fit cleanly below)
+  const maxRows = Math.min(bom.items.length, 10);
   for (let idx = 0; idx < maxRows; idx++) {
     const item = bom.items[idx];
-    if (y < 165) break;
+    if (y < 285) break;
     const label = item.brand ? `${item.name} (${item.brand})` : item.name;
     const shortLabel = label.length > 52 ? `${label.slice(0, 49)}...` : label;
 
@@ -132,20 +148,20 @@ export function downloadDesignSummaryPdf(
 
     ops.push("0.90 0.92 0.95 RG 0.5 w");
     ops.push(`${margin} ${y - 6} m ${pageW - margin} ${y - 6} l S`);
-    y -= 18;
+    y -= 17;
   }
 
   if (bom.items.length > maxRows) {
     ops.push("BT /F1 8.5 Tf 0.45 0.50 0.58 rg");
     ops.push(`1 0 0 1 ${margin + 8} ${y} Tm (+ ${bom.items.length - maxRows} more items in CSV) Tj ET`);
-    y -= 16;
+    y -= 15;
   }
 
-  y -= 10;
+  y -= 8;
 
   // Cost Summary Box
-  const boxH = 108;
-  const boxY = Math.max(40, y - boxH);
+  const boxH = 104;
+  const boxY = Math.max(150, y - boxH);
   ops.push("0.96 0.98 0.99 rg");
   ops.push(`${margin} ${boxY} ${pageW - margin * 2} ${boxH} re f`);
   ops.push("0.82 0.87 0.91 RG 1 w");
@@ -154,12 +170,12 @@ export function downloadDesignSummaryPdf(
   const summaryRows: Array<[string, number, boolean]> = [
     ["Rooms & Items", bom.subtotal - bom.foundationOrCanopyCost, false],
     ["Base & Roof Setup", bom.foundationOrCanopyCost, false],
-    [`${taxLbl} (Est. 18%)`, bom.tax, false],
+    [`${taxLbl} (Est. ${taxPctVal}%)`, bom.tax, false],
     ["Delivery & Assembly", bom.transportCost + bom.craneOrAssemblyCost, false],
     [`Total Landed Price (${cur})`, bom.totalCost, true],
   ];
 
-  let sy = boxY + boxH - 20;
+  let sy = boxY + boxH - 18;
   for (const [label, amount, isTotal] of summaryRows) {
     const moneyText = escapePdfText(toPdfMoney(amount, cur, currencyOpts?.ratesPerInr));
     if (isTotal) {
@@ -174,9 +190,29 @@ export function downloadDesignSummaryPdf(
       ops.push(`1 0 0 1 ${margin + 12} ${sy} Tm (${escapePdfText(label)}) Tj ET`);
       ops.push("BT /F1 9.5 Tf 0.12 0.16 0.24 rg");
       ops.push(`1 0 0 1 ${pageW - margin - 105} ${sy} Tm (${moneyText}) Tj ET`);
-      sy -= 17;
+      sy -= 16;
     }
   }
+
+  // Standardized Scope, Payment Milestones & Compliance Block (Order & Lender Ready)
+  const scopeY = Math.max(42, boxY - 98);
+  ops.push("0.98 0.99 1.00 rg");
+  ops.push(`${margin} ${scopeY} ${pageW - margin * 2} 88 re f`);
+  ops.push("0.85 0.89 0.93 RG 0.8 w");
+  ops.push(`${margin} ${scopeY} ${pageW - margin * 2} 88 re S`);
+
+  const advAmt = toPdfMoney(Math.round(bom.totalCost * 0.3), cur, currencyOpts?.ratesPerInr);
+  const fabAmt = toPdfMoney(Math.round(bom.totalCost * 0.4), cur, currencyOpts?.ratesPerInr);
+  const delAmt = toPdfMoney(Math.round(bom.totalCost * 0.3), cur, currencyOpts?.ratesPerInr);
+
+  ops.push("BT /F2 8.5 Tf 0.06 0.09 0.16 rg");
+  ops.push(`1 0 0 1 ${margin + 10} ${scopeY + 74} Tm (${escapePdfText(`Lender & Order Scope (${cc}) | ${hsClass.slice(0, 48)}`)}) Tj ET`);
+  ops.push("BT /F1 8 Tf 0.25 0.30 0.38 rg");
+  ops.push(`1 0 0 1 ${margin + 10} ${scopeY + 60} Tm (${escapePdfText(`Scope: ${incoterm}. Included: Steel shell, PUF/insulation & internal wiring.`)}) Tj ET`);
+  ops.push(`1 0 0 1 ${margin + 10} ${scopeY + 48} Tm (${escapePdfText("Exclusions: Civil slab/plinth, external mains/septic tie-in, local permits, unapproved edits void leak warranty.")}) Tj ET`);
+  ops.push(`1 0 0 1 ${margin + 10} ${scopeY + 34} Tm (${escapePdfText(`Milestones (30/40/30): Booking ${advAmt} | Factory QC Photos ${fabAmt} | Pre-Dispatch/Handover ${delAmt}`)}) Tj ET`);
+  ops.push("BT /F1 7.5 Tf 0.40 0.45 0.52 rg");
+  ops.push(`1 0 0 1 ${margin + 10} ${scopeY + 18} Tm (${escapePdfText(notice.slice(0, 102))}) Tj ET`);
 
   const streamStr = ops.join("\n");
   const enc = new TextEncoder();

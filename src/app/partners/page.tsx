@@ -205,6 +205,33 @@ export default function PrefabPartnersPage() {
           </div>
         </section>
 
+        {/* Clear Role & Onboarding Standards */}
+        <section className="p-6 rounded-3xl bg-white border border-slate-200 space-y-3">
+          <h2 className="text-xl font-bold text-slate-900">
+            Partner SLA &amp; Clear Platform Boundaries
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-700">
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+              <div className="font-bold text-slate-900">Maker Owns</div>
+              <p>Active tax/business registration, GST/VAT invoices &amp; waybills (HS 9406), adhering to quoted steel/PUF specs, transit safety, and warranty.</p>
+            </div>
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+              <div className="font-bold text-slate-900">Buyer Owns</div>
+              <p>Property/RWA consent, municipal/zoning approvals, base plinth, crane street clearance, and direct milestone payments.</p>
+            </div>
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+              <div className="font-bold text-slate-900">MyPrefabRoom Coordinator</div>
+              <p>Standardized 3D BOM &amp; Scope sheets, milestone tracking, dispute mediation, and opt-in routing to regulated finance partners.</p>
+            </div>
+          </div>
+          <p className="text-[11px] text-slate-600">
+            Informational business workflow only — confirm local tax/legal/zoning contracts with a qualified advisor. See{" "}
+            <Link href="/terms" className="text-emerald-800 font-bold underline">
+              Terms &amp; Matrix
+            </Link>.
+          </p>
+        </section>
+
         {/* Application Form */}
         <section id="apply-partner" className="scroll-mt-24">
           <PartnerApplicationForm />

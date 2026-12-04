@@ -12,8 +12,105 @@ export interface PendingDesignDraft {
 
 const PENDING_SAVE_DRAFT_KEY = "mpr_pending_save_draft_v1";
 const AUTOSAVE_DRAFT_KEY = "mpr_studio_autosave_v1";
+const BUYER_CONTEXT_KEY = "mpr_buyer_context_v1";
 const DRAFT_MAX_AGE_MS = 30 * 60 * 1000;
 const AUTOSAVE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+export interface BuyerJourneyContext {
+  countryCode?: string;
+  city?: string;
+  postalCode?: string;
+  roadWidth?: "WIDE" | "NARROW";
+  placementLevel?: "GROUND" | "MID_FLOOR" | "TERRACE";
+  shortlistCodes?: string[];
+  quantity?: number;
+  purchaseMode?: "BUY" | "LEASE";
+  updatedAt: number;
+}
+
+export function saveBuyerContext(patch: Partial<BuyerJourneyContext>): void {
+  if (typeof window === "undefined") return;
+  try {
+    const existing = readBuyerContext() || { updatedAt: Date.now() };
+    const next: BuyerJourneyContext = {
+      ...existing,
+      ...patch,
+      updatedAt: Date.now(),
+    };
+    window.localStorage.setItem(BUYER_CONTEXT_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+export function readBuyerContext(): BuyerJourneyContext | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(BUYER_CONTEXT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as BuyerJourneyContext;
+    if (!parsed || typeof parsed !== "object") return null;
+    if (parsed.updatedAt && Date.now() - parsed.updatedAt > AUTOSAVE_MAX_AGE_MS) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function encodeSceneToShareParam(scene: Partial<SceneState>): string | null {
+  try {
+    const compactPayload = {
+      e: scene.environment || "forest",
+      n: scene.dayNight === "night" ? 1 : 0,
+      c: Array.isArray(scene.cabins) ? scene.cabins : [],
+      q: Array.isArray(scene.equipment) ? scene.equipment : [],
+    };
+    const json = JSON.stringify(compactPayload);
+    const bytes = new TextEncoder().encode(json);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) {
+      bin += String.fromCharCode(bytes[i]);
+    }
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  } catch {
+    return null;
+  }
+}
+
+export function decodeSceneFromShareParam(token?: string | null): Partial<SceneState> | null {
+  if (!token || token.length > 32000) return null;
+  try {
+    const b64 = token.replace(/-/g, "+").replace(/_/g, "/");
+    const pad = b64.length % 4 === 0 ? "" : "=".repeat(4 - (b64.length % 4));
+    const bin = atob(b64 + pad);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const parsed = JSON.parse(new TextDecoder().decode(bytes));
+    if (!parsed || !Array.isArray(parsed.c)) return null;
+    return {
+      environment: parsed.e || "forest",
+      dayNight: parsed.n === 1 ? "night" : "day",
+      cabins: parsed.c,
+      equipment: Array.isArray(parsed.q) ? parsed.q : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function buildWhatsAppBomUrl(opts: {
+  title: string;
+  totalFormatted: string;
+  itemCount: number;
+  shareUrl?: string;
+}): string {
+  const lines = [
+    `MyPrefabRoom Spec: ${opts.title}`,
+    `Est. Landed Price: ${opts.totalFormatted} (${opts.itemCount} items)`,
+    opts.shareUrl ? `View 3D & BOM: ${opts.shareUrl}` : "",
+  ].filter(Boolean);
+  return `https://wa.me/?text=${encodeURIComponent(lines.join("\n"))}`;
+}
 
 export function saveAutosaveDraft(sceneData: SceneState): void {
   if (typeof window === "undefined") return;

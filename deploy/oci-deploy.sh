@@ -5,6 +5,7 @@ set -euo pipefail
 # Matches ZELMUx atomic bundle pattern while preserving .env & /opt/portadesign-uploads
 APP_DIR="/opt/portadesign"
 UPLOADS_DIR="/opt/portadesign-uploads"
+PRIVATE_DOCS_DIR="/opt/portadesign-private-docs"
 TARBALL="${1:-/tmp/portadesign-dist.tar.gz}"
 
 if [ ! -f "${APP_DIR}/.env" ]; then
@@ -18,7 +19,7 @@ set +a
 
 PORT="${PORT:-3011}"
 
-mkdir -p "${APP_DIR}" "${UPLOADS_DIR}/previews" "${UPLOADS_DIR}/catalog"
+mkdir -p "${APP_DIR}" "${UPLOADS_DIR}/previews" "${UPLOADS_DIR}/catalog" "${PRIVATE_DOCS_DIR}/kyc" "${PRIVATE_DOCS_DIR}/orders"
 
 if [ ! -f "${TARBALL}" ]; then
   echo "Missing bundle tarball: ${TARBALL}"
@@ -27,9 +28,12 @@ fi
 
 cd "${APP_DIR}"
 
-# Unlink existing uploads symlink before extracting so tar does not fail on re-deploys
+# Unlink existing uploads & private-docs symlinks before extracting so tar does not fail on re-deploys
 if [ -L "${APP_DIR}/public/uploads" ]; then
   rm -f "${APP_DIR}/public/uploads"
+fi
+if [ -L "${APP_DIR}/storage/private-docs" ]; then
+  rm -f "${APP_DIR}/storage/private-docs"
 fi
 
 # Clear stale Next.js build & ISR caches before unpacking fresh release bundle
@@ -45,6 +49,14 @@ if [ -d "${APP_DIR}/public/uploads" ] && [ ! -L "${APP_DIR}/public/uploads" ]; t
   rm -rf "${APP_DIR}/public/uploads"
 fi
 ln -sfn "${UPLOADS_DIR}" "${APP_DIR}/public/uploads"
+
+# Persist private KYC & order documents outside release bundle
+mkdir -p "${APP_DIR}/storage"
+if [ -d "${APP_DIR}/storage/private-docs" ] && [ ! -L "${APP_DIR}/storage/private-docs" ]; then
+  cp -rn "${APP_DIR}/storage/private-docs/." "${PRIVATE_DOCS_DIR}/" || true
+  rm -rf "${APP_DIR}/storage/private-docs"
+fi
+ln -sfn "${PRIVATE_DOCS_DIR}" "${APP_DIR}/storage/private-docs"
 
 npm ci --omit=dev --legacy-peer-deps --no-audit --no-fund
 npx prisma db push

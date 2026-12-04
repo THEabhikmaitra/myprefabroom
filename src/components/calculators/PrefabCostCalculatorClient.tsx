@@ -192,7 +192,7 @@ export const PrefabCostCalculatorClient: React.FC<{ initialPresetCode?: string }
             >
               {ROOM_PRESETS.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.title} — {p.sizeLabel} ({p.approxPriceLabel})
+                  {p.title} — {p.sizeLabel} (~{formatFromInr(p.targetBudget, { compact: true })})
                 </option>
               ))}
             </select>

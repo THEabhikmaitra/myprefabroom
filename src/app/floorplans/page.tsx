@@ -6,10 +6,9 @@ import { ArrowRight, Box, Calculator, Layers, ShieldCheck, Truck } from "lucide-
 import { prisma } from "@/lib/prisma";
 import { ROOM_PRESETS, type RoomPreset } from "@/lib/roomPresets";
 import { computePrefabBom } from "@/lib/prefabBomCalculator";
-import { PresetSchematicThumb } from "@/components/floorplans/PresetSchematicCard";
+import { FloorplansCatalogClient, type FloorplanCatalogItem } from "@/components/floorplans/FloorplansCatalogClient";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
-import { ConvertedPrice } from "@/components/ui/ConvertedPrice";
 import { buildHreflangLanguages, extractGeoFromHeaders } from "@/lib/seoEngine/hreflang";
 
 export const dynamic = "force-dynamic";
@@ -136,6 +135,24 @@ export default async function FloorplansCatalogPage() {
   };
 
   const sectors = ["All", "Commercial", "Industrial", "Institutional", "Hospitality", "Residential"] as const;
+  const catalogItems: FloorplanCatalogItem[] = combined.map((fp) => ({
+    code: fp.code,
+    title: fp.title,
+    subtitle: fp.subtitle,
+    sizeLabel: fp.sizeLabel,
+    badge: fp.badge,
+    sector: fp.specs?.sector || "Residential",
+    footprintSqFt: fp.specs?.footprintSqFt || 160,
+    stories: fp.specs?.stories || 1,
+    wallInsulation: fp.specs?.wallInsulation || "50mm PUF Insulated",
+    frameSteelSpec: fp.specs?.frameSteelSpec || "2.0mm RHS Tubular Frame",
+    transportMode: fp.specs?.transportMode || "Truck Crane or Flat-Pack Knock-Down",
+    cabinsCount: fp.cabinsCount,
+    hasSolar: fp.hasSolar,
+    hasWashroom: fp.hasWashroom,
+    totalInr: fp.totalInr,
+    itemsCount: fp.itemsCount,
+  }));
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans">
@@ -192,84 +209,8 @@ export default async function FloorplansCatalogPage() {
           ))}
         </div>
 
-        <section id="all-blueprints" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {combined.map((fp, idx) => {
-            const sectorSlug = (fp.specs?.sector || "Residential").toLowerCase();
-            return (
-              <article
-                id={idx === combined.findIndex((c) => (c.specs?.sector || "Residential").toLowerCase() === sectorSlug) ? `sector-${sectorSlug}` : undefined}
-                key={fp.code}
-                className="lazy-card-item rounded-2xl bg-white border border-slate-200 overflow-hidden flex flex-col justify-between shadow-sm hover:border-emerald-300 transition"
-              >
-                <div>
-                  <Link href={`/floorplans/${encodeURIComponent(fp.code)}`} prefetch={false} className="block">
-                    <PresetSchematicThumb
-                      title={fp.title}
-                      sizeLabel={fp.sizeLabel}
-                      sector={fp.specs?.sector}
-                      cabinsCount={fp.cabinsCount}
-                      stories={fp.specs?.stories}
-                      hasSolar={fp.hasSolar}
-                      hasWashroom={fp.hasWashroom}
-                    />
-                  </Link>
-
-                  <div className="p-4 space-y-2.5">
-                    <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="px-2 py-0.5 rounded-full bg-cyan-50 border border-cyan-200 text-cyan-900 font-semibold">
-                        {fp.specs?.sector || "Modular"} • {fp.badge}
-                      </span>
-                      <span className="font-mono text-slate-600">{fp.sizeLabel}</span>
-                    </div>
-
-                    <div className="flex items-start justify-between gap-2">
-                      <h2 className="font-bold text-slate-900 text-base leading-snug">
-                        <Link href={`/floorplans/${encodeURIComponent(fp.code)}`} prefetch={false} className="hover:text-emerald-700">
-                          {fp.title}
-                        </Link>
-                      </h2>
-                      <ConvertedPrice
-                        amount={fp.totalInr}
-                        className="font-mono text-xs font-bold text-emerald-800 shrink-0"
-                      />
-                    </div>
-
-                    <p className="text-xs text-slate-600 line-clamp-2">{fp.subtitle}</p>
-
-                    <div className="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2 text-[11px] text-slate-600">
-                      <div className="inline-flex items-center gap-1">
-                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                        <span className="truncate">{fp.specs?.wallInsulation || "50mm PUF Insulated"}</span>
-                      </div>
-                      <div className="inline-flex items-center gap-1">
-                        <Truck className="w-3.5 h-3.5 text-cyan-700 shrink-0" />
-                        <span className="truncate">{fp.itemsCount} BOM line items</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 text-xs">
-                  <Link
-                    href={`/floorplans/${encodeURIComponent(fp.code)}`}
-                    prefetch={false}
-                    className="font-semibold text-cyan-800 hover:underline inline-flex items-center gap-1"
-                  >
-                    <span>Spec &amp; BOM</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </Link>
-                  <Link
-                    href={`/?preset=${encodeURIComponent(fp.code)}`}
-                    prefetch={false}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold inline-flex items-center gap-1"
-                  >
-                    <Box className="w-3 h-3" />
-                    <span>Open in 3D</span>
-                  </Link>
-                </div>
-              </article>
-            );
-          })}
+        <section id="all-blueprints">
+          <FloorplansCatalogClient items={catalogItems} />
         </section>
       </main>
 

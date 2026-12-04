@@ -146,7 +146,11 @@ export async function PATCH(req: NextRequest) {
     if (updates.phone !== undefined) allowed.phone = updates.phone;
     if (updates.city !== undefined) allowed.city = String(updates.city);
     if (updates.gstin !== undefined) allowed.gstin = updates.gstin;
+    if (updates.taxRegistrationId !== undefined) allowed.taxRegistrationId = updates.taxRegistrationId;
     if (updates.kycDocUrl !== undefined) allowed.kycDocUrl = updates.kycDocUrl;
+    if (updates.kycVerified !== undefined) allowed.kycVerified = Boolean(updates.kycVerified);
+    if (updates.shipsInternationally !== undefined) allowed.shipsInternationally = Boolean(updates.shipsInternationally);
+    if (updates.supportsMilestones !== undefined) allowed.supportsMilestones = Boolean(updates.supportsMilestones);
     if (updates.leadDays !== undefined) allowed.leadDays = Number(updates.leadDays);
     if (updates.warrantyYears !== undefined) allowed.warrantyYears = Number(updates.warrantyYears);
     if (updates.rating !== undefined) allowed.rating = Math.min(5, Math.max(1, Number(updates.rating)));

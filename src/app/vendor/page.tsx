@@ -31,6 +31,7 @@ import { DEFAULT_VENDOR_LOGISTICS } from "@/lib/logisticsEngine";
 import { GlobalLocationSelect, type SelectedGlobalLocation } from "@/components/geo/GlobalLocationSelect";
 import { BrandLogoInput } from "@/components/vendor/BrandLogoInput";
 import { VendorOnboardingWizard } from "@/components/vendor/VendorOnboardingWizard";
+import { OrderMilestonesPanel } from "@/components/orders/OrderMilestonesPanel";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
 import {
   POPULAR_CURRENCIES,
@@ -72,6 +73,12 @@ export default function VendorPortalPage() {
   const [regLeadDays, setRegLeadDays] = useState(10);
   const [regWarrantyYears, setRegWarrantyYears] = useState(5);
   const [regCurrency, setRegCurrency] = useState("USD");
+  const [regEntityType, setRegEntityType] = useState("Company / LLC / Pvt Ltd");
+  const [regTaxId, setRegTaxId] = useState("");
+  const [regCapacity, setRegCapacity] = useState(10);
+  const [regMilestones, setRegMilestones] = useState(true);
+  const [regShipsGlobal, setRegShipsGlobal] = useState(false);
+  const [regSlaAccepted, setRegSlaAccepted] = useState(true);
   const [isRegistering, setIsRegistering] = useState(false);
   const [regError, setRegError] = useState<string | null>(null);
 
@@ -260,6 +267,12 @@ export default function VendorPortalPage() {
           leadDays: regLeadDays,
           leadTimeDays: regLeadDays,
           warrantyYears: regWarrantyYears,
+          entityType: regEntityType,
+          taxRegistrationId: regTaxId,
+          monthlyCapacityUnits: regCapacity,
+          supportsMilestones: regMilestones,
+          shipsInternationally: regShipsGlobal,
+          slaAccepted: regSlaAccepted,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -587,6 +600,18 @@ export default function VendorPortalPage() {
               setLeadDays={setRegLeadDays}
               warrantyYears={regWarrantyYears}
               setWarrantyYears={setRegWarrantyYears}
+              entityType={regEntityType}
+              setEntityType={setRegEntityType}
+              taxRegistrationId={regTaxId}
+              setTaxRegistrationId={setRegTaxId}
+              monthlyCapacityUnits={regCapacity}
+              setMonthlyCapacityUnits={setRegCapacity}
+              supportsMilestones={regMilestones}
+              setSupportsMilestones={setRegMilestones}
+              shipsInternationally={regShipsGlobal}
+              setShipsInternationally={setRegShipsGlobal}
+              slaAccepted={regSlaAccepted}
+              setSlaAccepted={setRegSlaAccepted}
               isRegistering={isRegistering}
               regError={regError}
               onSubmit={handleCreateVendorAccount}
@@ -1092,6 +1117,9 @@ export default function VendorPortalPage() {
                 </div>
               )}
             </div>
+            <div className="lg:col-span-3 pt-2">
+              <OrderMilestonesPanel mode="VENDOR" onStatusMsg={(m) => setStatusMessage(m)} />
+            </div>
           </div>
         )}
 
@@ -1501,7 +1529,7 @@ export default function VendorPortalPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] text-slate-600 mb-1">Ground Hydra Crane ({vendorSym})</label>
+                    <label className="block text-[11px] text-slate-600 mb-1">Ground Mobile Crane ({vendorSym})</label>
                     <input
                       type="number"
                       value={logisticsSettings.craneGroundFee}
@@ -1692,6 +1720,58 @@ export default function VendorPortalPage() {
                   })}
                 </div>
               </div>
+
+              {profile?.id && (
+                <div className="p-5 rounded-3xl bg-white border border-slate-200 space-y-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900">Private Tax &amp; Business KYC Doc</h3>
+                      <p className="text-[11px] text-slate-600">
+                        Upload GST/EIN/VAT certificate (PDF/PNG/JPG) stored privately for Verified Maker badge.
+                      </p>
+                    </div>
+                    <span className={`px-2.5 py-1 rounded-full font-bold text-[10px] ${profile.kycVerified ? "bg-emerald-50 text-emerald-800 border border-emerald-300" : "bg-slate-100 text-slate-700"}`}>
+                      {profile.kycVerified ? "Tax / KYC Verified ✓" : profile.kycDocUrl ? "Uploaded (Reviewing)" : "Unverified"}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 font-bold text-slate-900 cursor-pointer">
+                      Upload KYC Certificate (PDF/JPG)
+                      <input
+                        type="file"
+                        accept=".pdf,image/png,image/jpeg"
+                        className="sr-only"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const fd = new FormData();
+                          fd.append("file", file);
+                          fd.append("docType", "VENDOR_KYC");
+                          fd.append("vendorId", profile.id);
+                          const res = await fetch("/api/docs", { method: "POST", body: fd });
+                          const d = await res.json().catch(() => ({}));
+                          if (res.ok) {
+                            setStatusMessage("Private KYC certificate uploaded for admin review.");
+                            fetchVendorData(profile.id);
+                          } else {
+                            setStatusMessage(d.error || "KYC upload failed.");
+                          }
+                        }}
+                      />
+                    </label>
+                    {profile.kycDocUrl && (
+                      <a
+                        href={`/api/docs/${encodeURIComponent(`kyc:${profile.id}`)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-bold text-cyan-800 underline"
+                      >
+                        View Uploaded Private KYC ↗
+                      </a>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {profile?.id && (
                 <div className="p-6 rounded-3xl bg-emerald-50/70 border-2 border-emerald-300 text-slate-900 space-y-4">
