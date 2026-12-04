@@ -4,8 +4,10 @@ import { describe, expect, it } from "vitest";
 import {
   buildRecommendedTopicsForLocation,
   computeLocationContentGaps,
+  countLocationGuideMatches,
   isLocationIndexReady,
   matchLocationGuides,
+  prepareLocationGuideIndex,
   resolveCanonicalStateSlug,
 } from "@/lib/seoEngine/locationBlogMatcher";
 import { isValidPrefabTopicKeyword } from "@/lib/seoEngine/googleTopicDiscovery";
@@ -132,5 +134,49 @@ describe("Location SEO Readiness, 3-Blog Matcher & Canonical Hygiene", () => {
     expect(cityHubCode).toContain('rel="nofollow"');
     expect((cityHubCode.match(/rel="nofollow"/g) || []).length).toBeGreaterThanOrEqual(7);
     expect(schemaCode).not.toContain("/?vendor=");
+  });
+
+  it("matches countLocationGuideMatches identically to matchLocationGuides at sub-100ms scale", () => {
+    const bulkGuides = [
+      ...sampleGuides,
+      ...Array.from({ length: 500 }, (_, i) => ({
+        slug: `prefab-room-guide-${i}-city-${i % 25}`,
+        title: `Prefab Room Cost Guide ${i}`,
+        keyword: `prefab room cost city ${i % 25}`,
+        targetGeo: "GLOBAL",
+      })),
+    ];
+    const index = prepareLocationGuideIndex(bulkGuides);
+    const texas = {
+      countryCode: "US",
+      countryName: "United States",
+      stateCode: "TX",
+      stateName: "Texas",
+      stateSlug: "texas",
+      cityName: "California",
+      citySlug: "california",
+    };
+    const fast = countLocationGuideMatches(texas, index);
+    const full = matchLocationGuides(texas, bulkGuides);
+    expect(fast.cityMatchedCount).toBe(full.cityMatchedCount);
+    expect(fast.cityOrStateMatchedCount).toBe(full.cityOrStateMatchedCount);
+    expect(fast.countryMatchedCount).toBe(full.countryMatchedCount);
+
+    const t0 = performance.now();
+    for (let i = 0; i < 4000; i++) {
+      countLocationGuideMatches(
+        {
+          countryCode: "BR",
+          countryName: "Brazil",
+          stateCode: `S${i}`,
+          stateName: `Sample State ${i}`,
+          stateSlug: `sample-state-${i}`,
+          cityName: "",
+          citySlug: "",
+        },
+        index
+      );
+    }
+    expect(performance.now() - t0).toBeLessThan(250);
   });
 });

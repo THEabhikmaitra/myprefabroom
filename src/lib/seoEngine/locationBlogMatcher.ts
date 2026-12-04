@@ -98,16 +98,188 @@ function normalizeText(value: string): string {
     .trim();
 }
 
-function escapeRegExp(str: string): string {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function containsWholePhrase(haystackNorm: string, needleNorm: string): boolean {
+function containsWholePhrasePadded(paddedHaystack: string, needleNorm: string): boolean {
   if (!needleNorm || needleNorm.length < 3 || GENERIC_GEO_TOKENS.has(needleNorm)) {
     return false;
   }
-  const re = new RegExp(`(?:^|\\s)${escapeRegExp(needleNorm)}(?:$|\\s)`);
-  return re.test(haystackNorm);
+  return paddedHaystack.includes(` ${needleNorm} `);
+}
+
+interface PreparedGuideEntry<T extends GuideMatchCandidate> {
+  idx: number;
+  guide: T;
+  paddedCombined: string;
+  gGeo: string;
+  ts: number;
+}
+
+export interface PreparedLocationGuideIndex<T extends GuideMatchCandidate> {
+  entries: PreparedGuideEntry<T>[];
+  byToken: Map<string, number[]>;
+  byGeo: Map<string, number[]>;
+}
+
+const _preparedIndexCache = new WeakMap<GuideMatchCandidate[], PreparedLocationGuideIndex<GuideMatchCandidate>>();
+
+function pickAnchorToken(needleNorm: string): string {
+  let best = "";
+  for (const part of needleNorm.split(" ")) {
+    if (part.length > best.length) best = part;
+  }
+  return best;
+}
+
+/** Pre-normalize and invert-index guides once for O(1) city/state lookups across thousands of locations. */
+export function prepareLocationGuideIndex<T extends GuideMatchCandidate>(
+  guides: T[]
+): PreparedLocationGuideIndex<T> {
+  const cached = _preparedIndexCache.get(guides);
+  if (cached) return cached as PreparedLocationGuideIndex<T>;
+
+  const entries: PreparedGuideEntry<T>[] = [];
+  const byToken = new Map<string, number[]>();
+  const byGeo = new Map<string, number[]>();
+
+  for (let idx = 0; idx < guides.length; idx++) {
+    const guide = guides[idx];
+    const combinedNorm = normalizeText(`${guide.slug} ${guide.title} ${guide.keyword}`);
+    const paddedCombined = ` ${combinedNorm} `;
+    const gGeo = String(guide.targetGeo || "GLOBAL").toUpperCase();
+    const ts = new Date(guide.pushedLiveAt || guide.reviewedAt || 0).getTime();
+    entries.push({ idx, guide, paddedCombined, gGeo, ts });
+
+    const geoBucket = byGeo.get(gGeo);
+    if (geoBucket) geoBucket.push(idx);
+    else byGeo.set(gGeo, [idx]);
+
+    if (combinedNorm) {
+      const seenTokens = new Set(combinedNorm.split(" "));
+      for (const tok of Array.from(seenTokens)) {
+        if (!tok) continue;
+        const bucket = byToken.get(tok);
+        if (bucket) bucket.push(idx);
+        else byToken.set(tok, [idx]);
+      }
+    }
+  }
+
+  const built: PreparedLocationGuideIndex<T> = { entries, byToken, byGeo };
+  _preparedIndexCache.set(guides, built);
+  return built;
+}
+
+function buildLocationMatchNeedles(loc: LocationMatchInput) {
+  const cc = loc.countryCode.toUpperCase();
+  const expectedTargetGeo = toSeoGeoTarget(cc);
+  const countryNorm = normalizeText(loc.countryName);
+  const stateNorm = normalizeText(loc.stateName);
+  const stateSlugNorm = normalizeText(loc.stateSlug);
+  const cityNorm = normalizeText(loc.cityName.replace(/\bncr\b/i, ""));
+  const citySlugNorm = normalizeText(loc.citySlug);
+
+  const cityAliases = Array.from(new Set([cityNorm, citySlugNorm].filter((s) => s.length >= 3)));
+  if (citySlugNorm === "bengaluru" && !cityAliases.includes("bangalore")) cityAliases.push("bangalore");
+  if (citySlugNorm === "delhi-ncr") {
+    for (const extra of ["delhi", "new delhi", "ncr"]) {
+      if (!cityAliases.includes(extra)) cityAliases.push(extra);
+    }
+  }
+
+  const countryNeedles: string[] = [];
+  if (countryNorm.length >= 4) countryNeedles.push(countryNorm);
+  if (cc === "US") countryNeedles.push("united states", "usa");
+  if (cc === "GB") countryNeedles.push("uk");
+
+  return {
+    cc,
+    expectedTargetGeo,
+    stateNorm,
+    stateSlugNorm,
+    cityAliases,
+    countryNeedles,
+  };
+}
+
+function guideMentionsCountryPadded(paddedCombined: string, countryNeedles: string[]): boolean {
+  for (const needle of countryNeedles) {
+    if (containsWholePhrasePadded(paddedCombined, needle)) return true;
+  }
+  return false;
+}
+
+function isGeoCompatibleForState(
+  gGeo: string,
+  expectedTargetGeo: SeoGeoTarget,
+  paddedCombined: string,
+  countryNeedles: string[]
+): boolean {
+  if (gGeo === expectedTargetGeo) return true;
+  const mentionsCountry = guideMentionsCountryPadded(paddedCombined, countryNeedles);
+  if (expectedTargetGeo === "GLOBAL") return gGeo === "GLOBAL" || mentionsCountry;
+  return gGeo === "GLOBAL" && mentionsCountry;
+}
+
+/** O(1)-indexed location match counters (equivalent to matchLocationGuides counts without sorting all guides). */
+export function countLocationGuideMatches<T extends GuideMatchCandidate>(
+  loc: LocationMatchInput,
+  indexOrGuides: PreparedLocationGuideIndex<T> | T[]
+): { cityMatchedCount: number; cityOrStateMatchedCount: number; countryMatchedCount: number } {
+  const index = Array.isArray(indexOrGuides)
+    ? prepareLocationGuideIndex(indexOrGuides)
+    : indexOrGuides;
+  const n = buildLocationMatchNeedles(loc);
+
+  const cityMatchedIndices = new Set<number>();
+  for (const alias of n.cityAliases) {
+    if (GENERIC_GEO_TOKENS.has(alias)) continue;
+    const candidates = index.byToken.get(pickAnchorToken(alias));
+    if (!candidates) continue;
+    for (const idx of candidates) {
+      if (!cityMatchedIndices.has(idx) && containsWholePhrasePadded(index.entries[idx].paddedCombined, alias)) {
+        cityMatchedIndices.add(idx);
+      }
+    }
+  }
+
+  const stateMatchedIndices = new Set<number>();
+  for (const stNeedle of [n.stateNorm, n.stateSlugNorm]) {
+    if (!stNeedle || stNeedle.length < 3 || GENERIC_GEO_TOKENS.has(stNeedle)) continue;
+    const candidates = index.byToken.get(pickAnchorToken(stNeedle));
+    if (!candidates) continue;
+    for (const idx of candidates) {
+      if (cityMatchedIndices.has(idx) || stateMatchedIndices.has(idx)) continue;
+      const entry = index.entries[idx];
+      if (
+        isGeoCompatibleForState(entry.gGeo, n.expectedTargetGeo, entry.paddedCombined, n.countryNeedles) &&
+        containsWholePhrasePadded(entry.paddedCombined, stNeedle)
+      ) {
+        stateMatchedIndices.add(idx);
+      }
+    }
+  }
+
+  const countryMatchedIndices = new Set<number>(cityMatchedIndices);
+  stateMatchedIndices.forEach((idx) => countryMatchedIndices.add(idx));
+  if (n.expectedTargetGeo !== "GLOBAL") {
+    for (const idx of index.byGeo.get(n.expectedTargetGeo) || []) {
+      countryMatchedIndices.add(idx);
+    }
+  }
+  for (const cNeedle of n.countryNeedles) {
+    const candidates = index.byToken.get(pickAnchorToken(cNeedle));
+    if (!candidates) continue;
+    for (const idx of candidates) {
+      if (!countryMatchedIndices.has(idx) && containsWholePhrasePadded(index.entries[idx].paddedCombined, cNeedle)) {
+        countryMatchedIndices.add(idx);
+      }
+    }
+  }
+
+  return {
+    cityMatchedCount: cityMatchedIndices.size,
+    cityOrStateMatchedCount: cityMatchedIndices.size + stateMatchedIndices.size,
+    countryMatchedCount: countryMatchedIndices.size,
+  };
 }
 
 /** Resolve SeoGeoTarget bucket supported by the SEO pipeline for a country code. */
@@ -125,84 +297,69 @@ export function matchLocationGuides<T extends GuideMatchCandidate>(
   loc: LocationMatchInput,
   guides: T[]
 ): MatchedLocationGuidesResult<T> {
-  const cc = loc.countryCode.toUpperCase();
-  const expectedTargetGeo = toSeoGeoTarget(cc);
-  const countryNorm = normalizeText(loc.countryName);
-  const stateNorm = normalizeText(loc.stateName);
-  const stateSlugNorm = normalizeText(loc.stateSlug);
-  const cityNorm = normalizeText(loc.cityName.replace(/\bncr\b/i, ""));
-  const citySlugNorm = normalizeText(loc.citySlug);
-
-  // Alternate city aliases where common naming differs from official slug
-  const cityAliases = new Set([cityNorm, citySlugNorm].filter((s) => s.length >= 3));
-  if (citySlugNorm === "bengaluru") cityAliases.add("bangalore");
-  if (citySlugNorm === "delhi-ncr") {
-    cityAliases.add("delhi");
-    cityAliases.add("new delhi");
-    cityAliases.add("ncr");
-  }
+  const index = prepareLocationGuideIndex(guides);
+  const n = buildLocationMatchNeedles(loc);
 
   let cityMatchedCount = 0;
   let cityOrStateMatchedCount = 0;
   let countryMatchedCount = 0;
 
-  const ranked: RankedLocationGuide<T>[] = guides.map((guide) => {
-    const slugNorm = normalizeText(guide.slug);
-    const titleKeyNorm = normalizeText(`${guide.title} ${guide.keyword}`);
-    const combinedNorm = `${slugNorm} ${titleKeyNorm}`.trim();
-    const gGeo = String(guide.targetGeo || "GLOBAL").toUpperCase();
+  const ranked: Array<{ guide: T; scope: GuideMatchScope; score: number; ts: number }> =
+    index.entries.map((entry) => {
+      const { guide, paddedCombined, gGeo, ts } = entry;
 
-    const cityMatches = Array.from(cityAliases).some((alias) => containsWholePhrase(combinedNorm, alias));
-    const guideMentionsCountry =
-      (countryNorm.length >= 4 && containsWholePhrase(combinedNorm, countryNorm)) ||
-      (cc === "US" && containsWholePhrase(combinedNorm, "united states")) ||
-      (cc === "US" && containsWholePhrase(combinedNorm, "usa")) ||
-      (cc === "GB" && containsWholePhrase(combinedNorm, "uk"));
+      let cityMatches = false;
+      for (const alias of n.cityAliases) {
+        if (containsWholePhrasePadded(paddedCombined, alias)) {
+          cityMatches = true;
+          break;
+        }
+      }
 
-    const compatibleGeo =
-      gGeo === expectedTargetGeo ||
-      (expectedTargetGeo === "GLOBAL" && (gGeo === "GLOBAL" || guideMentionsCountry)) ||
-      (gGeo === "GLOBAL" && guideMentionsCountry);
+      const mentionsCountry = guideMentionsCountryPadded(paddedCombined, n.countryNeedles);
+      const compatibleGeo =
+        gGeo === n.expectedTargetGeo ||
+        (n.expectedTargetGeo === "GLOBAL" && (gGeo === "GLOBAL" || mentionsCountry)) ||
+        (gGeo === "GLOBAL" && mentionsCountry);
 
-    const stateMatches =
-      compatibleGeo &&
-      (containsWholePhrase(combinedNorm, stateNorm) || containsWholePhrase(combinedNorm, stateSlugNorm));
+      const stateMatches =
+        compatibleGeo &&
+        (containsWholePhrasePadded(paddedCombined, n.stateNorm) ||
+          containsWholePhrasePadded(paddedCombined, n.stateSlugNorm));
 
-    const countryMatches =
-      (expectedTargetGeo !== "GLOBAL" && gGeo === expectedTargetGeo) || guideMentionsCountry;
+      const countryMatches =
+        (n.expectedTargetGeo !== "GLOBAL" && gGeo === n.expectedTargetGeo) || mentionsCountry;
 
-    let scope: GuideMatchScope = "global";
-    let score = gGeo === "GLOBAL" ? 2 : 0;
+      let scope: GuideMatchScope = "global";
+      let score = gGeo === "GLOBAL" ? 2 : 0;
 
-    if (cityMatches) {
-      scope = "city";
-      score = 100 + (compatibleGeo ? 10 : 0);
-      cityMatchedCount += 1;
-      cityOrStateMatchedCount += 1;
-      countryMatchedCount += 1;
-    } else if (stateMatches) {
-      scope = "state";
-      score = 45;
-      cityOrStateMatchedCount += 1;
-      countryMatchedCount += 1;
-    } else if (countryMatches) {
-      scope = "country";
-      score = 18;
-      countryMatchedCount += 1;
-    }
+      if (cityMatches) {
+        scope = "city";
+        score = 100 + (compatibleGeo ? 10 : 0);
+        cityMatchedCount += 1;
+        cityOrStateMatchedCount += 1;
+        countryMatchedCount += 1;
+      } else if (stateMatches) {
+        scope = "state";
+        score = 45;
+        cityOrStateMatchedCount += 1;
+        countryMatchedCount += 1;
+      } else if (countryMatches) {
+        scope = "country";
+        score = 18;
+        countryMatchedCount += 1;
+      }
 
-    return { guide, scope, score };
-  });
+      return { guide, scope, score, ts };
+    });
 
   ranked.sort((a, b) => {
     if (b.score !== a.score) return b.score - a.score;
-    const da = new Date(a.guide.pushedLiveAt || a.guide.reviewedAt || 0).getTime();
-    const db = new Date(b.guide.pushedLiveAt || b.guide.reviewedAt || 0).getTime();
-    return db - da;
+    return b.ts - a.ts;
   });
 
   return {
-    ranked,
+    ranked: ranked.map(({ guide, scope, score }) => ({ guide, scope, score })),
     cityMatchedCount,
     cityOrStateMatchedCount,
     countryMatchedCount,
@@ -391,9 +548,13 @@ export function computeLocationContentGaps(input: {
     });
   }
 
-  const activeQueue = input.queuedTopics.filter(
-    (q) => q.status === "QUEUED" || q.status === "GENERATING"
-  );
+  const activeQueue = input.queuedTopics
+    .filter((q) => q.status === "QUEUED" || q.status === "GENERATING")
+    .map((q) => ({
+      notes: String(q.notes || ""),
+      paddedNorm: ` ${normalizeText(`${q.keyword} ${q.slug} ${q.notes || ""}`)} `,
+    }));
+  const guideIndex = prepareLocationGuideIndex(input.publishedGuides);
 
   const gaps: LocationGapEntry[] = [];
   for (const [key, loc] of Array.from(locMap.entries())) {
@@ -401,17 +562,17 @@ export function computeLocationContentGaps(input: {
       doesVendorServeCityDirectly(v, loc)
     ).length;
 
-    const match = matchLocationGuides(loc, input.publishedGuides);
-    const cityBlogCount = match.cityMatchedCount;
-    const regionalBlogCount = match.countryMatchedCount;
+    const counts = countLocationGuideMatches(loc, guideIndex);
+    const cityBlogCount = counts.cityMatchedCount;
+    const regionalBlogCount = counts.countryMatchedCount;
 
     const cityNeedle = normalizeText(loc.cityName.replace(/\bncr\b/i, ""));
+    const citySlugNorm = normalizeText(loc.citySlug);
     const queuedBlogCount = activeQueue.filter((q) => {
-      const n = normalizeText(`${q.keyword} ${q.slug} ${q.notes || ""}`);
       return (
-        String(q.notes || "").includes(`location-gap:${loc.countryCode}:${loc.citySlug}`) ||
-        containsWholePhrase(n, cityNeedle) ||
-        containsWholePhrase(n, normalizeText(loc.citySlug))
+        q.notes.includes(`location-gap:${loc.countryCode}:${loc.citySlug}`) ||
+        containsWholePhrasePadded(q.paddedNorm, cityNeedle) ||
+        containsWholePhrasePadded(q.paddedNorm, citySlugNorm)
       );
     }).length;
 

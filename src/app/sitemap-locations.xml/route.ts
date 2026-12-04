@@ -6,14 +6,19 @@ import { listPublishedGuideSummaries } from "@/lib/seoEngine/guideReader";
 import { GLOBAL_CITY_HUBS } from "@/lib/seoEngine/regionalHubs";
 import {
   CORE_SEO_COUNTRIES,
+  countLocationGuideMatches,
   doesVendorServeCityDirectly,
   isLocationIndexReady,
-  matchLocationGuides,
+  prepareLocationGuideIndex,
   resolveCanonicalStateSlug,
 } from "@/lib/seoEngine/locationBlogMatcher";
 import { findCountry, toGeoSlug } from "@/lib/geo/worldGeo";
 
 export const dynamic = "force-dynamic";
+
+const SITEMAP_CACHE_TTL_MS = 5 * 60 * 1000;
+let _cachedXml: { value: string; expiresAt: number } | null = null;
+let _inFlightXml: Promise<string> | null = null;
 
 function escXml(s: string): string {
   return s
@@ -24,7 +29,7 @@ function escXml(s: string): string {
     .replace(/'/g, "&apos;");
 }
 
-export async function GET() {
+async function buildLocationsSitemapXml(): Promise<string> {
   const cfg = await getPublicSiteSeoConfig();
   const baseUrl = cfg.siteUrl;
   const today = new Date().toISOString().split("T")[0];
@@ -51,51 +56,73 @@ export async function GET() {
     listPublishedGuideSummaries().catch(() => []),
   ]);
 
+  const guideIndex = prepareLocationGuideIndex(guideSummaries);
   const urlSet = new Set<string>();
 
-  // 1. All curated Tier-1 metro hubs
+  // Pre-index curated metro hubs & approved vendor states for O(1) membership lookups
+  const curatedStateKeys = new Set<string>();
+  const curatedCityKeys = new Set<string>();
   for (const hub of GLOBAL_CITY_HUBS) {
+    const hcc = hub.country.toUpperCase();
+    curatedStateKeys.add(`${hcc}:${hub.regionCode.toUpperCase()}`);
+    curatedStateKeys.add(`${hcc}:${toGeoSlug(hub.region)}`);
+    curatedCityKeys.add(`${hcc}:${hub.slug}`);
+    curatedCityKeys.add(`${hcc}:${toGeoSlug(hub.city)}`);
     urlSet.add(`${baseUrl}/prefab-rooms/${hub.slug}`);
   }
+
+  const vendorStateKeys = new Set<string>();
+  for (const v of approvedVendors) {
+    const vcc = String(v.countryCode || "").toUpperCase();
+    const vsc = String(v.stateCode || "").toUpperCase();
+    if (vcc && vsc) vendorStateKeys.add(`${vcc}:${vsc}`);
+    for (const sa of v.serviceAreas || []) {
+      const scc = String(sa.countryCode || "").toUpperCase();
+      const ssc = String(sa.stateCode || "").toUpperCase();
+      if (scc && ssc) vendorStateKeys.add(`${scc}:${ssc}`);
+    }
+  }
+
+  const countryMemo = new Map<string, ReturnType<typeof findCountry>>();
+  const getCountryMemo = (cc: string) => {
+    if (!countryMemo.has(cc)) countryMemo.set(cc, findCountry(cc));
+    return countryMemo.get(cc)!;
+  };
+  const stateMemo = new Map<string, ReturnType<typeof resolveCanonicalStateSlug>>();
+  const getStateMemo = (cc: string, sc: string) => {
+    const k = `${cc}:${sc}`;
+    if (!stateMemo.has(k)) stateMemo.set(k, resolveCanonicalStateSlug(cc, sc));
+    return stateMemo.get(k)!;
+  };
 
   // 2. Index-ready states (using canonical state.slug — never numeric/raw stateCode)
   const allStates = State.getAllStates();
   for (const st of allStates) {
     const cc = st.countryCode.toUpperCase();
+    const iso = st.isoCode.toUpperCase();
     const stateSlug = toGeoSlug(st.name);
-    const hasCurated = GLOBAL_CITY_HUBS.some(
-      (h) =>
-        h.country.toUpperCase() === cc &&
-        (h.regionCode.toUpperCase() === st.isoCode.toUpperCase() || toGeoSlug(h.region) === stateSlug)
-    );
-    const hasVendor = approvedVendors.some(
-      (v) =>
-        String(v.countryCode || "").toUpperCase() === cc &&
-        (String(v.stateCode || "").toUpperCase() === st.isoCode.toUpperCase() ||
-          (v.serviceAreas || []).some(
-            (sa) =>
-              String(sa.countryCode || "").toUpperCase() === cc &&
-              String(sa.stateCode || "").toUpperCase() === st.isoCode.toUpperCase()
-          ))
-    );
-    const country = findCountry(cc);
-    const stateBlogs =
-      !CORE_SEO_COUNTRIES.has(cc) && !hasCurated && !hasVendor
-        ? matchLocationGuides(
-            {
-              countryCode: cc,
-              countryName: country?.name || cc,
-              stateCode: st.isoCode,
-              stateName: st.name,
-              stateSlug,
-              cityName: "",
-              citySlug: "",
-            },
-            guideSummaries
-          ).cityOrStateMatchedCount
-        : 0;
+    const hasCurated = curatedStateKeys.has(`${cc}:${iso}`) || curatedStateKeys.has(`${cc}:${stateSlug}`);
+    const hasVendor = vendorStateKeys.has(`${cc}:${iso}`);
 
-    if (CORE_SEO_COUNTRIES.has(cc) || hasCurated || hasVendor || stateBlogs > 0) {
+    let includeState = CORE_SEO_COUNTRIES.has(cc) || hasCurated || hasVendor;
+    if (!includeState) {
+      const country = getCountryMemo(cc);
+      const counts = countLocationGuideMatches(
+        {
+          countryCode: cc,
+          countryName: country?.name || cc,
+          stateCode: st.isoCode,
+          stateName: st.name,
+          stateSlug,
+          cityName: "",
+          citySlug: "",
+        },
+        guideIndex
+      );
+      includeState = counts.cityOrStateMatchedCount > 0;
+    }
+
+    if (includeState) {
       urlSet.add(`${baseUrl}/prefab-rooms/${cc.toLowerCase()}/${stateSlug}`);
     }
     if (urlSet.size >= 25000) break;
@@ -104,15 +131,14 @@ export async function GET() {
   // 3. Cached cities ONLY when index-ready (curated, >=1 direct vendor, or >=3 city blogs) using canonical state.slug
   for (const ct of cachedCities) {
     const cc = ct.countryCode.toUpperCase();
-    const country = findCountry(cc);
-    const stateInfo = resolveCanonicalStateSlug(cc, ct.stateCode);
+    const country = getCountryMemo(cc);
+    const stateInfo = getStateMemo(cc, ct.stateCode);
     if (!country || !stateInfo) continue;
 
     const citySlug = toGeoSlug(ct.citySlug || ct.cityName);
-    const isCuratedHub = GLOBAL_CITY_HUBS.some(
-      (h) => h.country.toUpperCase() === cc && (h.slug === citySlug || toGeoSlug(h.city) === citySlug)
-    );
-    if (isCuratedHub) continue;
+    if (curatedCityKeys.has(`${cc}:${citySlug}`) || curatedCityKeys.has(`${cc}:${toGeoSlug(ct.cityName)}`)) {
+      continue;
+    }
 
     const directVendorCount = approvedVendors.filter((v) =>
       doesVendorServeCityDirectly(v, {
@@ -124,7 +150,7 @@ export async function GET() {
       })
     ).length;
 
-    const matched = matchLocationGuides(
+    const counts = countLocationGuideMatches(
       {
         countryCode: cc,
         countryName: country.name,
@@ -134,21 +160,21 @@ export async function GET() {
         cityName: ct.cityName,
         citySlug,
       },
-      guideSummaries
+      guideIndex
     );
 
     if (
       isLocationIndexReady({
         isCuratedHub: false,
         directVendorCount,
-        cityBlogCount: matched.cityMatchedCount,
+        cityBlogCount: counts.cityMatchedCount,
       })
     ) {
       urlSet.add(`${baseUrl}/prefab-rooms/${cc.toLowerCase()}/${stateInfo.stateSlug}/${citySlug}`);
     }
   }
 
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+  return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${Array.from(urlSet)
   .map(
@@ -156,6 +182,26 @@ ${Array.from(urlSet)
   )
   .join("\n")}
 </urlset>`;
+}
+
+export async function GET() {
+  const now = Date.now();
+  let xml: string;
+  if (_cachedXml && _cachedXml.expiresAt > now) {
+    xml = _cachedXml.value;
+  } else {
+    if (!_inFlightXml) {
+      _inFlightXml = buildLocationsSitemapXml().then((built) => {
+        _cachedXml = { value: built, expiresAt: Date.now() + SITEMAP_CACHE_TTL_MS };
+        return built;
+      });
+    }
+    try {
+      xml = await _inFlightXml;
+    } finally {
+      _inFlightXml = null;
+    }
+  }
 
   return new NextResponse(xml, {
     headers: {
