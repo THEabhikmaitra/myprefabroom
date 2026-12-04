@@ -19,6 +19,15 @@ set +a
 
 PORT="${PORT:-3011}"
 
+if [ ! -d "${PRIVATE_DOCS_DIR}" ] || [ ! -w "${PRIVATE_DOCS_DIR}" ]; then
+  if command -v sudo >/dev/null 2>&1 && sudo -n true >/dev/null 2>&1; then
+    sudo mkdir -p "${PRIVATE_DOCS_DIR}"
+    sudo chown -R "$(id -un):$(id -gn)" "${PRIVATE_DOCS_DIR}"
+  else
+    PRIVATE_DOCS_DIR="${HOME}/portadesign-private-docs"
+  fi
+fi
+
 mkdir -p "${APP_DIR}" "${UPLOADS_DIR}/previews" "${UPLOADS_DIR}/catalog" "${PRIVATE_DOCS_DIR}/kyc" "${PRIVATE_DOCS_DIR}/orders"
 
 if [ ! -f "${TARBALL}" ]; then
