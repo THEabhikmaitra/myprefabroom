@@ -4,6 +4,7 @@ import React, { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Building2, Calculator, ChevronDown, Layers, Menu, X } from "lucide-react";
+import { useHoverPinMenu } from "@/lib/useHoverPinMenu";
 
 const TOOL_LINKS = [
   {
@@ -28,36 +29,49 @@ const TOOL_LINKS = [
 
 export const HeaderToolsMenu: React.FC = () => {
   const pathname = usePathname() || "/";
-  const [toolsOpen, setToolsOpen] = useState(false);
+  const [toolsKey, setToolsKey] = useState<"tools" | null>(null);
+  const toolsOpen = toolsKey === "tools";
   const [mobileOpen, setMobileOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const mobileRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const mobileDrawerId = useId();
 
+  const {
+    onPointerEnter,
+    onPointerLeave,
+    onTriggerClick,
+    clearMenu: clearToolsMenu,
+  } = useHoverPinMenu(toolsKey, setToolsKey);
+
   useEffect(() => {
-    setToolsOpen(false);
+    clearToolsMenu();
     setMobileOpen(false);
-  }, [pathname]);
+  }, [pathname, clearToolsMenu]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setToolsOpen(false);
+        clearToolsMenu();
         setMobileOpen(false);
       }
     };
-    const onClickOutside = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setToolsOpen(false);
+    const onClickOutside = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (dropdownRef.current && !dropdownRef.current.contains(target)) {
+        clearToolsMenu();
+      }
+      if (mobileRef.current && !mobileRef.current.contains(target)) {
+        setMobileOpen(false);
       }
     };
     document.addEventListener("keydown", onKeyDown);
-    document.addEventListener("mousedown", onClickOutside);
+    document.addEventListener("pointerdown", onClickOutside);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("mousedown", onClickOutside);
+      document.removeEventListener("pointerdown", onClickOutside);
     };
-  }, []);
+  }, [clearToolsMenu]);
 
   const isToolsActive =
     pathname.startsWith("/floorplans") ||
@@ -83,14 +97,19 @@ export const HeaderToolsMenu: React.FC = () => {
         <div
           ref={dropdownRef}
           className="relative"
-          onMouseEnter={() => setToolsOpen(true)}
-          onMouseLeave={() => setToolsOpen(false)}
+          onPointerEnter={(e) => onPointerEnter("tools", e)}
+          onPointerLeave={(e) => onPointerLeave("tools", e)}
+          onBlur={(e) => {
+            if (toolsOpen && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) {
+              clearToolsMenu();
+            }
+          }}
         >
           <button
             type="button"
             aria-expanded={toolsOpen}
             aria-controls={menuId}
-            onClick={() => setToolsOpen((prev) => !prev)}
+            onClick={() => onTriggerClick("tools")}
             className={`inline-flex items-center gap-1 transition whitespace-nowrap py-1 ${
               isToolsActive ? "text-emerald-800 underline underline-offset-4" : "hover:text-emerald-700"
             }`}
@@ -102,7 +121,7 @@ export const HeaderToolsMenu: React.FC = () => {
           <ul
             id={menuId}
             hidden={!toolsOpen}
-            className="absolute left-0 top-full mt-1.5 z-40 w-72 rounded-2xl bg-white border border-slate-200 shadow-xl p-2 space-y-1"
+            className="absolute left-0 top-full mt-1.5 before:content-[''] before:absolute before:inset-x-0 before:bottom-full before:h-2 z-40 w-72 rounded-2xl bg-white border border-slate-200 shadow-xl p-2 space-y-1"
           >
             {TOOL_LINKS.map((item) => {
               const Icon = item.icon;
@@ -113,7 +132,7 @@ export const HeaderToolsMenu: React.FC = () => {
                     href={item.href}
                     prefetch={false}
                     aria-current={active ? "page" : undefined}
-                    onClick={() => setToolsOpen(false)}
+                    onClick={clearToolsMenu}
                     className={`flex items-start gap-2.5 p-2.5 rounded-xl transition ${
                       active ? "bg-emerald-50 text-emerald-950" : "hover:bg-slate-50 text-slate-800"
                     }`}
@@ -168,45 +187,74 @@ export const HeaderToolsMenu: React.FC = () => {
       </nav>
 
       {/* Mobile Menu Toggle & Drawer */}
-      <div className="md:hidden relative">
+      <div ref={mobileRef} className="md:hidden relative">
         <button
           type="button"
           aria-expanded={mobileOpen}
           aria-controls={mobileDrawerId}
-          aria-label="Open navigation menu"
+          aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
           onClick={() => setMobileOpen((p) => !p)}
-          className="p-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100"
+          className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100"
         >
           {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
         </button>
 
         {mobileOpen && (
-          <div
-            id={mobileDrawerId}
-            className="fixed inset-x-3 top-[68px] z-50 rounded-2xl bg-white border border-slate-200 shadow-2xl p-4 space-y-2 text-sm font-semibold text-slate-800"
-          >
-            <Link href="/designs" prefetch={false} className="block px-3 py-2 rounded-xl hover:bg-slate-50">
-              3D Gallery
-            </Link>
-            {TOOL_LINKS.map((t) => (
-              <Link key={t.href} href={t.href} prefetch={false} className="block px-3 py-2 rounded-xl hover:bg-slate-50">
-                {t.title}
-              </Link>
-            ))}
-            <Link href="/prefab-rooms" prefetch={false} className="block px-3 py-2 rounded-xl hover:bg-slate-50">
-              Locations &amp; City Hubs
-            </Link>
-            <Link href="/guides" prefetch={false} className="block px-3 py-2 rounded-xl hover:bg-slate-50">
-              Engineering Guides
-            </Link>
-            <Link
-              href="/partners"
-              prefetch={false}
-              className="block px-3 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-center"
+          <>
+            <div
+              className="fixed inset-0 z-40 bg-slate-950/20"
+              onClick={() => setMobileOpen(false)}
+              aria-hidden="true"
+            />
+            <div
+              id={mobileDrawerId}
+              className="fixed inset-x-3 top-[68px] z-50 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl bg-white border border-slate-200 shadow-2xl p-4 space-y-1.5 text-sm font-semibold text-slate-800"
             >
-              Prefab &amp; Porta Partners →
-            </Link>
-          </div>
+              <Link
+                href="/designs"
+                prefetch={false}
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center min-h-[44px] px-3 py-2 rounded-xl hover:bg-slate-50"
+              >
+                3D Gallery
+              </Link>
+              {TOOL_LINKS.map((t) => (
+                <Link
+                  key={t.href}
+                  href={t.href}
+                  prefetch={false}
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center min-h-[44px] px-3 py-2 rounded-xl hover:bg-slate-50"
+                >
+                  {t.title}
+                </Link>
+              ))}
+              <Link
+                href="/prefab-rooms"
+                prefetch={false}
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center min-h-[44px] px-3 py-2 rounded-xl hover:bg-slate-50"
+              >
+                Locations &amp; City Hubs
+              </Link>
+              <Link
+                href="/guides"
+                prefetch={false}
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center min-h-[44px] px-3 py-2 rounded-xl hover:bg-slate-50"
+              >
+                Engineering Guides
+              </Link>
+              <Link
+                href="/partners"
+                prefetch={false}
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center justify-center min-h-[44px] px-3 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-center"
+              >
+                Prefab &amp; Porta Partners →
+              </Link>
+            </div>
+          </>
         )}
       </div>
     </>

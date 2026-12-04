@@ -229,12 +229,12 @@ export const StudioPortalClient: React.FC<{ initialPresets?: CatalogPresetItem[]
   return (
     <>
       {/* 1. Main 3D WebGL Canvas Layer (mounts on plot entry or room selection) */}
-      <div className="absolute inset-0 z-0 bg-slate-50 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:24px_24px]">
+      <div className="fixed inset-0 w-full h-full z-0 bg-slate-50 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:24px_24px]">
         {shouldMountCanvas && <StudioCanvas />}
       </div>
 
       {/* Subtle Vignette Depth Overlay */}
-      <div className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(circle_at_center,transparent_55%,rgba(226,232,240,0.45)_100%)]" />
+      <div className="pointer-events-none fixed inset-0 w-full h-full z-10 bg-[radial-gradient(circle_at_center,transparent_55%,rgba(226,232,240,0.45)_100%)]" />
 
       {/* Slow-Internet / Mobile Lite Helper Pill */}
       {slowNetBanner && !bannerDismissed && (

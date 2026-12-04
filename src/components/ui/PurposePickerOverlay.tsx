@@ -146,8 +146,8 @@ export const PurposePickerOverlay: React.FC<{ initialPresets?: CatalogPresetItem
   };
 
   return (
-    <div className="fixed inset-0 z-30 flex items-start justify-center pt-5 sm:pt-10 p-3 bg-slate-950/60 backdrop-blur-sm">
-      <div className="w-full max-w-2xl h-[min(640px,88vh)] bg-slate-50 border border-slate-200 rounded-2xl shadow-2xl p-4 sm:p-5 text-slate-900 overflow-y-auto space-y-4">
+    <div className="fixed inset-0 w-full h-full z-30 flex items-center justify-center p-3 sm:p-6 bg-slate-950/60 backdrop-blur-sm">
+      <div className="w-full max-w-2xl h-[min(640px,calc(100dvh-1.5rem))] bg-slate-50 border border-slate-200 rounded-2xl shadow-2xl p-4 sm:p-5 text-slate-900 overflow-y-auto space-y-4">
         <div className="flex items-start justify-between gap-2">
           <div>
             <h2 className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">

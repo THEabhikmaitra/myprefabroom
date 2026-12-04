@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { signOut, useSession } from "next-auth/react";
 import { Box, Building2, LogOut, ShieldCheck, User } from "lucide-react";
+import { useHoverPinMenu } from "@/lib/useHoverPinMenu";
 
 interface SessionUser {
   id?: string | null;
@@ -16,7 +17,34 @@ interface SessionUser {
 export const HeaderProfileButton: React.FC = () => {
   const { data: session } = useSession();
   const user = (session?.user as SessionUser | undefined) || null;
-  const [open, setOpen] = useState(false);
+  const [openKey, setOpenKey] = useState<"profile" | null>(null);
+  const open = openKey === "profile";
+  const containerRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const {
+    onPointerEnter,
+    onPointerLeave,
+    onTriggerClick,
+    clearMenu,
+  } = useHoverPinMenu(openKey, setOpenKey);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") clearMenu();
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        clearMenu();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [open, clearMenu]);
 
   if (!user) {
     return (
@@ -41,13 +69,21 @@ export const HeaderProfileButton: React.FC = () => {
 
   return (
     <div
+      ref={containerRef}
       className="relative"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
+      onPointerEnter={(e) => onPointerEnter("profile", e)}
+      onPointerLeave={(e) => onPointerLeave("profile", e)}
+      onBlur={(e) => {
+        if (open && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) {
+          clearMenu();
+        }
+      }}
     >
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => onTriggerClick("profile")}
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
         aria-label="Account Profile"
         title={`Signed in as ${user.name || user.email}`}
         className="px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 font-semibold text-xs inline-flex items-center space-x-2 transition"
@@ -70,7 +106,7 @@ export const HeaderProfileButton: React.FC = () => {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full pt-1.5 z-50">
+        <div id={menuId} className="absolute right-0 top-full pt-1.5 z-50">
           <div className="w-60 bg-white border border-slate-300 rounded-2xl shadow-2xl p-2 space-y-1 text-xs text-slate-800">
             <div className="px-2.5 py-2 flex items-center gap-2.5 border-b border-slate-200 mb-1">
               {user.image ? (
@@ -96,7 +132,7 @@ export const HeaderProfileButton: React.FC = () => {
               href="/profile"
               prefetch={false}
               title="Open My Saved Designs & Profile"
-              onClick={() => setOpen(false)}
+              onClick={clearMenu}
               className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-xl hover:bg-slate-100 text-emerald-800 font-semibold transition"
             >
               <User className="w-3.5 h-3.5" />
@@ -107,7 +143,7 @@ export const HeaderProfileButton: React.FC = () => {
               href="/"
               prefetch={false}
               title="Open 3D Prefab Studio Portal"
-              onClick={() => setOpen(false)}
+              onClick={clearMenu}
               className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-xl hover:bg-slate-100 transition"
             >
               <Box className="w-3.5 h-3.5 text-cyan-800" />
@@ -119,7 +155,7 @@ export const HeaderProfileButton: React.FC = () => {
                 href="/vendor"
                 prefetch={false}
                 title="Open Maker / Vendor Quote Portal"
-                onClick={() => setOpen(false)}
+                onClick={clearMenu}
                 className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-xl hover:bg-slate-100 transition"
               >
                 <Building2 className="w-3.5 h-3.5 text-amber-800" />
@@ -132,7 +168,7 @@ export const HeaderProfileButton: React.FC = () => {
                 href="/admin"
                 prefetch={false}
                 title="Open Admin Console"
-                onClick={() => setOpen(false)}
+                onClick={clearMenu}
                 className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-xl hover:bg-slate-100 transition"
               >
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-800" />
@@ -142,8 +178,11 @@ export const HeaderProfileButton: React.FC = () => {
 
             <button
               type="button"
-              onClick={() => signOut({ callbackUrl: "/" })}
-              className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-xl hover:bg-red-500/10 text-red-400 transition"
+              onClick={() => {
+                clearMenu();
+                signOut({ callbackUrl: "/" });
+              }}
+              className="w-full flex items-center space-x-2 px-2.5 py-2 rounded-xl hover:bg-red-50 text-red-700 font-semibold transition"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Sign Out</span>

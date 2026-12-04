@@ -76,6 +76,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
   themeColor: "#10b981",
 };
 
@@ -223,7 +224,7 @@ export default async function RootLayout({
           return <style key={`ch-st-${idx}`} {...tag.attrs} dangerouslySetInnerHTML={{ __html: tag.inner }} />;
         })}
       </head>
-      <body className="bg-slate-50 text-slate-900 antialiased min-h-screen">
+      <body className="bg-slate-50 text-slate-900 antialiased min-h-[100dvh] w-full">
         <WebVitalsReporter />
         <TopProgressBar />
         <CustomBodyHtmlSlot html={siteCfg.bodyTopHtml} slotName="body-top" />

@@ -57,4 +57,24 @@ describe("Vendor Onboarding Wizard & Mobile Location Picker", () => {
     expect(pickerCode).toContain("min-h-[48px]");
     expect(pickerCode).toContain("text-base");
   });
+
+  it("guards /vendor against flashing social login while session loads and keeps mobile studio full-screen with touch-safe menus", () => {
+    const vendorPage = fs.readFileSync(path.join(process.cwd(), "src/app/vendor/page.tsx"), "utf8");
+    const toolbar = fs.readFileSync(path.join(process.cwd(), "src/components/ui/StudioToolbar.tsx"), "utf8");
+    const hoverPinMenu = fs.readFileSync(path.join(process.cwd(), "src/lib/useHoverPinMenu.ts"), "utf8");
+    const layout = fs.readFileSync(path.join(process.cwd(), "src/app/layout.tsx"), "utf8");
+    const homePage = fs.readFileSync(path.join(process.cwd(), "src/app/page.tsx"), "utf8");
+
+    expect(vendorPage).toContain('sessionStatus === "loading" ||');
+    expect(vendorPage).toContain("isPortalLoading");
+    expect(vendorPage).toContain('sessionStatus === "unauthenticated"');
+
+    expect(hoverPinMenu).toContain('e.pointerType !== "touch"');
+    expect(toolbar).toContain("useHoverPinMenu");
+    expect(toolbar).toContain("handleTriggerClick");
+    expect(toolbar).toContain('aria-expanded={openMenu === "build"}');
+
+    expect(layout).toContain('viewportFit: "cover"');
+    expect(homePage).toContain("fixed inset-0 w-full h-full");
+  });
 });

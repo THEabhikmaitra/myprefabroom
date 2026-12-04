@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { signOut, useSession } from "next-auth/react";
 import { useStudioStore } from "@/store/useStudioStore";
 import { EnvironmentType, CameraMode } from "@/types";
+import { useHoverPinMenu } from "@/lib/useHoverPinMenu";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { CurrencySwitcher } from "@/components/ui/CurrencySwitcher";
 import { StudioHelpOverlay } from "@/components/ui/StudioHelpOverlay";
@@ -133,19 +134,35 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
     .map((p) => p[0]?.toUpperCase())
     .join("");
 
+  const {
+    onPointerEnter: handleMenuPointerEnter,
+    onPointerLeave: handleMenuPointerLeave,
+    onTriggerClick: handleTriggerClick,
+    clearMenu,
+  } = useHoverPinMenu(openMenu, setOpenMenu);
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") clearMenu();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [openMenu, clearMenu]);
+
   const flyoutClass = (id: string, alignBottom = false) =>
-    `absolute ${alignBottom ? "bottom-0" : "top-0"} left-full pl-2 z-50 transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] origin-left ${
+    `absolute ${alignBottom ? "bottom-0" : "top-0"} left-full pl-2 z-50 transition-[opacity,transform,visibility] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] origin-left ${
       openMenu === id
-        ? "opacity-100 translate-x-0 scale-100 pointer-events-auto"
-        : "opacity-0 -translate-x-1.5 scale-95 pointer-events-none"
+        ? "visible opacity-100 translate-x-0 scale-100 pointer-events-auto"
+        : "invisible opacity-0 -translate-x-1.5 scale-95 pointer-events-none"
     }`;
 
   return (
     <>
       {openMenu && (
         <div
-          className="fixed inset-0 z-30 md:hidden"
-          onClick={() => setOpenMenu(null)}
+          className="fixed inset-0 z-[35]"
+          onClick={clearMenu}
           aria-hidden="true"
         />
       )}
@@ -153,27 +170,35 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
       {/* Left-Side Unified Navigation Rail */}
       <aside
         aria-label="Portal Controls"
-        className="fixed top-3 left-3 z-40 flex flex-col items-center gap-1 sm:gap-1.5 p-1.5 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-lg text-slate-800"
+        onBlur={(e) => {
+          if (openMenu && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) {
+            clearMenu();
+          }
+        }}
+        className="fixed top-3 left-3 z-40 flex flex-col items-center gap-0.5 sm:gap-1.5 p-1 sm:p-1.5 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-lg text-slate-800"
       >
         {/* 1. Brand / Ideas & Guides */}
         <div
           className="relative"
-          onMouseEnter={() => setOpenMenu("brand")}
-          onMouseLeave={() => setOpenMenu((m) => (m === "brand" ? null : m))}
+          onPointerEnter={(e) => handleMenuPointerEnter("brand", e)}
+          onPointerLeave={(e) => handleMenuPointerLeave("brand", e)}
         >
           <button
             type="button"
-            onClick={() => setShowPurposePicker(true)}
+            onClick={() => handleTriggerClick("brand")}
+            aria-expanded={openMenu === "brand"}
             aria-label="MyPrefabRoom — Pick a Model"
-            className="w-10 h-10 flex items-center justify-center rounded-xl hover:bg-slate-100 transition"
+            className={`w-10 h-10 flex items-center justify-center rounded-xl transition ${
+              openMenu === "brand" ? "bg-emerald-50 ring-1 ring-emerald-200" : "hover:bg-slate-100"
+            }`}
           >
             <div className="w-6 h-6 rounded-lg bg-gradient-to-tr from-emerald-500 to-cyan-500 flex items-center justify-center text-white font-black text-xs shadow-sm">
               M
             </div>
           </button>
 
-          <div className={flyoutClass("brand")}>
-              <div className="w-52 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-1.5 space-y-0.5 text-xs text-slate-700">
+          <div className={flyoutClass("brand")} aria-hidden={openMenu !== "brand"}>
+              <div className="w-52 max-w-[calc(100vw-5.5rem)] max-h-[min(420px,calc(100dvh-2rem))] overflow-y-auto bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-1.5 space-y-0.5 text-xs text-slate-700">
                 <div className="px-3 py-1 text-[10px] font-bold text-slate-600 uppercase">MyPrefabRoom</div>
                 <button
                   type="button"
@@ -201,12 +226,13 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
         {/* 2. Environment & Day/Night */}
         <div
           className="relative"
-          onMouseEnter={() => setOpenMenu("env")}
-          onMouseLeave={() => setOpenMenu((m) => (m === "env" ? null : m))}
+          onPointerEnter={(e) => handleMenuPointerEnter("env", e)}
+          onPointerLeave={(e) => handleMenuPointerLeave("env", e)}
         >
           <button
             type="button"
-            onClick={toggleDayNight}
+            onClick={() => handleTriggerClick("env")}
+            aria-expanded={openMenu === "env"}
             aria-label="Site & Lighting"
             className={`w-10 h-10 flex items-center justify-center rounded-xl transition ${
               openMenu === "env"
@@ -217,8 +243,8 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
             {dayNight === "night" ? <Moon className="w-4 h-4 text-indigo-600" /> : <Sun className="w-4 h-4" />}
           </button>
 
-          <div className={flyoutClass("env")}>
-              <div className="w-52 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-1.5 space-y-0.5 text-xs text-slate-700">
+          <div className={flyoutClass("env")} aria-hidden={openMenu !== "env"}>
+              <div className="w-52 max-w-[calc(100vw-5.5rem)] max-h-[min(420px,calc(100dvh-2rem))] overflow-y-auto bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-1.5 space-y-0.5 text-xs text-slate-700">
                 <div className="px-3 py-1 text-[10px] font-bold text-slate-600 uppercase">Site &amp; Lighting</div>
                 {environments.map((env) => (
                   <button
@@ -241,7 +267,10 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
                 <div className="my-1 border-t border-slate-200" />
                 <button
                   type="button"
-                  onClick={toggleDayNight}
+                  onClick={() => {
+                    toggleDayNight();
+                    setOpenMenu(null);
+                  }}
                   className="w-full flex items-center space-x-2 px-3 py-2 rounded-xl hover:bg-slate-100 transition text-left"
                 >
                   {dayNight === "night" ? (
@@ -258,12 +287,13 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
         {/* 3. Build (Rooms, 2nd Floor, Furniture, Transport) */}
         <div
           className="relative"
-          onMouseEnter={() => setOpenMenu("build")}
-          onMouseLeave={() => setOpenMenu((m) => (m === "build" ? null : m))}
+          onPointerEnter={(e) => handleMenuPointerEnter("build", e)}
+          onPointerLeave={(e) => handleMenuPointerLeave("build", e)}
         >
           <button
             type="button"
-            onClick={onOpenEquipmentPicker}
+            onClick={() => handleTriggerClick("build")}
+            aria-expanded={openMenu === "build"}
             aria-label="Build & Add Rooms"
             className={`w-10 h-10 flex items-center justify-center rounded-xl transition ${
               openMenu === "build"
@@ -274,8 +304,8 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
             <Box className="w-4 h-4" />
           </button>
 
-          <div className={flyoutClass("build")}>
-              <div className="w-56 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-1.5 space-y-0.5 text-xs text-slate-700">
+          <div className={flyoutClass("build")} aria-hidden={openMenu !== "build"}>
+              <div className="w-56 max-w-[calc(100vw-5.5rem)] max-h-[min(420px,calc(100dvh-7.5rem))] overflow-y-auto bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-1.5 space-y-0.5 text-xs text-slate-700">
                 <div className="px-3 py-1 text-[10px] font-bold text-slate-600 uppercase">Add Structure</div>
                 {(cabinOptions.length > 0
                   ? cabinOptions
@@ -351,12 +381,13 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
         {/* 4. View & Tools */}
         <div
           className="relative"
-          onMouseEnter={() => setOpenMenu("view")}
-          onMouseLeave={() => setOpenMenu((m) => (m === "view" ? null : m))}
+          onPointerEnter={(e) => handleMenuPointerEnter("view", e)}
+          onPointerLeave={(e) => handleMenuPointerLeave("view", e)}
         >
           <button
             type="button"
-            onClick={() => setCameraMode("orbit")}
+            onClick={() => handleTriggerClick("view")}
+            aria-expanded={openMenu === "view"}
             aria-label="Camera & Tools"
             className={`w-10 h-10 flex items-center justify-center rounded-xl transition ${
               openMenu === "view"
@@ -367,8 +398,8 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
             <Orbit className="w-4 h-4" />
           </button>
 
-          <div className={flyoutClass("view")}>
-              <div className="w-56 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-1.5 space-y-0.5 text-xs text-slate-700">
+          <div className={flyoutClass("view")} aria-hidden={openMenu !== "view"}>
+              <div className="w-56 max-w-[calc(100vw-5.5rem)] max-h-[min(460px,calc(100dvh-10rem))] sm:max-h-[min(460px,calc(100dvh-2rem))] overflow-y-auto bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-1.5 space-y-0.5 text-xs text-slate-700">
                 <div className="px-3 py-1 text-[10px] font-bold text-slate-600 uppercase">Camera &amp; Views</div>
                 {cameraModes.map((cm) => {
                   const Icon = cm.icon;
@@ -481,18 +512,13 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
         {/* 5. Money Pot: Price, Budget, Comfort & Item List */}
         <div
           className="relative"
-          onMouseEnter={() => setOpenMenu("budget")}
-          onMouseLeave={() => setOpenMenu((m) => (m === "budget" ? null : m))}
+          onPointerEnter={(e) => handleMenuPointerEnter("budget", e)}
+          onPointerLeave={(e) => handleMenuPointerLeave("budget", e)}
         >
           <button
             type="button"
-            onClick={() => {
-              if (cabins.length === 0) {
-                setShowPurposePicker(true);
-              } else {
-                setActiveDrawer(activeDrawer === "bom" ? null : "bom");
-              }
-            }}
+            onClick={() => handleTriggerClick("budget")}
+            aria-expanded={openMenu === "budget"}
             aria-label="Budget, Price & Item List"
             title={
               cabins.length === 0
@@ -513,8 +539,8 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
             )}
           </button>
 
-          <div className={flyoutClass("budget")}>
-            <div className="w-72 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-3.5 text-slate-800 space-y-2.5">
+          <div className={flyoutClass("budget")} aria-hidden={openMenu !== "budget"}>
+            <div className="w-72 max-w-[calc(100vw-5.5rem)] max-h-[min(460px,calc(100dvh-12.5rem))] sm:max-h-[min(460px,calc(100dvh-2rem))] overflow-y-auto bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-3.5 text-slate-800 space-y-2.5">
               {cabins.length === 0 ? (
                 <div className="space-y-2 text-center py-1">
                   <div className="text-xs font-semibold text-slate-600">No room placed yet</div>
@@ -682,20 +708,21 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
         {/* 6. Save & Quotes */}
         <div
           className="relative"
-          onMouseEnter={() => setOpenMenu("save")}
-          onMouseLeave={() => setOpenMenu((m) => (m === "save" ? null : m))}
+          onPointerEnter={(e) => handleMenuPointerEnter("save", e)}
+          onPointerLeave={(e) => handleMenuPointerLeave("save", e)}
         >
           <button
             type="button"
-            onClick={onOpenSaveModal}
+            onClick={() => handleTriggerClick("save")}
+            aria-expanded={openMenu === "save"}
             aria-label="Save & Get Quotes"
             className="w-10 h-10 flex items-center justify-center rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-white shadow-sm transition active:scale-95"
           >
             <Save className="w-4 h-4" />
           </button>
 
-          <div className={flyoutClass("save")}>
-              <div className="w-48 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-1.5 space-y-0.5 text-xs text-slate-700">
+          <div className={flyoutClass("save", true)} aria-hidden={openMenu !== "save"}>
+              <div className="w-48 max-w-[calc(100vw-5.5rem)] max-h-[min(360px,calc(100dvh-2rem))] overflow-y-auto bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-1.5 space-y-0.5 text-xs text-slate-700">
                 <div className="px-3 py-1 text-[10px] font-bold text-slate-600 uppercase">Export &amp; Pricing</div>
                 <button
                   type="button"
@@ -741,10 +768,10 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
         {/* 7. Currency & Region Switcher */}
         <div
           className="relative"
-          onMouseEnter={() => {
-            if (!isCurrencyOpen) setOpenMenu("currency");
+          onPointerEnter={(e) => {
+            if (!isCurrencyOpen) handleMenuPointerEnter("currency", e);
           }}
-          onMouseLeave={() => setOpenMenu((m) => (m === "currency" ? null : m))}
+          onPointerLeave={(e) => handleMenuPointerLeave("currency", e)}
         >
           <CurrencySwitcher
             variant="rail"
@@ -754,7 +781,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
             }}
           />
           {!isCurrencyOpen && (
-            <div className={flyoutClass("currency")}>
+            <div className={flyoutClass("currency")} aria-hidden={openMenu !== "currency"}>
               <div className="whitespace-nowrap bg-white/95 backdrop-blur-xl border border-slate-200 rounded-xl shadow-xl px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 pointer-events-none">
                 Currency ({currency}) — Click to switch
               </div>
@@ -765,14 +792,14 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
         {/* 8. 3D Controls & Shortcuts */}
         <div
           className="relative"
-          onMouseEnter={() => setOpenMenu("controls")}
-          onMouseLeave={() => setOpenMenu((m) => (m === "controls" ? null : m))}
+          onPointerEnter={(e) => handleMenuPointerEnter("controls", e)}
+          onPointerLeave={(e) => handleMenuPointerLeave("controls", e)}
         >
           <StudioHelpOverlay
             variant="rail"
             onBeforeOpen={() => setOpenMenu(null)}
           />
-          <div className={flyoutClass("controls", true)}>
+          <div className={flyoutClass("controls", true)} aria-hidden={openMenu !== "controls"}>
             <div className="whitespace-nowrap bg-white/95 backdrop-blur-xl border border-slate-200 rounded-xl shadow-xl px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 pointer-events-none">
               3D Controls &amp; Shortcuts
             </div>
@@ -784,12 +811,13 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
         {/* 9. Profile Picture Avatar */}
         <div
           className="relative"
-          onMouseEnter={() => setOpenMenu("profile")}
-          onMouseLeave={() => setOpenMenu((m) => (m === "profile" ? null : m))}
+          onPointerEnter={(e) => handleMenuPointerEnter("profile", e)}
+          onPointerLeave={(e) => handleMenuPointerLeave("profile", e)}
         >
           <button
             type="button"
-            onClick={() => setOpenMenu((m) => (m === "profile" ? null : "profile"))}
+            onClick={() => handleTriggerClick("profile")}
+            aria-expanded={openMenu === "profile"}
             aria-label="Account Profile"
             className="w-10 h-10 flex items-center justify-center rounded-xl hover:bg-slate-100 transition"
           >
@@ -811,8 +839,8 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
             )}
           </button>
 
-          <div className={flyoutClass("profile", true)}>
-              <div className="w-56 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-1.5 space-y-0.5 text-xs text-slate-700">
+          <div className={flyoutClass("profile", true)} aria-hidden={openMenu !== "profile"}>
+              <div className="w-56 max-w-[calc(100vw-5.5rem)] max-h-[min(420px,calc(100dvh-2rem))] overflow-y-auto bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-1.5 space-y-0.5 text-xs text-slate-700">
                 {authUser ? (
                   <>
                     <div className="px-3 py-2 flex items-center gap-2.5 border-b border-slate-200 mb-1">

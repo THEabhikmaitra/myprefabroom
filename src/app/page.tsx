@@ -177,7 +177,7 @@ export default async function HomeStudioPage() {
   };
 
   return (
-    <main className="relative w-screen h-[100dvh] overflow-hidden bg-slate-50 font-sans select-none">
+    <main className="fixed inset-0 w-full h-full overflow-hidden bg-slate-50 font-sans select-none">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(appSchema) }}
