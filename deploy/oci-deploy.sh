@@ -32,6 +32,9 @@ if [ -L "${APP_DIR}/public/uploads" ]; then
   rm -f "${APP_DIR}/public/uploads"
 fi
 
+# Clear stale Next.js build & ISR caches before unpacking fresh release bundle
+rm -rf "${APP_DIR}/.next"
+
 # Extract release bundle without clobbering .env or live uploads
 tar -xzf "${TARBALL}" -C "${APP_DIR}"
 rm -f "${TARBALL}"
