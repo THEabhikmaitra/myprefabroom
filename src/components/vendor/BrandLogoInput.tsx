@@ -17,7 +17,7 @@ export const BrandLogoInput: React.FC<BrandLogoInputProps> = ({
   label,
   value,
   onChange,
-  hint = "PNG, JPG, WEBP, or SVG up to 2 MB (optional)",
+  hint = "Optional · PNG, JPG, SVG (max 2MB)",
 }) => {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,13 +110,13 @@ export const BrandLogoInput: React.FC<BrandLogoInputProps> = ({
           <input
             id={urlInputId}
             type="url"
-            placeholder="or paste https://... brand logo URL"
+            placeholder="https://... logo URL"
             value={value}
             onChange={(e) => {
               setError(null);
               onChange(e.target.value);
             }}
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder-slate-500 focus:outline-none focus:border-amber-500"
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-base sm:text-xs text-slate-900 placeholder-slate-500 focus:outline-none focus:border-amber-500"
           />
           <p className="text-[10px] text-slate-600">{hint}</p>
           {error && <p className="text-[11px] font-medium text-red-700">{error}</p>}

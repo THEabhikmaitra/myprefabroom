@@ -108,6 +108,7 @@ export const StudioCanvas: React.FC = () => {
   return (
     <div className="relative w-full h-full select-none touch-none bg-slate-950 overflow-hidden">
       <Canvas
+        style={{ width: "100%", height: "100%", display: "block" }}
         shadows
         dpr={[1, 1.5]}
         frameloop={cameraMode === "firstperson" || xrMode !== "none" ? "always" : "demand"}

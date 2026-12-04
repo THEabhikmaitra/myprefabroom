@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRole, logAdminAction } from "@/lib/authGuard";
 import { pushAdminSyncEvent } from "@/lib/adminSync";
 import {
+  clearSiteConfigCache,
   getPublicSiteSeoConfig,
   writePublicSiteSeoBundle,
 } from "@/lib/seoEngine/siteConfigReader";
@@ -130,6 +131,7 @@ export async function POST(req: NextRequest) {
       llmsSummaryNote: nextLlmsNote,
     });
 
+    clearSiteConfigCache();
     revalidatePath("/", "layout");
     revalidatePath("/llms.txt");
     revalidatePath("/ai.txt");

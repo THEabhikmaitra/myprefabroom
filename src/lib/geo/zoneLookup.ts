@@ -5,6 +5,13 @@ import { toGeoSlug } from "./worldGeo";
 const OSM_UA = "MyPrefabRoom/1.0 (https://myprefabroom.com; support@myprefabroom.com)";
 const CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const FALLBACK_TTL_MS = 24 * 60 * 60 * 1000;
+const ZONE_MEM_TTL_MS = 300_000;
+
+const _zoneMemCache = new Map<
+  string,
+  { expiresAt: number; value: { zones: NeighborhoodZone[]; source: "curated" | "osm" | "baseline" } }
+>();
+const _osmWarmingSet = new Set<string>();
 
 let lastOsmRequestAt = 0;
 
@@ -121,6 +128,21 @@ export async function getNeighborhoodsForCity(input: {
   const sc = input.stateCode.toUpperCase();
   const cSlug = toGeoSlug(input.citySlug || input.cityName);
 
+  const memKey = `${cc}:${sc}:${cSlug}`;
+  const memHit = _zoneMemCache.get(memKey);
+  if (memHit && memHit.expiresAt > Date.now()) {
+    return memHit.value;
+  }
+
+  const cacheResult = (value: { zones: NeighborhoodZone[]; source: "curated" | "osm" | "baseline" }) => {
+    if (_zoneMemCache.size >= 1500) {
+      const oldestKey = _zoneMemCache.keys().next().value;
+      if (oldestKey) _zoneMemCache.delete(oldestKey);
+    }
+    _zoneMemCache.set(memKey, { expiresAt: Date.now() + ZONE_MEM_TTL_MS, value });
+    return value;
+  };
+
   // 1. Check curated 22 tier-1 hubs
   const curated = GLOBAL_CITY_HUBS.find(
     (h) =>
@@ -128,7 +150,7 @@ export async function getNeighborhoodsForCity(input: {
       (h.slug === cSlug || h.city.toLowerCase() === input.cityName.toLowerCase())
   );
   if (curated) {
-    return { zones: curated.zones, source: "curated" };
+    return cacheResult({ zones: curated.zones, source: "curated" });
   }
 
   // 2. Check Prisma GeoZoneCache
@@ -143,14 +165,16 @@ export async function getNeighborhoodsForCity(input: {
       const parsed = JSON.parse(existing.neighborhoods) as NeighborhoodZone[];
       const ageMs = Date.now() - existing.updatedAt.getTime();
       const ttl = existing.source === "osm" ? CACHE_TTL_MS : FALLBACK_TTL_MS;
-      if (Array.isArray(parsed) && parsed.length > 0 && ageMs < ttl) {
-        return { zones: parsed, source: existing.source === "osm" ? "osm" : "baseline" };
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        if (ageMs < ttl || input.allowLiveFetch !== true) {
+          return cacheResult({ zones: parsed, source: existing.source === "osm" ? "osm" : "baseline" });
+        }
       }
     } catch {}
   }
 
-  // 3. On-demand OSM Overpass lookup cached into DB
-  if (input.allowLiveFetch !== false) {
+  // 3. Opt-in synchronous Overpass fetch (for interactive API callers), otherwise non-blocking background warm
+  if (input.allowLiveFetch === true) {
     const osmZones = await fetchOsmSubdivisions(input.cityName, input.lat, input.lng);
     if (osmZones && osmZones.length > 0) {
       await prisma.geoZoneCache
@@ -167,13 +191,37 @@ export async function getNeighborhoodsForCity(input: {
           },
         })
         .catch(() => {});
-      return { zones: osmZones, source: "osm" };
+      return cacheResult({ zones: osmZones, source: "osm" });
     }
+  } else if (process.env.NODE_ENV !== "test" && !_osmWarmingSet.has(memKey) && _osmWarmingSet.size < 25) {
+    _osmWarmingSet.add(memKey);
+    void fetchOsmSubdivisions(input.cityName, input.lat, input.lng)
+      .then((osmZones) => {
+        if (!osmZones?.length) return;
+        const val = { zones: osmZones, source: "osm" as const };
+        _zoneMemCache.set(memKey, { expiresAt: Date.now() + ZONE_MEM_TTL_MS, value: val });
+        return prisma.geoZoneCache.upsert({
+          where: { countryCode_stateCode_citySlug: { countryCode: cc, stateCode: sc, citySlug: cSlug } },
+          update: { cityName: input.cityName, neighborhoods: JSON.stringify(osmZones), source: "osm" },
+          create: {
+            countryCode: cc,
+            stateCode: sc,
+            citySlug: cSlug,
+            cityName: input.cityName,
+            neighborhoods: JSON.stringify(osmZones),
+            source: "osm",
+          },
+        });
+      })
+      .catch(() => {})
+      .finally(() => {
+        _osmWarmingSet.delete(memKey);
+      });
   }
 
-  // 4. Clean deterministic baseline
+  // 4. Clean deterministic baseline (non-blocking persistence so SSR never stalls)
   const baseline = buildBaselineZones(input.cityName);
-  await prisma.geoZoneCache
+  void prisma.geoZoneCache
     .upsert({
       where: { countryCode_stateCode_citySlug: { countryCode: cc, stateCode: sc, citySlug: cSlug } },
       update: { cityName: input.cityName, neighborhoods: JSON.stringify(baseline), source: "baseline" },
@@ -187,7 +235,7 @@ export async function getNeighborhoodsForCity(input: {
       },
     })
     .catch(() => {});
-  return { zones: baseline, source: "baseline" };
+  return cacheResult({ zones: baseline, source: "baseline" });
 }
 
 export interface NominatimAutocompleteHit {

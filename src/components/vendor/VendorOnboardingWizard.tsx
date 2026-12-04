@@ -19,11 +19,11 @@ import { BrandLogoInput } from "@/components/vendor/BrandLogoInput";
 import { POPULAR_CURRENCIES, resolveCurrencyForCountry } from "@/lib/currency/fxEngine";
 
 const SPECIALTY_CHIPS = [
-  "Insulated backyard offices",
-  "Container guest homes",
-  "Portable cafes & shops",
-  "Security & site cabins",
-  "Rooftop extra rooms",
+  "Office pods",
+  "Guest cabins",
+  "Cafes & shops",
+  "Guard cabins",
+  "Rooftop rooms",
 ];
 
 const DELIVERY_PRESETS = [
@@ -143,7 +143,7 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
     setStepError(null);
     if (step === 1) {
       if (companyName.trim().length < 2) {
-        setStepError("Please enter your workshop or brand name (at least 2 letters) to continue.");
+        setStepError("Enter company name (min 2 chars).");
         companyRef.current?.focus();
         return;
       }
@@ -153,7 +153,7 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
 
     if (step === 2) {
       if (city.trim().length < 2) {
-        setStepError("Please pick your city/town above (or tap GPS / type manually) so nearby buyers find you.");
+        setStepError("Select or enter your city.");
         if (!showManualCity) setShowManualCity(true);
         setTimeout(() => manualCityRef.current?.focus(), 0);
         return;
@@ -186,7 +186,7 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
     }
     if (!contactEmail.trim() || !contactEmail.includes("@")) {
       e.preventDefault();
-      setStepError("Please enter a valid contact email where quote notifications should arrive.");
+      setStepError("Enter a valid contact email.");
       emailRef.current?.focus();
       return;
     }
@@ -195,9 +195,9 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
   };
 
   const stepsMeta: Array<{ id: 1 | 2 | 3; label: string; short: string }> = [
-    { id: 1, label: "Your Brand", short: "Brand" },
-    { id: 2, label: "Workshop Spot", short: "Location" },
-    { id: 3, label: "Promise & Contact", short: "Finish" },
+    { id: 1, label: "Brand", short: "Brand" },
+    { id: 2, label: "Location", short: "City" },
+    { id: 3, label: "Details", short: "Finish" },
   ];
 
   const displayedError = stepError || regError;
@@ -217,10 +217,10 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
           </div>
           <div className="min-w-0">
             <h1 id={`${uid}-wizard-title`} className="text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">
-              Join MyPrefabRoom in 3 Quick Steps
+              Maker Setup
             </h1>
             <p className="text-xs text-slate-600 mt-0.5">
-              Takes about 60 seconds. Set up your maker profile now and start receiving local buyer quotes.
+              3 steps · receive buyer quotes
             </p>
           </div>
         </div>
@@ -292,7 +292,7 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
               tabIndex={-1}
               className="text-sm font-extrabold text-slate-900 focus:outline-none"
             >
-              Step 1: What should buyers call your workshop?
+              Brand Info
             </h2>
             <span className="text-[11px] font-mono font-bold text-slate-500">1 / 3</span>
           </div>
@@ -313,20 +313,20 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
             <div className="min-w-0 flex-1">
               <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 flex items-center gap-1">
                 <Sparkles className="w-3 h-3" />
-                <span>Live Buyer Card Preview</span>
+                <span>Preview</span>
               </div>
               <div className="text-sm font-extrabold text-slate-900 truncate">
-                {companyName.trim() || "Your Workshop Name"}
+                {companyName.trim() || "Company Name"}
               </div>
               <div className="text-[11px] text-slate-600 truncate">
-                {tagline.trim() || "Insulated prefab rooms & garden studios"}
+                {tagline.trim() || "Prefab rooms & cabins"}
               </div>
             </div>
           </div>
 
           <div>
             <label htmlFor={`${uid}-company`} className="block text-xs font-bold text-slate-800 mb-1">
-              Factory or Company Name <span aria-hidden="true" className="text-red-600">*</span>
+              Company Name <span aria-hidden="true" className="text-red-600">*</span>
             </label>
             <input
               ref={companyRef}
@@ -339,7 +339,6 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
               autoComplete="organization"
               enterKeyHint="next"
               aria-invalid={Boolean(stepError && companyName.trim().length < 2)}
-              aria-describedby={`${uid}-company-help`}
               placeholder="e.g. Bharat Modular Cabins"
               value={companyName}
               onChange={(e) => {
@@ -348,14 +347,11 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
               }}
               className="w-full min-h-[48px] px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-600"
             />
-            <p id={`${uid}-company-help`} className="text-[11px] text-slate-600 mt-1">
-              Use the everyday business name buyers look for on invoices and maps.
-            </p>
           </div>
 
           <div>
             <label htmlFor={`${uid}-tagline`} className="block text-xs font-bold text-slate-800 mb-1">
-              What do you build? <span className="font-normal text-slate-500">(Tap quick chips or type)</span>
+              Specialties
             </label>
             <div className="flex flex-wrap gap-1.5 mb-2">
               {SPECIALTY_CHIPS.map((chip) => {
@@ -383,7 +379,7 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
               type="text"
               maxLength={180}
               enterKeyHint="next"
-              placeholder="e.g. Insulated backyard offices & rooftop rooms with crane delivery"
+              placeholder="Tagline (optional)"
               value={tagline}
               onChange={(e) => setTagline(e.target.value)}
               className="w-full min-h-[48px] px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-600"
@@ -392,7 +388,7 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
 
           <BrandLogoInput
             idPrefix="reg-wizard"
-            label="Shop / Brand Logo (Optional — adds buyer trust)"
+            label="Logo (Optional)"
             value={logoUrl}
             onChange={setLogoUrl}
           />
@@ -408,7 +404,7 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
               tabIndex={-1}
               className="text-sm font-extrabold text-slate-900 focus:outline-none"
             >
-              Step 2: Where is your factory or showroom?
+              Location
             </h2>
             <span className="text-[11px] font-mono font-bold text-slate-500">2 / 3</span>
           </div>
@@ -418,7 +414,6 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
               <div className="flex items-center gap-2 min-w-0">
                 <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
                 <div className="min-w-0">
-                  <div className="text-[10px] font-bold uppercase text-emerald-800">Selected Hub Location</div>
                   <div className="font-bold text-slate-900 truncate">{city}</div>
                 </div>
               </div>
@@ -427,14 +422,14 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
                 onClick={() => setShowManualCity((v) => !v)}
                 className="min-h-[36px] px-2.5 py-1 rounded-lg bg-white border border-emerald-300 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
               >
-                {showManualCity ? "Hide text edit" : "Edit wording"}
+                {showManualCity ? "Done" : "Edit"}
               </button>
             </div>
           )}
 
           <GlobalLocationSelect
             enableGps
-            label="Tap GPS, search your city, or pick Country / State / City"
+            label="City / Region"
             onSelect={(loc) => {
               setStepError(null);
               setCity(loc.formattedCity);
@@ -454,7 +449,7 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
           {(showManualCity || !city.trim()) && (
             <div>
               <label htmlFor={`${uid}-city-manual`} className="block text-xs font-bold text-slate-800 mb-1">
-                City &amp; State Label <span aria-hidden="true" className="text-red-600">*</span>
+                City &amp; State <span aria-hidden="true" className="text-red-600">*</span>
               </label>
               <input
                 ref={manualCityRef}
@@ -466,7 +461,7 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
                 autoComplete="address-level2"
                 enterKeyHint="next"
                 aria-invalid={Boolean(stepError && city.trim().length < 2)}
-                placeholder="e.g. Pune, Maharashtra, IN or Austin, TX, US"
+                placeholder="City, State, Country"
                 value={city}
                 onChange={(e) => {
                   setStepError(null);
@@ -480,14 +475,14 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
               <label htmlFor={`${uid}-street`} className="block text-xs font-bold text-slate-800 mb-1">
-                Street / Plot / Industrial Area <span className="font-normal text-slate-500">(Optional)</span>
+                Street Address
               </label>
               <textarea
                 id={`${uid}-street`}
                 name="streetAddress"
                 rows={2}
                 autoComplete="street-address"
-                placeholder="Plot number, industrial road, or showroom landmark"
+                placeholder="Plot / Industrial Area"
                 value={streetAddress}
                 onChange={(e) => setStreetAddress(e.target.value)}
                 className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-sm text-slate-900 placeholder-slate-400"
@@ -495,7 +490,7 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
             </div>
             <div>
               <label htmlFor={`${uid}-postal`} className="block text-xs font-bold text-slate-800 mb-1">
-                PIN / ZIP Code <span className="font-normal text-slate-500">(Optional)</span>
+                PIN / ZIP
               </label>
               <input
                 id={`${uid}-postal`}
@@ -504,7 +499,7 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
                 autoComplete="postal-code"
                 enterKeyHint="next"
                 maxLength={20}
-                placeholder="e.g. 411019"
+                placeholder="Postal code"
                 value={postalCode}
                 onChange={(e) => setPostalCode(e.target.value)}
                 className="w-full min-h-[48px] px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-sm text-slate-900 placeholder-slate-400"
@@ -517,7 +512,7 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
               <div className="flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-emerald-700 shrink-0" />
                 <span>
-                  Quoting currency:{" "}
+                  Currency:{" "}
                   <strong className="font-mono text-slate-900">
                     {activeCurrencyMeta.flag} {currency} ({activeCurrencyMeta.symbol.trim()})
                   </strong>
@@ -528,13 +523,13 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
                 onClick={() => setShowCurrencyMenu((v) => !v)}
                 className="min-h-[36px] px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
               >
-                {showCurrencyMenu ? "Done" : "Change Currency"}
+                {showCurrencyMenu ? "Done" : "Change"}
               </button>
             </div>
             {showCurrencyMenu && (
               <div>
                 <label htmlFor={`${uid}-currency`} className="block text-[11px] text-slate-600 mb-1">
-                  Pick Quoting &amp; Billing Currency
+                  Currency
                 </label>
                 <select
                   id={`${uid}-currency`}
@@ -564,7 +559,7 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
               tabIndex={-1}
               className="text-sm font-extrabold text-slate-900 focus:outline-none"
             >
-              Step 3: Delivery speed, guarantee &amp; buyer contact
+              Delivery &amp; Contact
             </h2>
             <span className="text-[11px] font-mono font-bold text-slate-500">3 / 3</span>
           </div>
@@ -572,7 +567,7 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
           <fieldset className="space-y-2">
             <legend className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-amber-700" />
-              <span>How fast can you finish and deliver a standard room?</span>
+              <span>Lead Time</span>
             </legend>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {DELIVERY_PRESETS.map((preset) => {
@@ -646,7 +641,7 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
           <fieldset className="space-y-2">
             <legend className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
-              <span>Roof leak &amp; structure guarantee?</span>
+              <span>Warranty</span>
             </legend>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {WARRANTY_PRESETS.map((preset) => {
@@ -720,7 +715,7 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor={`${uid}-phone`} className="block text-xs font-bold text-slate-800 mb-1">
-                Phone or WhatsApp <span className="font-normal text-slate-500">(Recommended)</span>
+                Phone / WhatsApp
               </label>
               <input
                 id={`${uid}-phone`}
@@ -729,7 +724,7 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
                 inputMode="tel"
                 autoComplete="tel"
                 enterKeyHint="next"
-                placeholder="e.g. +91 98765 43210"
+                placeholder="+91 98765 43210"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 className="w-full min-h-[48px] px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-sm text-slate-900 placeholder-slate-400"
@@ -738,7 +733,7 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
 
             <div>
               <label htmlFor={`${uid}-email`} className="block text-xs font-bold text-slate-800 mb-1">
-                Email for Buyer Quotes <span aria-hidden="true" className="text-red-600">*</span>
+                Quote Email <span aria-hidden="true" className="text-red-600">*</span>
               </label>
               <input
                 ref={emailRef}
@@ -752,7 +747,7 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
                 spellCheck={false}
                 enterKeyHint="done"
                 aria-invalid={Boolean(stepError && (!contactEmail.trim() || !contactEmail.includes("@")))}
-                placeholder="quotes@yourfactory.com"
+                placeholder="quotes@company.com"
                 value={contactEmail}
                 onChange={(e) => {
                   setStepError(null);
@@ -763,15 +758,9 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-[11px] text-slate-700 leading-relaxed space-y-1">
-            <div>
-              Ready to launch <strong className="text-slate-900">{companyName || "your workshop"}</strong> in{" "}
-              <strong className="text-slate-900">{city || locMeta.cityName || "your area"}</strong> ({currency},{" "}
-              {leadDays}-day delivery, {warrantyYears}-yr warranty).
-            </div>
-            <div className="text-slate-600">
-              New profiles start in <span className="font-bold text-amber-800">PENDING</span> review: you can set your room pricing right away, and buyers see your live listing once verified.
-            </div>
+          <div className="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-700">
+            <strong className="text-slate-900">{companyName || "Workshop"}</strong> · {city || locMeta.cityName || "City"} · {currency} · {leadDays}d · {warrantyYears}yr{" "}
+            <span className="text-amber-800 font-semibold">(Pending approval)</span>
           </div>
         </section>
       )}
@@ -807,9 +796,9 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
             type="button"
             enterKeyHint="next"
             onClick={goNextStep}
-            className="flex-1 sm:flex-none min-w-[200px] min-h-[48px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow-sm transition"
+            className="flex-1 sm:flex-none min-w-[160px] min-h-[48px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow-sm transition"
           >
-            <span>{step === 1 ? "Next: Workshop Spot" : "Next: Speed & Contact"}</span>
+            <span>Next</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         ) : (
@@ -817,10 +806,10 @@ export const VendorOnboardingWizard: React.FC<VendorOnboardingWizardProps> = ({
             type="submit"
             disabled={isRegistering}
             enterKeyHint="done"
-            className="flex-1 sm:flex-none min-w-[220px] min-h-[48px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow-md transition disabled:opacity-60"
+            className="flex-1 sm:flex-none min-w-[180px] min-h-[48px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow-md transition disabled:opacity-60"
           >
             {isRegistering && <Loader2 className="w-4 h-4 animate-spin" />}
-            <span>{isRegistering ? "Setting Up Your Portal..." : "Launch My Maker Profile →"}</span>
+            <span>{isRegistering ? "Saving..." : "Submit"}</span>
           </button>
         )}
       </div>

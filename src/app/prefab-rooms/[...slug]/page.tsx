@@ -53,6 +53,7 @@ const evaluateCitySeoContext = cache(async (pathKey: string) => {
       cityName: resolved.cityName,
       lat: resolved.lat,
       lng: resolved.lng,
+      allowLiveFetch: false,
     }),
     loadApprovedVendorsCached(),
     loadGuideSummariesCached(),

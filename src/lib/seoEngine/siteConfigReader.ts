@@ -2,6 +2,15 @@ import fs from "fs";
 import path from "path";
 import { prisma } from "@/lib/prisma";
 
+const SITE_CFG_MEM_TTL_MS = 60_000;
+let _cachedSiteConfig: { value: PublicSiteSeoConfig; expiresAt: number } | null = null;
+let _siteConfigInFlight: Promise<PublicSiteSeoConfig> | null = null;
+
+export function clearSiteConfigCache(): void {
+  _cachedSiteConfig = null;
+  _siteConfigInFlight = null;
+}
+
 export interface PublicSiteSeoConfig {
   siteUrl: string;
   headerHtml: string;
@@ -26,42 +35,64 @@ const DEFAULT_CONFIG: PublicSiteSeoConfig = {
 const PUBLIC_CONFIG_PATH = path.join(process.cwd(), "src", "content", "site-seo-config.json");
 
 export async function getPublicSiteSeoConfig(): Promise<PublicSiteSeoConfig> {
-  // 1. Prefer live SQLite SiteSeoConfig if present
-  try {
-    const row = await prisma.siteSeoConfig.findUnique({ where: { id: "singleton" } });
-    if (row) {
-      return {
-        siteUrl: (row.siteUrl || DEFAULT_CONFIG.siteUrl).replace(/\/$/, ""),
-        headerHtml: row.headerHtml || "",
-        bodyTopHtml: row.bodyTopHtml || "",
-        footerHtml: row.footerHtml || "",
-        customGlobalSchemaJson: row.customGlobalSchemaJson || "",
-        indexNowKey: row.indexNowKey || DEFAULT_CONFIG.indexNowKey,
-        llmsSummaryNote: row.llmsSummaryNote || DEFAULT_CONFIG.llmsSummaryNote,
-      };
-    }
-  } catch {
-    // Graceful skip if static build or DB read fails
+  const now = Date.now();
+  if (_cachedSiteConfig && _cachedSiteConfig.expiresAt > now) {
+    return _cachedSiteConfig.value;
+  }
+  if (_siteConfigInFlight) {
+    return _siteConfigInFlight;
   }
 
-  // 2. Fallback to static synced JSON bundle (never stores private keys)
-  try {
-    if (fs.existsSync(PUBLIC_CONFIG_PATH)) {
-      const parsed = JSON.parse(fs.readFileSync(PUBLIC_CONFIG_PATH, "utf8"));
-      return {
-        ...DEFAULT_CONFIG,
-        ...parsed,
-        siteUrl: String(parsed.siteUrl || DEFAULT_CONFIG.siteUrl).replace(/\/$/, ""),
-      };
+  _siteConfigInFlight = (async () => {
+    // 1. Prefer live DB SiteSeoConfig if present
+    try {
+      const row = await prisma.siteSeoConfig.findUnique({ where: { id: "singleton" } });
+      if (row) {
+        const val: PublicSiteSeoConfig = {
+          siteUrl: (row.siteUrl || DEFAULT_CONFIG.siteUrl).replace(/\/$/, ""),
+          headerHtml: row.headerHtml || "",
+          bodyTopHtml: row.bodyTopHtml || "",
+          footerHtml: row.footerHtml || "",
+          customGlobalSchemaJson: row.customGlobalSchemaJson || "",
+          indexNowKey: row.indexNowKey || DEFAULT_CONFIG.indexNowKey,
+          llmsSummaryNote: row.llmsSummaryNote || DEFAULT_CONFIG.llmsSummaryNote,
+        };
+        _cachedSiteConfig = { value: val, expiresAt: Date.now() + SITE_CFG_MEM_TTL_MS };
+        return val;
+      }
+    } catch {
+      // Graceful skip if static build or DB read fails
     }
-  } catch {
-    // fallback default
-  }
 
-  return {
-    ...DEFAULT_CONFIG,
-    siteUrl: DEFAULT_CONFIG.siteUrl.replace(/\/$/, ""),
-  };
+    // 2. Fallback to static synced JSON bundle (never stores private keys)
+    try {
+      if (fs.existsSync(PUBLIC_CONFIG_PATH)) {
+        const parsed = JSON.parse(await fs.promises.readFile(PUBLIC_CONFIG_PATH, "utf8"));
+        const val: PublicSiteSeoConfig = {
+          ...DEFAULT_CONFIG,
+          ...parsed,
+          siteUrl: String(parsed.siteUrl || DEFAULT_CONFIG.siteUrl).replace(/\/$/, ""),
+        };
+        _cachedSiteConfig = { value: val, expiresAt: Date.now() + SITE_CFG_MEM_TTL_MS };
+        return val;
+      }
+    } catch {
+      // fallback default
+    }
+
+    const fallback: PublicSiteSeoConfig = {
+      ...DEFAULT_CONFIG,
+      siteUrl: DEFAULT_CONFIG.siteUrl.replace(/\/$/, ""),
+    };
+    _cachedSiteConfig = { value: fallback, expiresAt: Date.now() + SITE_CFG_MEM_TTL_MS };
+    return fallback;
+  })();
+
+  try {
+    return await _siteConfigInFlight;
+  } finally {
+    _siteConfigInFlight = null;
+  }
 }
 
 export function writePublicSiteSeoBundle(cfg: PublicSiteSeoConfig): string {
@@ -79,5 +110,6 @@ export function writePublicSiteSeoBundle(cfg: PublicSiteSeoConfig): string {
     llmsSummaryNote: cfg.llmsSummaryNote,
   };
   fs.writeFileSync(PUBLIC_CONFIG_PATH, JSON.stringify(safeBundle, null, 2), "utf8");
+  clearSiteConfigCache();
   return "src/content/site-seo-config.json";
 }
