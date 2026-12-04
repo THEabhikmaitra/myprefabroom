@@ -12,7 +12,10 @@ import {
   SeoSectionBlock,
   SeoVendorSnapshot,
 } from "./types";
-import { buildProductReviewFields } from "./productReviewSchema";
+import {
+  buildProductOfferLogisticsFields,
+  buildProductReviewFields,
+} from "./productReviewSchema";
 import { resolveHubForVendor, toPostalAddress } from "./regionalHubs";
 import {
   formatGeoAmount,
@@ -216,6 +219,11 @@ export function buildSchemaJsonLd(bundle: {
       offerCount: Math.max(1, bundle.vendors?.length || 1),
       availability: "https://schema.org/InStock",
       url: siteUrl,
+      ...buildProductOfferLogisticsFields({
+        currency: market.currency,
+        countryCode: bundle.targetGeo,
+        shippingCost: Math.round(lowPrice * 0.06),
+      }),
     },
     review: productReview.review,
     aggregateRating: productReview.aggregateRating,

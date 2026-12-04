@@ -9,7 +9,10 @@ import { DesignLiveCounters, DesignShareActions } from "@/components/ui/DesignSh
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
 import { ConvertedPrice } from "@/components/ui/ConvertedPrice";
-import { buildProductReviewFields } from "@/lib/seoEngine/productReviewSchema";
+import {
+  buildProductOfferLogisticsFields,
+  buildProductReviewFields,
+} from "@/lib/seoEngine/productReviewSchema";
 import { buildHreflangLanguages, extractGeoFromHeaders } from "@/lib/seoEngine/hreflang";
 import { resolveValidPreviewImage } from "@/lib/previewImageResolver";
 
@@ -156,6 +159,11 @@ export default async function PublicDesignPage({ params }: Props) {
         availability: "https://schema.org/InStock",
         url: designUrl,
         seller: { "@id": `${siteUrl}#organization` },
+        ...buildProductOfferLogisticsFields({
+          currency: "INR",
+          countryCode: "IN",
+          shippingCost: Number(bomData?.transportCost || 0) + Number(bomData?.craneOrAssemblyCost || 0),
+        }),
       },
       category: "Modular Portacabin / Prefab Architecture",
       review: designReview.review,

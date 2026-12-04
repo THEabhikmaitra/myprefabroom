@@ -21,7 +21,10 @@ import { EmbedCodeBox } from "@/components/embed/EmbedCodeBox";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
 import { ConvertedPrice } from "@/components/ui/ConvertedPrice";
-import { buildProductReviewFields } from "@/lib/seoEngine/productReviewSchema";
+import {
+  buildProductOfferLogisticsFields,
+  buildProductReviewFields,
+} from "@/lib/seoEngine/productReviewSchema";
 import { buildHreflangLanguages, extractGeoFromHeaders } from "@/lib/seoEngine/hreflang";
 
 export const dynamic = "force-dynamic";
@@ -175,6 +178,11 @@ export default async function FloorplanDetailPage({ params }: Props) {
           availability: "https://schema.org/InStock",
           url: pageUrl,
           seller: { "@id": `${siteUrl}#organization` },
+          ...buildProductOfferLogisticsFields({
+            currency: "INR",
+            countryCode: "IN",
+            shippingCost: Math.round((bom.transportCost || 0) + (bom.craneOrAssemblyCost || 0)),
+          }),
         },
         review: review.review,
         aggregateRating: review.aggregateRating,

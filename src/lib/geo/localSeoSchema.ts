@@ -1,4 +1,7 @@
-import { buildProductReviewFields } from "@/lib/seoEngine/productReviewSchema";
+import {
+  buildProductOfferLogisticsFields,
+  buildProductReviewFields,
+} from "@/lib/seoEngine/productReviewSchema";
 import type { NeighborhoodZone } from "@/lib/seoEngine/regionalHubs";
 import type { LocalEditorialBundle } from "./localContentEngine";
 
@@ -188,6 +191,11 @@ export function buildLocationSeoGraph(input: {
         offerCount: Math.max(1, input.vendors.length),
         availability: "https://schema.org/InStock",
         url: siteUrl,
+        ...buildProductOfferLogisticsFields({
+          currency: input.currency,
+          countryCode: input.countryCode,
+          shippingCost: Math.round(input.lowPrice * 0.06),
+        }),
       },
       review: productReview.review,
       aggregateRating: productReview.aggregateRating,

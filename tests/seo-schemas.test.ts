@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildProductReviewFields } from "@/lib/seoEngine/productReviewSchema";
+import {
+  buildProductOfferLogisticsFields,
+  buildProductReviewFields,
+} from "@/lib/seoEngine/productReviewSchema";
 import {
   TOP_CITY_HUBS,
   GLOBAL_CITY_HUBS,
@@ -216,6 +219,19 @@ describe("SEO & Structured Schema Helpers", () => {
     expect(product?.offers?.priceCurrency).toBe("USD");
     expect(product?.offers?.lowPrice).toBeGreaterThan(10000);
     expect(product?.offers?.lowPrice).toBeLessThan(30000);
+    expect(product?.offers?.shippingDetails?.["@type"]).toBe("OfferShippingDetails");
+    expect(product?.offers?.shippingDetails?.shippingRate?.currency).toBe("USD");
+    expect(product?.offers?.shippingDetails?.shippingDestination?.addressCountry).toBe("US");
+    expect(product?.offers?.hasMerchantReturnPolicy?.["@type"]).toBe("MerchantReturnPolicy");
+    expect(product?.offers?.hasMerchantReturnPolicy?.applicableCountry).toBe("US");
+    expect(product?.offers?.hasMerchantReturnPolicy?.returnPolicyCategory).toBe(
+      "https://schema.org/MerchantReturnNotPermitted"
+    );
+
+    const ukLogistics = buildProductOfferLogisticsFields({ currency: "GBP", countryCode: "UK" });
+    expect(ukLogistics.shippingDetails.shippingDestination.addressCountry).toBe("GB");
+    expect(ukLogistics.hasMerchantReturnPolicy.applicableCountry).toBe("GB");
+    expect(ukLogistics.shippingDetails.shippingRate.currency).toBe("GBP");
     expect(article?.mentions?.[0]?.address?.addressCountry).toBe("US");
     expect(article?.mentions?.[0]?.priceRange).toMatch(/^\$/);
     expect(countForeignInrLeaks(JSON.stringify(usDoc))).toBe(0);

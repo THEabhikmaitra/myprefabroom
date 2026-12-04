@@ -3,7 +3,10 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { getCachedHomeData } from "@/lib/catalogCache";
-import { buildProductReviewFields } from "@/lib/seoEngine/productReviewSchema";
+import {
+  buildProductOfferLogisticsFields,
+  buildProductReviewFields,
+} from "@/lib/seoEngine/productReviewSchema";
 import { buildHreflangLanguages, extractGeoFromHeaders } from "@/lib/seoEngine/hreflang";
 import { StudioPortalClient } from "@/components/ui/StudioPortalClient";
 
@@ -104,6 +107,7 @@ export default async function HomeStudioPage() {
         offerCount: Math.max(presets.length, 4),
         availability: "https://schema.org/InStock",
         url: siteUrl,
+        ...buildProductOfferLogisticsFields({ currency: "INR", countryCode: "IN" }),
       },
       review: catalogReview.review,
       aggregateRating: catalogReview.aggregateRating,
@@ -139,6 +143,7 @@ export default async function HomeStudioPage() {
                   priceCurrency: "INR",
                   availability: "https://schema.org/InStock",
                   url: presetUrl,
+                  ...buildProductOfferLogisticsFields({ currency: "INR", countryCode: "IN" }),
                 },
                 review: presetReview.review,
                 aggregateRating: presetReview.aggregateRating,

@@ -70,3 +70,93 @@ export function buildProductReviewFields(ctx: ProductReviewContext): ProductRevi
     },
   };
 }
+
+export interface ProductOfferLogisticsContext {
+  currency?: string | null;
+  countryCode?: string | null;
+  shippingCost?: number | null;
+  handlingMinDays?: number;
+  handlingMaxDays?: number;
+  transitMinDays?: number;
+  transitMaxDays?: number;
+}
+
+const CURRENCY_DEFAULT_COUNTRY: Record<string, string> = {
+  INR: "IN",
+  USD: "US",
+  GBP: "GB",
+  AUD: "AU",
+  CAD: "CA",
+  AED: "AE",
+  SGD: "SG",
+  NZD: "NZ",
+  EUR: "DE",
+};
+
+const CURRENCY_BASELINE_FREIGHT: Record<string, number> = {
+  INR: 18000,
+  USD: 650,
+  GBP: 500,
+  AUD: 950,
+  CAD: 850,
+  AED: 2200,
+  SGD: 800,
+  NZD: 1000,
+  EUR: 600,
+};
+
+function normalizeOfferIsoCountry(countryCode?: string | null, currency?: string | null): string {
+  const raw = String(countryCode || "").trim().toUpperCase();
+  if (raw === "UK") return "GB";
+  if (raw && raw !== "GLOBAL" && /^[A-Z]{2}$/.test(raw)) return raw;
+  const cur = String(currency || "INR").trim().toUpperCase();
+  return CURRENCY_DEFAULT_COUNTRY[cur] || "US";
+}
+
+/**
+ * Builds Schema.org `shippingDetails` (OfferShippingDetails) and `hasMerchantReturnPolicy`
+ * (MerchantReturnPolicy for custom-built modular units) required for Google Merchant Listings.
+ */
+export function buildProductOfferLogisticsFields(ctx: ProductOfferLogisticsContext = {}) {
+  const currency = String(ctx.currency || "INR").trim().toUpperCase() || "INR";
+  const applicableCountry = normalizeOfferIsoCountry(ctx.countryCode, currency);
+  const rawRate = Number(ctx.shippingCost);
+  const fallbackFreight = CURRENCY_BASELINE_FREIGHT[currency] ?? 650;
+  const shippingValue =
+    Number.isFinite(rawRate) && rawRate > 0 ? Math.round(rawRate) : fallbackFreight;
+
+  return {
+    shippingDetails: {
+      "@type": "OfferShippingDetails",
+      shippingRate: {
+        "@type": "MonetaryAmount",
+        value: shippingValue,
+        currency,
+      },
+      shippingDestination: {
+        "@type": "DefinedRegion",
+        addressCountry: applicableCountry,
+      },
+      deliveryTime: {
+        "@type": "ShippingDeliveryTime",
+        handlingTime: {
+          "@type": "QuantitativeValue",
+          minValue: ctx.handlingMinDays ?? 7,
+          maxValue: ctx.handlingMaxDays ?? 18,
+          unitCode: "DAY",
+        },
+        transitTime: {
+          "@type": "QuantitativeValue",
+          minValue: ctx.transitMinDays ?? 1,
+          maxValue: ctx.transitMaxDays ?? 7,
+          unitCode: "DAY",
+        },
+      },
+    },
+    hasMerchantReturnPolicy: {
+      "@type": "MerchantReturnPolicy",
+      applicableCountry,
+      returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted",
+    },
+  };
+}
