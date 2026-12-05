@@ -22,10 +22,12 @@ const SceneInvalidator: React.FC<{ xrMode: "none" | "vr" | "ar" }> = ({ xrMode }
   const environment = useStudioStore((s) => s.environment);
   const dayNight = useStudioStore((s) => s.dayNight);
   const selectedEntity = useStudioStore((s) => s.selectedEntity);
+  const showDimensions = useStudioStore((s) => s.showDimensions);
+  const showExploded = useStudioStore((s) => s.showExploded);
 
   useEffect(() => {
     invalidate();
-  }, [invalidate, cabins, equipment, environment, dayNight, selectedEntity, xrMode]);
+  }, [invalidate, cabins, equipment, environment, dayNight, selectedEntity, showDimensions, showExploded, xrMode]);
 
   return null;
 };
@@ -36,6 +38,8 @@ export const StudioCanvas: React.FC = () => {
   const environment = useStudioStore((state) => state.environment);
   const dayNight = useStudioStore((state) => state.dayNight);
   const cameraMode = useStudioStore((state) => state.cameraMode);
+  const showDimensions = useStudioStore((state) => state.showDimensions);
+  const showExploded = useStudioStore((state) => state.showExploded);
   const setSelectedEntity = useStudioStore((state) => state.setSelectedEntity);
 
   const exportGroupRef = useRef<THREE.Group>(null);
@@ -169,8 +173,11 @@ export const StudioCanvas: React.FC = () => {
               <ModularCabin
                 key={cabin.id}
                 cabin={cabin}
+                allCabins={cabins}
                 cameraMode={cameraMode}
                 dayNight={dayNight}
+                showDimensions={showDimensions}
+                showExploded={showExploded}
               />
             ))}
 

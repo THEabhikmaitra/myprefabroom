@@ -328,6 +328,7 @@ export const FloatingPillCustomizer: React.FC = () => {
 
   const updateWindow = useStudioStore((state) => state.updateWindow);
   const removeWindow = useStudioStore((state) => state.removeWindow);
+  const moveOpeningWall = useStudioStore((state) => state.moveOpeningWall);
 
   const updateEquipment = useStudioStore((state) => state.updateEquipment);
   const removeEquipment = useStudioStore((state) => state.removeEquipment);
@@ -413,6 +414,13 @@ export const FloatingPillCustomizer: React.FC = () => {
               className="flex-1 py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200/70 text-cyan-800 border border-slate-200 transition truncate text-center font-medium"
             >
               + Window
+            </button>
+            <button
+              onClick={() => addCabin(cabin.type, 0, "right")}
+              className="flex-1 py-1.5 px-2 rounded-lg bg-emerald-50 hover:bg-emerald-500/20 text-emerald-800 border border-emerald-300 transition truncate text-center font-medium"
+              title="Join side-by-side container bay with open-plan passage"
+            >
+              + Side Bay
             </button>
             <button
               onClick={() => addCabin(cabin.type, cabin.tier + 1, "top")}
@@ -519,6 +527,15 @@ export const FloatingPillCustomizer: React.FC = () => {
               >
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
+              <button
+                onClick={() => moveOpeningWall("door", cabin.id, door.id)}
+                aria-label="Move door to next wall"
+                title="Switch wall (Front/Right/Back/Left)"
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 text-cyan-800 text-[11px] font-semibold transition"
+              >
+                <RotateCw className="w-3 h-3" />
+                <span>Wall</span>
+              </button>
             </div>
             <button
               onClick={() => removeDoor(cabin.id, door.id)}
@@ -615,6 +632,15 @@ export const FloatingPillCustomizer: React.FC = () => {
                 className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200/70 border border-slate-200 text-slate-800 transition"
               >
                 <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() => moveOpeningWall("window", cabin.id, win.id)}
+                aria-label="Move window to next wall"
+                title="Switch wall (Front/Right/Back/Left)"
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 text-cyan-800 text-[11px] font-semibold transition"
+              >
+                <RotateCw className="w-3 h-3" />
+                <span>Wall</span>
               </button>
             </div>
             <button

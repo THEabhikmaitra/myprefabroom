@@ -117,24 +117,55 @@ export const DoorMesh: React.FC<{
             <mesh position={[doorW * 0.23, 0, 0]} material={frameMat}>
               <boxGeometry args={[0.04, doorH - 0.12, 0.04]} />
             </mesh>
-            <mesh position={[-doorW * 0.19, 0, 0.04]} castShadow>
-              <boxGeometry args={[0.03, 0.5, 0.03]} />
+            <mesh position={[-doorW * 0.19, 0, 0.036]} castShadow>
+              <boxGeometry args={[0.028, 0.5, 0.025]} />
+              <meshStandardMaterial color="#cbd5e1" metalness={0.9} roughness={0.15} />
+            </mesh>
+            <mesh position={[-doorW * 0.19, 0, -0.036]} castShadow>
+              <boxGeometry args={[0.028, 0.5, 0.025]} />
               <meshStandardMaterial color="#cbd5e1" metalness={0.9} roughness={0.15} />
             </mesh>
           </group>
+
+          {/* Weatherseal Rain Drip Hood + Aluminum Threshold Plate */}
+          <mesh position={[0, doorH / 2 + 0.045, 0.05]} material={frameMat} castShadow>
+            <boxGeometry args={[doorW + 0.08, 0.025, 0.08]} />
+          </mesh>
+          <mesh position={[0, -doorH / 2 - 0.02, 0]} receiveShadow>
+            <boxGeometry args={[doorW + 0.04, 0.02, 0.14]} />
+            <meshStandardMaterial color="#94a3b8" metalness={0.75} roughness={0.35} />
+          </mesh>
         </group>
       ) : (
         <group>
-          <mesh material={frameMat} castShadow receiveShadow>
-            <boxGeometry args={[doorW + 0.05, doorH + 0.05, 0.1]} />
+          {/* Steel Outer Subframe Jamb + Insulated Flush Leaf + Dual-Side Levers */}
+          <mesh position={[0, doorH / 2, 0]} material={frameMat} castShadow>
+            <boxGeometry args={[doorW + 0.06, 0.06, 0.11]} />
           </mesh>
-          <mesh position={[0, 0, 0.01]} castShadow receiveShadow>
-            <boxGeometry args={[doorW - 0.05, doorH - 0.05, 0.06]} />
+          <mesh position={[-(doorW / 2), 0, 0]} material={frameMat} castShadow>
+            <boxGeometry args={[0.06, doorH, 0.11]} />
+          </mesh>
+          <mesh position={[doorW / 2, 0, 0]} material={frameMat} castShadow>
+            <boxGeometry args={[0.06, doorH, 0.11]} />
+          </mesh>
+          <mesh position={[0, 0, 0]} castShadow receiveShadow>
+            <boxGeometry args={[doorW - 0.05, doorH - 0.05, 0.055]} />
             <meshStandardMaterial color="#334155" roughness={0.4} metalness={0.8} />
           </mesh>
-          <mesh position={[doorW * 0.36, -0.05, 0.06]} castShadow>
-            <boxGeometry args={[0.14, 0.03, 0.05]} />
+          <mesh position={[0, -doorH / 2 + 0.16, 0]} receiveShadow>
+            <boxGeometry args={[doorW - 0.08, 0.24, 0.062]} />
+            <meshStandardMaterial color="#94a3b8" roughness={0.28} metalness={0.82} />
+          </mesh>
+          <mesh position={[doorW * 0.36, -0.05, 0.055]} castShadow>
+            <boxGeometry args={[0.14, 0.028, 0.045]} />
             <meshStandardMaterial color="#e2e8f0" metalness={0.95} roughness={0.2} />
+          </mesh>
+          <mesh position={[doorW * 0.36, -0.05, -0.055]} castShadow>
+            <boxGeometry args={[0.14, 0.028, 0.045]} />
+            <meshStandardMaterial color="#e2e8f0" metalness={0.95} roughness={0.2} />
+          </mesh>
+          <mesh position={[0, doorH / 2 + 0.04, 0.05]} material={frameMat} castShadow>
+            <boxGeometry args={[doorW + 0.1, 0.025, 0.08]} />
           </mesh>
         </group>
       )}
@@ -231,6 +262,11 @@ export const WindowMesh: React.FC<{
           <boxGeometry args={[0.04, h, 0.08]} />
         </mesh>
       )}
+
+      {/* Interior Sill Board */}
+      <mesh position={[0, -h / 2 - 0.015, -0.035]} material={frameMat} receiveShadow>
+        <boxGeometry args={[w + 0.06, 0.035, 0.09]} />
+      </mesh>
 
       <mesh material={glassMat} castShadow receiveShadow>
         <boxGeometry args={[w - 0.08, h - 0.08, 0.015]} />

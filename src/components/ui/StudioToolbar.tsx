@@ -39,6 +39,8 @@ import {
   Zap,
   Target,
   QrCode,
+  Ruler,
+  PackageOpen,
 } from "lucide-react";
 
 interface StudioToolbarProps {
@@ -72,6 +74,10 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
 
   const cameraMode = useStudioStore((state) => state.cameraMode);
   const setCameraMode = useStudioStore((state) => state.setCameraMode);
+  const showDimensions = useStudioStore((state) => state.showDimensions);
+  const toggleDimensions = useStudioStore((state) => state.toggleDimensions);
+  const showExploded = useStudioStore((state) => state.showExploded);
+  const toggleExploded = useStudioStore((state) => state.toggleExploded);
 
   const isMuted = useStudioStore((state) => state.isMuted);
   const toggleMute = useStudioStore((state) => state.toggleMute);
@@ -432,6 +438,30 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
                 >
                   <Scan className="w-3.5 h-3.5 text-cyan-600" />
                   <span>Steel Structure X-Ray</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    toggleDimensions();
+                  }}
+                  className={`w-full flex items-center space-x-2 px-3 py-2 rounded-xl transition text-left ${
+                    showDimensions ? "bg-cyan-50 text-cyan-700 font-semibold" : "hover:bg-slate-100"
+                  }`}
+                >
+                  <Ruler className="w-3.5 h-3.5 text-cyan-600" />
+                  <span>3D Dimensions (m/ft)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    toggleExploded();
+                  }}
+                  className={`w-full flex items-center space-x-2 px-3 py-2 rounded-xl transition text-left ${
+                    showExploded ? "bg-amber-50 text-amber-800 font-semibold" : "hover:bg-slate-100"
+                  }`}
+                >
+                  <PackageOpen className="w-3.5 h-3.5 text-amber-600" />
+                  <span>Flat-Pack Kit Explode</span>
                 </button>
                 {onOpenQrArModal && (
                   <button

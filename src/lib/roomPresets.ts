@@ -851,7 +851,7 @@ export const ROOM_PRESETS: RoomPreset[] = [
             glassType: "GLASS_CLEAR_SG",
             frameMaterial: "FRAME_UPVC_WHITE",
             brand: "AIS Glass",
-            position: [-1.0, 1.35, -3.73],
+            position: [-1.0, 1.35, -1.23],
             rotation: [0, Math.PI, 0],
           },
           {
@@ -860,7 +860,7 @@ export const ROOM_PRESETS: RoomPreset[] = [
             glassType: "GLASS_CLEAR_SG",
             frameMaterial: "FRAME_UPVC_WHITE",
             brand: "AIS Glass",
-            position: [3.2, 1.35, -3.73],
+            position: [3.2, 1.35, -1.23],
             rotation: [0, Math.PI, 0],
           },
         ],

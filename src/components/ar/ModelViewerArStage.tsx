@@ -61,7 +61,13 @@ const OffscreenExportBuilder: React.FC<{
   return (
     <group ref={groupRef}>
       {(scene.cabins || []).map((cabin) => (
-        <ModularCabin key={cabin.id} cabin={cabin} cameraMode="orbit" dayNight={dayNight} />
+        <ModularCabin
+          key={cabin.id}
+          cabin={cabin}
+          allCabins={scene.cabins || []}
+          cameraMode="orbit"
+          dayNight={dayNight}
+        />
       ))}
       {(scene.equipment || []).map((eq) => (
         <EquipmentAssembly key={eq.id} equipment={eq} cameraMode="orbit" dayNight={dayNight} />

@@ -122,6 +122,8 @@ interface StudioState {
 
   // Audio & UI
   isMuted: boolean;
+  showDimensions: boolean;
+  showExploded: boolean;
   activeDrawer: "quotes" | "challenges" | "versions" | "bom" | "logistics" | null;
 
   // Gamification & Replay
@@ -160,6 +162,9 @@ interface StudioState {
   rotateSelectedEntity: () => void;
   setActiveDrawer: (drawer: "quotes" | "challenges" | "versions" | "bom" | "logistics" | null) => void;
   toggleMute: () => void;
+  toggleDimensions: () => void;
+  toggleExploded: () => void;
+  moveOpeningWall: (kind: "door" | "window", cabinId: string, id: string) => void;
 
   // Placement Actions
   startPlacement: (category: "cabin" | "equipment" | "door" | "window", itemType: string) => void;
@@ -244,6 +249,8 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   placementRotation: 0,
 
   isMuted: false,
+  showDimensions: false,
+  showExploded: false,
   activeDrawer: null,
 
   completedChallengeIds: [],
@@ -418,33 +425,37 @@ export const useStudioStore = create<StudioState>((set, get) => ({
             : eq
         ),
       });
-    } else if (selectedEntity.type === "door" && selectedEntity.parentCabinId) {
+    } else if (
+      (selectedEntity.type === "door" || selectedEntity.type === "window") &&
+      selectedEntity.parentCabinId
+    ) {
+      const parentCabin = cabins.find((c) => c.id === selectedEntity.parentCabinId);
+      const cabinEl = get().catalogElements.find((e) => e.code === parentCabin?.type);
+      const len = Number(cabinEl?.dimensions?.length) || (parentCabin?.type === "CABIN_40FT" ? 12.19 : 6.06);
+      const wid = Number(cabinEl?.dimensions?.width) || 2.44;
+      const limitX = Math.max(1.2, len / 2 - 0.75);
+      const limitZ = Math.max(0.45, wid / 2 - 0.55);
+
+      const shiftItem = <T extends { id: string; position: [number, number, number]; rotation: [number, number, number] }>(
+        item: T
+      ): T => {
+        if (item.id !== selectedEntity.id) return item;
+        const rotY = item.rotation?.[1] || 0;
+        const isEndWall = Math.abs(Math.sin(rotY)) > 0.7;
+        if (isEndWall) {
+          const nextZ = Math.max(-limitZ, Math.min(limitZ, Number((item.position[2] + dx).toFixed(2))));
+          return { ...item, position: [item.position[0], item.position[1], nextZ] };
+        }
+        const nextX = Math.max(-limitX, Math.min(limitX, Number((item.position[0] + dx).toFixed(2))));
+        return { ...item, position: [nextX, item.position[1], item.position[2]] };
+      };
+
       set({
         cabins: cabins.map((c) =>
           c.id === selectedEntity.parentCabinId
-            ? {
-                ...c,
-                doors: c.doors.map((d) =>
-                  d.id === selectedEntity.id
-                    ? { ...d, position: [Math.max(-2.2, Math.min(2.2, Number((d.position[0] + dx).toFixed(2)))), d.position[1], d.position[2]] }
-                    : d
-                ),
-              }
-            : c
-        ),
-      });
-    } else if (selectedEntity.type === "window" && selectedEntity.parentCabinId) {
-      set({
-        cabins: cabins.map((c) =>
-          c.id === selectedEntity.parentCabinId
-            ? {
-                ...c,
-                windows: c.windows.map((w) =>
-                  w.id === selectedEntity.id
-                    ? { ...w, position: [Math.max(-2.2, Math.min(2.2, Number((w.position[0] + dx).toFixed(2)))), w.position[1], w.position[2]] }
-                    : w
-                ),
-              }
+            ? selectedEntity.type === "door"
+              ? { ...c, doors: c.doors.map(shiftItem) }
+              : { ...c, windows: c.windows.map(shiftItem) }
             : c
         ),
       });
@@ -475,6 +486,66 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   toggleMute: () => {
     const isMuted = soundEngine.toggleMute();
     set({ isMuted });
+  },
+
+  toggleDimensions: () => {
+    soundEngine.playClick();
+    set((state) => ({ showDimensions: !state.showDimensions }));
+  },
+
+  toggleExploded: () => {
+    soundEngine.playSnap();
+    set((state) => ({ showExploded: !state.showExploded }));
+  },
+
+  moveOpeningWall: (kind, cabinId, id) => {
+    get().pushHistory();
+    soundEngine.playRotate();
+    const { cabins, catalogElements } = get();
+    const cabin = cabins.find((c) => c.id === cabinId);
+    if (!cabin) return;
+
+    const cabinEl = catalogElements.find((e) => e.code === cabin.type);
+    const len = Number(cabinEl?.dimensions?.length) || (cabin.type === "CABIN_40FT" ? 12.19 : 6.06);
+    const wid = Number(cabinEl?.dimensions?.width) || 2.44;
+    const halfL = len / 2;
+    const halfW = wid / 2;
+
+    const cycleItem = <T extends { id: string; type: string; position: [number, number, number]; rotation: [number, number, number] }>(
+      item: T
+    ): T => {
+      if (item.id !== id) return item;
+      const rotY = item.rotation?.[1] || 0;
+      const isEndWall = Math.abs(Math.sin(rotY)) > 0.7;
+      let curSide: "front" | "right" | "back" | "left" = "front";
+      if (isEndWall) curSide = item.position[0] >= 0 ? "right" : "left";
+      else curSide = item.position[2] >= 0 ? "front" : "back";
+
+      const order: Array<"front" | "right" | "back" | "left"> = ["front", "right", "back", "left"];
+      const nextSide = order[(order.indexOf(curSide) + 1) % order.length];
+      const y = item.position[1];
+
+      if (nextSide === "front") {
+        return { ...item, position: [0, y, Number((halfW + 0.01).toFixed(2))], rotation: [0, 0, 0] };
+      }
+      if (nextSide === "right") {
+        return { ...item, position: [Number((halfL + 0.01).toFixed(2)), y, 0], rotation: [0, Math.PI / 2, 0] };
+      }
+      if (nextSide === "back") {
+        return { ...item, position: [0, y, Number((-halfW - 0.01).toFixed(2))], rotation: [0, Math.PI, 0] };
+      }
+      return { ...item, position: [Number((-halfL - 0.01).toFixed(2)), y, 0], rotation: [0, -Math.PI / 2, 0] };
+    };
+
+    set({
+      cabins: cabins.map((c) =>
+        c.id === cabinId
+          ? kind === "door"
+            ? { ...c, doors: c.doors.map(cycleItem) }
+            : { ...c, windows: c.windows.map(cycleItem) }
+          : c
+      ),
+    });
   },
 
   startPlacement: (category, itemType) => {

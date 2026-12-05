@@ -70,6 +70,7 @@ export const DesignViewer3D: React.FC<DesignViewer3DProps> = ({ scene }) => {
               <ModularCabin
                 key={cabin.id}
                 cabin={cabin}
+                allCabins={cabins}
                 cameraMode="orbit"
                 dayNight={dayNight}
               />
