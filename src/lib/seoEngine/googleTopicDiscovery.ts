@@ -41,17 +41,58 @@ const GEO_GL_MAP: Record<SeoGeoTarget, string> = {
 };
 
 const GEO_DEFAULT_SEEDS: Record<SeoGeoTarget, string[]> = {
-  GLOBAL: ["prefab room", "modular container home", "prefab office pod"],
-  IN: ["portacabin price india", "prefab room cost india", "terrace cabin india"],
-  US: ["prefab backyard office pod", "modular adu cost", "container guest house"],
-  UK: ["garden room uk cost", "garden office planning permission uk", "insulated garden pod"],
-  AU: ["prefab granny flat australia", "backyard pod australia cost", "modular studio cabin"],
+  GLOBAL: [
+    "prefab room",
+    "modular container home",
+    "prefab office pod",
+    "porta cabin price",
+    "portable cabin manufacturers",
+  ],
+  IN: [
+    "portacabin price india",
+    "prefab room cost india",
+    "terrace cabin india",
+    "porta cabin manufacturer india",
+    "portable site office cabin",
+  ],
+  US: [
+    "prefab backyard office pod",
+    "modular adu cost",
+    "container guest house",
+    "portable office cabin",
+    "flat pack container cabin",
+  ],
+  UK: [
+    "garden room uk cost",
+    "garden office planning permission uk",
+    "insulated garden pod",
+    "portable cabin uk",
+    "jackleg modular site cabin uk",
+  ],
+  AU: [
+    "prefab granny flat australia",
+    "backyard pod australia cost",
+    "modular studio cabin",
+    "portable site office australia",
+    "demountable cabin australia",
+  ],
 };
 
 const PREFAB_RELEVANCE_TERMS = [
   "prefab",
   "portacabin",
   "porta cabin",
+  "porta home",
+  "porta room",
+  "porta office",
+  "porta studio",
+  "porta house",
+  "porta container",
+  "porta shop",
+  "porta cafe",
+  "porta clinic",
+  "porta toilet",
+  "porta washroom",
   "modular home",
   "modular house",
   "modular room",
@@ -59,11 +100,19 @@ const PREFAB_RELEVANCE_TERMS = [
   "modular cabin",
   "modular studio",
   "modular building",
+  "shipping container",
   "container home",
   "container house",
   "container office",
   "container cabin",
+  "container cafe",
+  "container kiosk",
+  "container shop",
+  "container shelter",
   "office pod",
+  "clinic pod",
+  "medical pod",
+  "toilet block",
   "garden room",
   "garden pod",
   "garden office",
@@ -73,8 +122,11 @@ const PREFAB_RELEVANCE_TERMS = [
   "backyard office",
   "adu",
   "bunkhouse",
+  "bunk cabin",
+  "bunkhouse cabin",
   "guard cabin",
   "security cabin",
+  "ablution cabin",
   "terrace room",
   "terrace cabin",
   "rooftop cabin",
@@ -86,6 +138,26 @@ const PREFAB_RELEVANCE_TERMS = [
   "portable cabin",
   "portable room",
   "portable office",
+  "portable house",
+  "portable home",
+  "portable studio",
+  "portable site",
+  "portable building",
+  "portable bunkhouse",
+  "portable washroom",
+  "portable toilet cabin",
+  "portable ablution",
+  "portable classroom",
+  "portable clinic",
+  "flat pack cabin",
+  "flat-pack cabin",
+  "flat pack container",
+  "knock down cabin",
+  "knock-down cabin",
+  "demountable",
+  "jackleg",
+  "frp cabin",
+  "ms portacabin",
   "barndominium",
   "kit home",
   "home kit",
@@ -96,13 +168,13 @@ const PREFAB_RELEVANCE_TERMS = [
 ];
 
 const IRRELEVANT_BLOCKLIST_RE =
-  /\b(pizza|frozen|urban pie|raos|rao's|di fara|fl studio|portamento|synthesizer|porta dock|boat dock|porta potty|portable toilet|toilet truck|toilet seat|septic|interior door|porta doors|porta nigra|wine|restaurant|recipe|pokopia|pokemon|minecraft|roblox|sims\s*4?|fortnite|starfield|subnautica|valheim|no\s*man'?s\s*sky|animal\s*crossing|countertops?|bathtubs?|showers?|fireplaces?|stairs|staircase|chimney|garage\s+door)\b/i;
+  /\b(pizza|frozen|urban pie|raos|rao's|di fara|fl studio|portamento|synthesizer|porta dock|boat dock|porta potty|portable toilet(?!\s*(?:cabin|block|container|unit))|toilet truck|toilet seat|interior door|porta doors|porta nigra|wine|restaurant|recipe|pokopia|pokemon|minecraft|roblox|sims\s*4?|fortnite|starfield|subnautica|valheim|no\s*man'?s\s*sky|animal\s*crossing|countertops?|bathtubs?|showers?|fireplaces?|chimney|garage\s+door)\b/i;
 
 export function isValidPrefabTopicKeyword(rawKeyword: string): boolean {
   const kw = String(rawKeyword || "").toLowerCase().trim();
   if (!kw || IRRELEVANT_BLOCKLIST_RE.test(kw)) return false;
-  // Require housing/building/room noun if keyword starts/contains generic "prefab" without clear dwelling/pod term
-  if (kw.includes("prefab") && !/\b(home|homes|house|houses|housing|room|rooms|cabin|cabins|pod|pods|adu|adus|office|studio|cottage|villa|bungalow|chalet|barndominium|barndo|duplex|ranch|tiny|modular|container|kit|kits|builder|builders|shell|garage|shed|dome|quonset|a-frame|farmhouse|manufactured)\b/i.test(kw)) {
+  // Require housing/building/room/porta noun if keyword contains generic "prefab" without clear term
+  if (kw.includes("prefab") && !/\b(home|homes|house|houses|housing|room|rooms|cabin|cabins|portacabin|portacabins|porta|pod|pods|adu|adus|office|studio|cottage|villa|bungalow|chalet|barndominium|barndo|duplex|ranch|tiny|modular|container|demountable|jackleg|bunkhouse|ablution|washroom|classroom|clinic|guard|toll|shelter|frp|flat[\s-]?pack|knock[\s-]?down|kit|kits|builder|builders|shell|garage|shed|dome|quonset|a-frame|farmhouse|manufactured)\b/i.test(kw)) {
     return false;
   }
   return PREFAB_RELEVANCE_TERMS.some((term) => kw.includes(term));
@@ -155,7 +227,7 @@ function scoreCommercialPriority(keyword: string, intent: SeoIntentType): number
   if (intent === "COST" || intent === "COMPARISON") score += 8;
   else if (intent === "PERMIT" || intent === "FINANCE") score += 7;
 
-  if (/\b(price|cost|manufacturer|permit|permission|rooftop|terrace|insulation|solar|toilet|bathroom|20ft|40ft|2026|2027)\b/.test(keyword)) {
+  if (/\b(price|cost|manufacturer|permit|permission|rooftop|terrace|insulation|solar|toilet|bathroom|20ft|40ft|portacabin|porta|portable|container|demountable|jackleg|bunkhouse|ablution|flat[\s-]?pack|knock[\s-]?down|2026|2027)\b/.test(keyword)) {
     score += 7;
   }
   return Math.min(98, Math.max(55, score));

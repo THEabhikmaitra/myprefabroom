@@ -8,6 +8,8 @@ import {
   resolveConsolidatedGuideTarget,
 } from "@/lib/seoEngine/guideConsolidation";
 import { extractKeywordProfile } from "@/lib/seoEngine/keywordProfile";
+import { isValidPrefabTopicKeyword } from "@/lib/seoEngine/googleTopicDiscovery";
+import { PREFAB_NICHE_TOPICS } from "@/lib/seoEngine/prefabNicheTopics";
 import { auditSeoPostQuality, evaluatePublishQualityGate } from "@/lib/seoEngine/qualityAuditor";
 import { scoreSeoPost } from "@/lib/seoEngine/complianceScorer";
 import { buildSchemaJsonLd } from "@/lib/seoEngine/guideReader";
@@ -29,6 +31,37 @@ describe("Google AI Search Guidance Compliance (Controls, Attribution, Consolida
     const rooftop = extractKeywordProfile("rooftop terrace portacabin load heatproofing price", "IN");
     expect(rooftop.structureStyle).toBe("ROOFTOP_PORTACABIN");
     expect(rooftop.linkedPresetCode).toBe("terrace-room");
+  });
+
+  it("supports porta, portacabin, jackleg, demountable & pre-existing prefab keywords while blocking junk", () => {
+    const validKeywords = [
+      "porta cabin price list 2026",
+      "prefab portacabin office 20ft price",
+      "portable site office cabin india",
+      "jackleg portable cabin uk cost",
+      "demountable portable cabin australia",
+      "knock down flat pack porta cabin",
+      "prefab barndominium floor plan",
+    ];
+    for (const kw of validKeywords) {
+      expect(isValidPrefabTopicKeyword(kw)).toBe(true);
+    }
+    expect(isValidPrefabTopicKeyword("porta potty rental festival")).toBe(false);
+    expect(isValidPrefabTopicKeyword("porta doors oak interior")).toBe(false);
+
+    const portaOffice = extractKeywordProfile("portable site office cabin 20ft price", "IN");
+    expect(portaOffice.structureStyle).toBe("ROOFTOP_PORTACABIN");
+    expect(portaOffice.linkedPresetCode).toBe("site-office-20x8");
+
+    const guardBooth = extractKeywordProfile("security guard portacabin booth price", "IN");
+    expect(guardBooth.linkedPresetCode).toBe("security-guard-booth");
+
+    const washroomBlock = extractKeywordProfile("porta washroom ablution cabin price", "GLOBAL");
+    expect(washroomBlock.linkedPresetCode).toBe("portable-washroom-block");
+
+    for (const niche of PREFAB_NICHE_TOPICS) {
+      expect(isValidPrefabTopicKeyword(niche.keyword)).toBe(true);
+    }
   });
 
   it("wires 301 redirects in next.config.mjs for all consolidated synonym doorway slugs", async () => {

@@ -230,9 +230,15 @@ export function extractKeywordProfile(
   } else if (/\bfoldable|expandable|kit|kits\b/i.test(lower)) {
     structureStyle = "EXPANDABLE_KIT";
     styleDisplayName = "Flat-Pack & Expandable Prefab Home Kit";
-  } else if (/\bportacabin|porta[\s-]*cabin|rooftop|terrace\b/i.test(lower)) {
+  } else if (
+    /\b(portacabin|porta[\s-]*(cabin|home|room|office|studio|house|container|shop|cafe|clinic|washroom|toilet)|portable[\s-]*(cabin|office|site|room|house|home|studio|bunkhouse|washroom|toilet|classroom|clinic|guard|ablution)|demountable|jackleg|frp[\s-]*cabin|ms[\s-]*cabin|rooftop|terrace)\b/i.test(
+      lower
+    )
+  ) {
     structureStyle = "ROOFTOP_PORTACABIN";
-    styleDisplayName = "Rooftop Terrace Portacabin & Steel Studio";
+    styleDisplayName = /\b(rooftop|terrace)\b/i.test(lower)
+      ? "Rooftop Terrace Portacabin & Steel Studio"
+      : "Portable Steel Portacabin & Modular Cabin";
   } else if (/\badu|granny\s*flat|tiny|backyard|office\s*pod|garden\s*room\b/i.test(lower)) {
     structureStyle = "ADU_BACKYARD";
     styleDisplayName = "Prefab ADU, Tiny Home & Backyard Studio Pod";
@@ -304,7 +310,15 @@ export function extractKeywordProfile(
   }
 
   let linkedPresetCode = "terrace-room";
-  if (structureStyle === "CONTAINER") linkedPresetCode = "office-studio";
+  if (/\b(security|guard|toll|sentry)\b/i.test(lower)) linkedPresetCode = "security-guard-booth";
+  else if (/\b(washroom|toilet|ablution|restroom)\b/i.test(lower)) linkedPresetCode = "portable-washroom-block";
+  else if (/\b(bunkhouse|dormitory|worker|labour|labor)\b/i.test(lower)) linkedPresetCode = "worker-bunkhouse-40ft";
+  else if (/\b(clinic|medical|health|pharmacy)\b/i.test(lower)) linkedPresetCode = "clinic-medical-pod";
+  else if (/\b(classroom|school|training|tuition)\b/i.test(lower)) linkedPresetCode = "modular-classroom-double";
+  else if (/\b(cafe|coffee|shop|kiosk|retail)\b/i.test(lower)) linkedPresetCode = "cafe-shop";
+  else if (!/\b(rooftop|terrace)\b/i.test(lower) && /\b(site[\s-]*office|porta[\s-]*office|portable[\s-]*office|office[\s-]*cabin|portacabin|porta[\s-]*cabin)\b/i.test(lower)) {
+    linkedPresetCode = "site-office-20x8";
+  } else if (structureStyle === "CONTAINER") linkedPresetCode = "office-studio";
   else if (structureStyle === "MULTI_STORY" || (bedrooms !== null && bedrooms >= 2)) linkedPresetCode = "backyard-adu";
   else if (structureStyle === "ADU_BACKYARD") linkedPresetCode = "backyard-adu";
 
@@ -399,7 +413,7 @@ export function buildProfileSpecificContextBlock(profile: KeywordProfile): {
     DOME_QUONSET: "Arch Quonset huts and geodesic domes disperse omnidirectional hurricane wind and snow compression uniformly around curved shells, yet demand specialized curved flashing kits and custom interior cabinetry layouts.",
     EXPANDABLE_KIT: "Foldable hinged container kits and bolted knock-down flat-packs slash crane/shipping cube freight costs dramatically—inspect every hinge gasket, EPDM roof trough flashing, and multi-bolt site compression seal before rain exposure.",
     MULTI_STORY: "Two-story stacked prefab and triple-wide multi-section homes cross highways as oversized escorts, necessitating synchronized multi-crane lift days, precision inter-module mate-line lag bolting, and vertical plumbing stack couplings.",
-    ROOFTOP_PORTACABIN: "Lightweight portacabins and rooftop terrace studios require engineered column-point load transfer onto RCC slab beams, high-wind hold-down anchors, and a ventilated PUF-75mm + reflective canopy roof to beat top-floor solar heat.",
+    ROOFTOP_PORTACABIN: "Steel portacabins and portable modular units rely on RHS perimeter chassis rails, integrated forklift pockets, ISO corner castings, and PUF/Rockwool sandwich wall panels—for rooftop installs add engineered column-point load transfer, wind hold-down anchors, and a ventilated PUF-75mm + reflective canopy roof.",
     ADU_BACKYARD: "Detached prefab ADUs, granny flats, and backyard office pods bridge fast residential expansion without tearing up the main house—verify backyard gate width (12–14ft crane lane vs flat-pack panels) and utility subpanel trenching clearance.",
     MODULAR_RESIDENTIAL: "Modern factory-built IRC modular homes share identical local structural codes as conventional stick-built dwellings once craned onto permanent foundations, while compressing weather exposure and build timelines by 40–60%.",
   };
