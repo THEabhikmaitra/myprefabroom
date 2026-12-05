@@ -103,19 +103,21 @@ export function auditSeoPostQuality(input: QualityAuditInput): ContentQualityAud
 
   // 1. Structure
   const totalWords = words(full).length;
-  add("Structure", "Prose word count >=5,000", totalWords >= 5000, `${totalWords.toLocaleString()} words`, 10, 10);
-  add("Structure", "Prose word count >=8,500 (pillar)", totalWords >= 8500, `${totalWords.toLocaleString()} words`, 8, 8);
-  add("Structure", "Sections >=15", sections.length >= 15, `${sections.length} sections`, 8, 8);
-  add("Structure", "Sections >=20 (full blueprint)", sections.length >= 20, `${sections.length} sections`, 5, 5);
+  add("Structure", "Prose word count >=1,500", totalWords >= 1500, `${totalWords.toLocaleString()} words`, 10, 10);
+  add("Structure", "Substantive pillar depth >=2,400w", totalWords >= 2400, `${totalWords.toLocaleString()} words`, 8, 8);
+  add("Structure", "Sections >=8", sections.length >= 8, `${sections.length} sections`, 8, 8);
+  add("Structure", "Sections >=12 (full blueprint)", sections.length >= 12, `${sections.length} sections`, 5, 5);
   const h2count = count(md, /^## /gm);
-  add("Structure", "H2 headings >=15", h2count >= 15, `${h2count} H2 headings`, 6, 6);
+  add("Structure", "H2 headings >=8", h2count >= 8, `${h2count} H2 headings`, 6, 6);
   const tableCount = count(md, /^\|[^\n]+\|\s*\n\|[\s:-]+\|/gm);
-  add("Structure", "Comparison tables >=6", tableCount >= 6, `${tableCount} tables`, 6, 6);
+  add("Structure", "Comparison tables >=3", tableCount >= 3, `${tableCount} tables`, 6, 6);
   const hasIntro = /what is|introduction|overview/i.test(md);
   const hasVerdict = /verdict|bottom line|worth it|choosing/i.test(md);
   add("Structure", "Intro + verdict sections", hasIntro && hasVerdict, `Intro: ${hasIntro}, Verdict: ${hasVerdict}`, 4, 4);
   const internalLinks = count(md, /\[[^\]\n]{1,200}\]\(\/[^\s)\n]{1,200}\)/g);
   add("Structure", "Internal links >=3", internalLinks >= 3, `${internalLinks} internal links`, 5, 5);
+  const paddingAppendices = count(md, /^## Deep Engineering Appendix \d+:/gm);
+  add("Structure", "Zero deterministic padding appendices", paddingAppendices === 0, `${paddingAppendices} padding appendices`, 6, 6);
 
   // 2. Readability
   const sents = sentences(full);
@@ -292,9 +294,14 @@ export function auditSeoPostQuality(input: QualityAuditInput): ContentQualityAud
   add("E-E-A-T", "Named author", (input.authorName || "").trim().length > 2, `Author: ${input.authorName || "none"}`, 8, 8);
   add("E-E-A-T", "Named technical reviewer", Boolean(input.reviewerName && input.reviewerName.trim().length > 2), `Reviewer: ${input.reviewerName || "pending"}`, 8, 8);
   add("E-E-A-T", "Reviewer credentials & date", Boolean(input.reviewerCreds && input.reviewedAt), input.reviewedAt ? `Reviewed ${input.reviewedAt.slice(0, 10)}` : "Missing review sign-off", 6, 6);
-  add("E-E-A-T", "Authoritative citations >=4", (input.citations || []).length >= 4, `${(input.citations || []).length} citations`, 8, 8);
+  const uniqueCitationRefs = new Set(
+    (input.citations || [])
+      .map((c) => String(c.reference || "").trim().toLowerCase().replace(/\/+$/, ""))
+      .filter(Boolean)
+  );
+  add("E-E-A-T", "Authoritative unique citations >=3", uniqueCitationRefs.size >= 3, `${uniqueCitationRefs.size} unique citations`, 8, 8);
   add("E-E-A-T", "YMYL disclaimer >=80 chars", (input.ymylDisclaimer || "").trim().length >= 80, `${(input.ymylDisclaimer || "").length} chars`, 6, 6);
-  add("E-E-A-T", "Sponsorship disclosure", (input.sponsorshipDisclosure || "").trim().length >= 30, `${(input.sponsorshipDisclosure || "").length} chars`, 5, 5);
+  add("E-E-A-T", "AI & editorial methodology disclosure", /\b(ai[- ]assisted|ai drafting|automated|rate card)\b/i.test(`${input.sponsorshipDisclosure || ""} ${input.ymylDisclaimer || ""}`), "Editorial / AI workflow disclosure", 5, 5);
   add("E-E-A-T", "Price verified date", Boolean(input.priceVerifiedDate), input.priceVerifiedDate || "missing", 4, 4);
 
   // 5. SEO & AEO
@@ -302,8 +309,8 @@ export function auditSeoPostQuality(input: QualityAuditInput): ContentQualityAud
   add("SEO & AEO", "Keyword in meta title", Boolean(kwTokens && (input.metaTitle || "").toLowerCase().includes(kwTokens)), input.metaTitle || "", 6, 6);
   const mdLen = (input.metaDesc || "").length;
   add("SEO & AEO", "Meta desc 110-165 chars", mdLen >= 110 && mdLen <= 165, `${mdLen} chars`, 5, 5);
-  add("SEO & AEO", "FAQs >=50", faqs.length >= 50, `${faqs.length} FAQs`, 8, 8);
-  add("SEO & AEO", "FAQs >=100 (authority bank)", faqs.length >= 100, `${faqs.length} FAQs`, 5, 5);
+  add("SEO & AEO", "FAQs >=12", faqs.length >= 12, `${faqs.length} FAQs`, 8, 8);
+  add("SEO & AEO", "FAQs >=30 (comprehensive bank)", faqs.length >= 30, `${faqs.length} FAQs`, 5, 5);
   const tldrLen = words(tldr).length;
   add("SEO & AEO", "TL;DR direct answer 40-80 words", tldrLen >= 40 && tldrLen <= 80, `${tldrLen} words`, 6, 6);
   add("SEO & AEO", "Key stats >=6", (input.keyStats || []).length >= 6, `${(input.keyStats || []).length} stats`, 6, 6);
@@ -357,31 +364,23 @@ export function auditSeoPostQuality(input: QualityAuditInput): ContentQualityAud
 }
 
 const MANDATORY_HUMANIZED_GATE_CHECKS = new Set([
-  "Prose word count >=5,000",
-  "Prose word count >=8,500 (pillar)",
-  "Sections >=15",
-  "Sections >=20 (full blueprint)",
+  "Prose word count >=1,500",
+  "Sections >=8",
   "Internal links >=3",
+  "Zero deterministic padding appendices",
   "Avg sentence length <=22 words",
   "Passive voice <15%",
-  "Transition words >=20",
-  "Short sentences (<=10w) >=10%",
   "Zero/low AI filler phrases (<8)",
-  "First-person authority voice (>=3)",
-  "Natural contractions (>=10)",
-  "Editorial opinions (>=3)",
   "Zero big hyphens (—/–) & arrows (→)",
   "Zero AI icons / stars / emojis",
   "Zero HR divider lines (---)",
   "Zero raw underscores (_) in prose",
   "Named technical reviewer",
   "Reviewer credentials & date",
-  "Authoritative citations >=4",
+  "Authoritative unique citations >=3",
   "YMYL disclaimer >=80 chars",
-  "FAQs >=50",
-  "FAQs >=100 (authority bank)",
+  "FAQs >=12",
   "TL;DR direct answer 40-80 words",
-  "Vendor profiles >=3",
   "Zero foreign currency leaks (targetGeo)",
 ]);
 
@@ -394,17 +393,17 @@ export function evaluatePublishQualityGate(
 ): { ok: boolean; reasons: string[] } {
   const reasons: string[] = [];
 
-  if (!score.wordFloorOk || score.wordCount < 8500) {
-    reasons.push(`Total word count ${score.wordCount} below 8,500 pillar floor`);
+  if (!score.wordFloorOk || score.wordCount < 1500) {
+    reasons.push(`Total word count ${score.wordCount} below 1,500 substantive floor`);
   }
   if (!score.reviewerSignedOff) {
-    reasons.push("Missing E-E-A-T Reviewer Name sign-off");
+    reasons.push("Missing real human HITL Reviewer sign-off");
   }
-  if (score.total < 95) {
-    reasons.push(`Compliance score ${score.total}/100 below mandatory 95/100`);
+  if (score.total < 85) {
+    reasons.push(`Compliance score ${score.total}/100 below mandatory 85/100`);
   }
-  if (audit.grade !== "A" || audit.pct < 92) {
-    reasons.push(`Quality Audit Grade ${audit.grade} (${audit.pct}%) below mandatory Grade A (>=92%)`);
+  if ((audit.grade !== "A" && audit.grade !== "B") || audit.pct < 85) {
+    reasons.push(`Quality Audit Grade ${audit.grade} (${audit.pct}%) below mandatory >=85%`);
   }
 
   for (const c of audit.checks) {

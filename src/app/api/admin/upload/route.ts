@@ -23,13 +23,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Missing file field" }, { status: 400 });
     }
 
-    const validated = await validateUploadedImageFile(file);
+    const markAiGenerated =
+      String(formData.get("aiGenerated") || "").toLowerCase() === "true" ||
+      String(formData.get("aiGenerated") || "") === "1";
+
+    const validated = await validateUploadedImageFile(file, { markAiGenerated });
     if (!validated.ok) {
       return NextResponse.json({ error: validated.error }, { status: validated.status });
     }
 
     const saved = writeUploadedImageToPublic(validated.buffer, validated.ext, ["catalog", bucket]);
-    return NextResponse.json({ success: true, ...saved });
+    return NextResponse.json({
+      success: true,
+      ...saved,
+      aiGenerated: validated.aiGenerated,
+      iptcDigitalSourceType: validated.iptcDigitalSourceType,
+    });
   } catch (error: any) {
     console.error("POST /api/admin/upload error:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });

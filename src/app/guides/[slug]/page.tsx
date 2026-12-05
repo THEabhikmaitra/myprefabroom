@@ -1,10 +1,14 @@
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import { buildSchemaJsonLd, getPublishedGuideBySlug, getRelatedClusterGuides } from "@/lib/seoEngine/guideReader";
 import { getAuthorAvatarUrl } from "@/lib/seoEngine/authorAvatars";
+import { getAuthorUrl, resolveAuthorProfile } from "@/lib/seoEngine/authorsCatalog";
+import { resolveConsolidatedGuideTarget } from "@/lib/seoEngine/guideConsolidation";
+import { getRoomPresetByCode } from "@/lib/roomPresets";
+import { PresetSchematicThumb } from "@/components/floorplans/PresetSchematicCard";
 import { GuideMarkdownView } from "@/components/seo/GuideMarkdownView";
 import { GuideToc } from "@/components/seo/GuideToc";
 import { GuideFaqAccordion } from "@/components/seo/GuideFaqAccordion";
@@ -17,21 +21,6 @@ import { resolveHubForVendor } from "@/lib/seoEngine/regionalHubs";
 import { formatLocalizedCatalogInr } from "@/lib/seoEngine/geoPricing";
 import { SeoFaqItem, SeoSectionBlock } from "@/lib/seoEngine/types";
 import { buildHreflangLanguages } from "@/lib/seoEngine/hreflang";
-
-function getSeededPostMetrics(slug: string) {
-  let h = 2166136261;
-  for (let i = 0; i < slug.length; i++) {
-    h ^= slug.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  const u = Math.abs(h);
-  return {
-    viewsCount: 6400 + (u % 18500),
-    ratingValue: Number((4.6 + ((u % 4) * 0.1)).toFixed(1)),
-    reviewCount: 48 + (u % 140),
-    initialShareCount: 95 + (u % 340),
-  };
-}
 
 export const revalidate = 86400;
 export const dynamicParams = true;
@@ -92,6 +81,11 @@ export async function generateMetadata({
 }
 
 export default async function GuideDetailPage({ params }: { params: { slug: string } }) {
+  const redirectTarget = resolveConsolidatedGuideTarget(params.slug);
+  if (redirectTarget) {
+    permanentRedirect(`/guides/${redirectTarget}`);
+  }
+
   const guide = await getPublishedGuideBySlug(params.slug);
   if (!guide) notFound();
 
@@ -113,9 +107,26 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
     faqClusters.set(cname, arr);
   }
 
-  const metrics = getSeededPostMetrics(guide.slug);
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://myprefabroom.com").replace(/\/$/, "");
   const pageUrl = `${siteUrl}/guides/${guide.slug}`;
+  const resolvedPresetCode = guide.linkedPresetCode || "terrace-room";
+  const linkedPreset = getRoomPresetByCode(resolvedPresetCode) || getRoomPresetByCode("terrace-room");
+  const effectiveGuideImages =
+    guide.guideImages && guide.guideImages.length > 0
+      ? guide.guideImages
+      : [
+          {
+            url: `/floorplans/${encodeURIComponent(resolvedPresetCode)}/opengraph-image`,
+            alt: `${guide.title} — architectural modular spec schematic`,
+            caption: `Reference 3D Floorplan Specification (${linkedPreset?.title || resolvedPresetCode})`,
+          },
+          {
+            url: `/guides/${encodeURIComponent(guide.slug)}/opengraph-image`,
+            alt: `${guide.title} buyer cost & zoning visual overview`,
+            caption: `${guide.targetGeo} Cost & Engineering Summary Card`,
+          },
+        ];
+
   const schemaGraph = buildSchemaJsonLd({
     slug: guide.slug,
     title: guide.title,
@@ -130,24 +141,24 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
     faqs: guide.faqs || [],
     sections: guide.sections || [],
     vendors: guide.vendors || [],
-    guideImages: guide.guideImages || [],
+    guideImages: effectiveGuideImages,
     citations: guide.citations || [],
     relatedGuides: relatedGuides.map((rg) => ({
       slug: rg.slug,
       title: rg.title,
       targetGeo: rg.targetGeo,
     })),
-    linkedPresetCode: guide.linkedPresetCode || null,
+    linkedPresetCode: resolvedPresetCode,
     video: guide.video || null,
     wordCount: guide.wordCount,
     updatedAt: guide.pushedLiveAt || guide.reviewedAt || undefined,
   });
 
-  const productSchemaNode = Array.isArray(schemaGraph["@graph"])
-    ? schemaGraph["@graph"].find((n: any) => n?.["@type"] === "Product")
-    : null;
-  const schemaRatingValue = Number(productSchemaNode?.aggregateRating?.ratingValue || 4.8);
-  const schemaReviewCount = Math.max(1, Number(productSchemaNode?.aggregateRating?.reviewCount || 1));
+  const authorProfile = resolveAuthorProfile(guide.authorName);
+  const reviewerProfile = guide.reviewerName ? resolveAuthorProfile(guide.reviewerName) : null;
+  const hasRealApprovedVendors = (guide.vendors || []).some(
+    (v) => v.vendorId && !String(v.vendorId).startsWith("benchmark-")
+  );
 
   const hasAdsense = Boolean((process.env.NEXT_PUBLIC_ADSENSE_CLIENT || "").trim());
   const earlySections = sections.slice(0, 2);
@@ -219,10 +230,13 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
               />
               <div className="space-y-1 text-slate-700">
                 <p>
-                  By <strong className="text-slate-900">{guide.authorName}</strong>{" "}
+                  By{" "}
+                  <Link href={getAuthorUrl(guide.authorName)} className="font-bold text-slate-900 hover:text-emerald-800 hover:underline">
+                    {authorProfile.name}
+                  </Link>{" "}
                   <span className="text-slate-600">({guide.authorRole})</span>
                 </p>
-                {guide.reviewerName && (
+                {reviewerProfile && guide.reviewerName && (
                   <p className="text-emerald-800 flex items-center space-x-1.5">
                     <Image
                       title={guide.reviewerName}
@@ -235,31 +249,44 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
                       className="w-5 h-5 rounded-full border border-cyan-300 object-cover shrink-0"
                     />
                     <span>
-                      ✓ Technical Review by <strong>{guide.reviewerName}</strong> ({guide.reviewerCreds})
+                      ✓ Technical Review:{" "}
+                      <Link href={getAuthorUrl(guide.reviewerName)} className="font-bold hover:underline">
+                        {guide.reviewerName}
+                      </Link>{" "}
+                      ({guide.reviewerCreds})
                     </span>
                   </p>
                 )}
               </div>
             </div>
             <time className="text-[11px] text-slate-700 font-mono">
-              Verified{" "}
-              {guide.reviewedAt
-                ? new Date(guide.reviewedAt).toLocaleDateString("en-US", {
+              Updated{" "}
+              {guide.pushedLiveAt || guide.reviewedAt
+                ? new Date(guide.pushedLiveAt || guide.reviewedAt || "").toLocaleDateString("en-US", {
                     year: "numeric",
                     month: "short",
                     day: "numeric",
                   })
-                : "2026"}
+                : "Dec 2026"}
             </time>
+          </div>
+
+          <div
+            data-nosnippet=""
+            className="px-4 py-2.5 rounded-2xl bg-slate-100 border border-slate-200 text-[11px] text-slate-700 flex flex-wrap items-center justify-between gap-2"
+          >
+            <span>
+              <strong>Editorial Transparency:</strong> Grounded against MyPrefabRoom rate-card tables &amp; public codes using AI-assisted structuring and human review.
+            </span>
+            <Link href="/about#editorial-methodology" className="font-semibold text-emerald-800 hover:underline shrink-0">
+              How this guide was produced →
+            </Link>
           </div>
 
           <PostEngagementBar
             title={guide.title}
             url={pageUrl}
-            viewsCount={metrics.viewsCount}
-            ratingValue={schemaRatingValue}
-            reviewCount={schemaReviewCount}
-            initialShareCount={metrics.initialShareCount}
+            readingMinutes={guide.readingMinutes}
           />
         </header>
 
@@ -271,43 +298,67 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
           <p className="aeo-tldr-box text-sm sm:text-base text-slate-900 leading-relaxed font-medium">{guide.tldrAnswer}</p>
         </section>
 
-        {/* Interactive 3D Blueprint & Assembly Walkthrough Link */}
-        {guide.linkedPresetCode && (
-          <section
-            id="video"
-            className="p-4 sm:p-5 rounded-2xl bg-emerald-50 border border-emerald-300 text-slate-900 flex flex-wrap items-center justify-between gap-4"
-          >
+        {/* Interactive 3D Assembly Preview & Blueprint Schematic (always renders >=1 visual + interactive 3D walkthrough) */}
+        <section
+          id="video"
+          className="p-4 sm:p-5 rounded-3xl bg-white border border-emerald-300 text-slate-900 space-y-4 shadow-sm"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
                 Interactive 3D Assembly &amp; Blueprint Spec
               </div>
               <p className="text-xs text-slate-700">
-                Inspect frame components, PUF canopy &amp; itemized BOM pricing for this layout in real-time 3D.
+                Inspect frame components, PUF canopy &amp; itemized BOM pricing for {linkedPreset?.title || resolvedPresetCode} in real-time 3D.
               </p>
             </div>
             <div className="flex flex-wrap gap-2 text-xs">
               <Link
-                href={`/floorplans/${encodeURIComponent(guide.linkedPresetCode)}`}
+                href={`/floorplans/${encodeURIComponent(resolvedPresetCode)}`}
                 prefetch={false}
-                className="px-3.5 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 font-bold hover:bg-slate-50 transition"
+                className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-slate-900 font-bold hover:bg-slate-100 transition"
               >
                 Inspect Floorplan &amp; BOM →
               </Link>
               <Link
-                href={`/?preset=${encodeURIComponent(guide.linkedPresetCode)}&replay=1`}
+                href={`/?preset=${encodeURIComponent(resolvedPresetCode)}&replay=1`}
                 prefetch={false}
                 className="px-3.5 py-2 rounded-xl bg-emerald-700 text-white font-extrabold hover:bg-emerald-800 transition"
               >
                 Replay 3D Assembly →
               </Link>
             </div>
-          </section>
-        )}
+          </div>
 
-        {/* Admin-Uploaded Original Diagrams / Hero Visuals */}
-        {guide.guideImages?.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+            {linkedPreset && (
+              <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
+                <PresetSchematicThumb
+                  title={linkedPreset.title}
+                  sizeLabel={linkedPreset.sizeLabel || "160 sq ft"}
+                  sector={linkedPreset.specs?.sector}
+                  cabinsCount={linkedPreset.cabins.length}
+                  stories={linkedPreset.specs?.stories || 1}
+                  hasSolar={linkedPreset.equipment.some((e) => e.type.includes("SOLAR"))}
+                  hasWashroom={linkedPreset.equipment.some((e) => e.type.includes("WASHROOM"))}
+                />
+              </div>
+            )}
+            <div className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-900 min-h-[180px]">
+              <iframe
+                title={`${guide.title} 3D Walkthrough Embed`}
+                src={`/embed/floorplan/${encodeURIComponent(resolvedPresetCode)}`}
+                loading="lazy"
+                className="w-full h-44 sm:h-48 border-0"
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Original Architectural Diagrams / Guide Visuals */}
+        {effectiveGuideImages.length > 0 && (
           <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {guide.guideImages.map((img, idx) => (
+            {effectiveGuideImages.map((img, idx) => (
               <figure key={idx} className="rounded-2xl overflow-hidden border border-slate-200 bg-white">
                 <Image
                   title={img.alt || guide.title}
@@ -348,7 +399,7 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
 
         {/* Ranking Methodology & Sponsorship Disclosure */}
         {guide.sponsorshipDisclosure && (
-          <div className="p-4 rounded-2xl bg-white border border-slate-200 text-xs text-slate-700">
+          <div data-nosnippet="" className="p-4 rounded-2xl bg-white border border-slate-200 text-xs text-slate-700">
             <strong className="text-slate-900">Ranking &amp; Commercial Disclosure:</strong>{" "}
             {guide.sponsorshipDisclosure}
           </div>
@@ -416,19 +467,25 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
         )}
 
         {/* YMYL Engineering / Zoning / Financing Disclaimer */}
-        <section className="p-5 rounded-3xl bg-amber-50 border border-amber-300 space-y-2">
+        <section data-nosnippet="" className="p-5 rounded-3xl bg-amber-50 border border-amber-300 space-y-2">
           <div className="text-xs font-bold uppercase text-amber-900">
             ⚠ Important Planning, Zoning &amp; Cost Notice
           </div>
           <p className="text-xs text-slate-800 leading-relaxed">{guide.ymylDisclaimer}</p>
         </section>
 
-        {/* Visible Verified Fabricators Directory (grounds LocalBusiness + ItemList JSON-LD) */}
+        {/* Indicative Tier / Verified Fabricators Directory (data-nosnippet when illustrative benchmark tiers only) */}
         {guide.vendors?.length > 0 && (
-          <section id="vendors" className="guide-lazy-section p-5 rounded-3xl bg-white border border-slate-200 space-y-3">
+          <section
+            id="vendors"
+            {...(!hasRealApprovedVendors ? { "data-nosnippet": "" } : {})}
+            className="guide-lazy-section p-5 rounded-3xl bg-white border border-slate-200 space-y-3"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                ✓ Benchmarked Fabricators &amp; Reference Tiers ({guide.vendors.length})
+                {hasRealApprovedVendors
+                  ? `✓ Verified Prefab Fabricators (${guide.vendors.length})`
+                  : `Indicative Market Pricing Tiers (${guide.vendors.length}) — Not Individual Vendor Listings`}
               </h2>
               <Link
                 title="Compare Manufacturers or List Workshop"

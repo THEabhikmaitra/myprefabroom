@@ -29,6 +29,7 @@ export interface KeywordProfile {
     | "DOME_QUONSET"
     | "EXPANDABLE_KIT"
     | "MULTI_STORY"
+    | "ROOFTOP_PORTACABIN"
     | "ADU_BACKYARD"
     | "MODULAR_RESIDENTIAL";
   styleDisplayName: string;
@@ -229,14 +230,25 @@ export function extractKeywordProfile(
   } else if (/\bfoldable|expandable|kit|kits\b/i.test(lower)) {
     structureStyle = "EXPANDABLE_KIT";
     styleDisplayName = "Flat-Pack & Expandable Prefab Home Kit";
-  } else if (/\badu|granny\s*flat|tiny|backyard|office\s*pod|garden\s*room|portacabin|terrace\b/i.test(lower)) {
+  } else if (/\bportacabin|porta[\s-]*cabin|rooftop|terrace\b/i.test(lower)) {
+    structureStyle = "ROOFTOP_PORTACABIN";
+    styleDisplayName = "Rooftop Terrace Portacabin & Steel Studio";
+  } else if (/\badu|granny\s*flat|tiny|backyard|office\s*pod|garden\s*room\b/i.test(lower)) {
     structureStyle = "ADU_BACKYARD";
     styleDisplayName = "Prefab ADU, Tiny Home & Backyard Studio Pod";
   }
 
-  // 3. Size, Bedrooms, Budget
-  const sqftMatch = lower.match(/(\d{3,4})\s*(?:sq\.?\s*ft|square\s*f(?:eet|oot))/i);
-  const sqFt = sqftMatch ? Number(sqftMatch[1]) : /\b40ft\b/i.test(lower) ? 320 : /\b20ft\b/i.test(lower) ? 160 : null;
+  // 3. Size, Bedrooms, Budget (handles "1000 sf", "3000+sq. ft", "1,000 sq ft", "600-sq-ft")
+  const sqftMatch = lower.match(/(\d[\d,]{1,4})\s*\+?\s*-?\s*(?:sq\.?[\s-]*ft|sqft|square[\s-]*f(?:eet|oot)|sf\b)/i);
+  const parsedSqFt = sqftMatch ? Number(sqftMatch[1].replace(/,/g, "")) : NaN;
+  const sqFt =
+    Number.isFinite(parsedSqFt) && parsedSqFt >= 40
+      ? parsedSqFt
+      : /\b40[\s-]*ft\b/i.test(lower)
+      ? 320
+      : /\b20[\s-]*ft\b/i.test(lower)
+      ? 160
+      : null;
 
   const bedMatch = lower.match(/(\d{1,3})[\s-]?(?:bed|bedroom|br|bhk)/i);
   const bedrooms = bedMatch ? Number(bedMatch[1]) : null;
@@ -387,6 +399,7 @@ export function buildProfileSpecificContextBlock(profile: KeywordProfile): {
     DOME_QUONSET: "Arch Quonset huts and geodesic domes disperse omnidirectional hurricane wind and snow compression uniformly around curved shells, yet demand specialized curved flashing kits and custom interior cabinetry layouts.",
     EXPANDABLE_KIT: "Foldable hinged container kits and bolted knock-down flat-packs slash crane/shipping cube freight costs dramatically—inspect every hinge gasket, EPDM roof trough flashing, and multi-bolt site compression seal before rain exposure.",
     MULTI_STORY: "Two-story stacked prefab and triple-wide multi-section homes cross highways as oversized escorts, necessitating synchronized multi-crane lift days, precision inter-module mate-line lag bolting, and vertical plumbing stack couplings.",
+    ROOFTOP_PORTACABIN: "Lightweight portacabins and rooftop terrace studios require engineered column-point load transfer onto RCC slab beams, high-wind hold-down anchors, and a ventilated PUF-75mm + reflective canopy roof to beat top-floor solar heat.",
     ADU_BACKYARD: "Detached prefab ADUs, granny flats, and backyard office pods bridge fast residential expansion without tearing up the main house—verify backyard gate width (12–14ft crane lane vs flat-pack panels) and utility subpanel trenching clearance.",
     MODULAR_RESIDENTIAL: "Modern factory-built IRC modular homes share identical local structural codes as conventional stick-built dwellings once craned onto permanent foundations, while compressing weather exposure and build timelines by 40–60%.",
   };

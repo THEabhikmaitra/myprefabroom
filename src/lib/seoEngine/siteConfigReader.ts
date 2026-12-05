@@ -18,6 +18,8 @@ export interface PublicSiteSeoConfig {
   footerHtml: string;
   customGlobalSchemaJson: string;
   indexNowKey: string;
+  googleExtendedPolicy: "allow" | "disallow";
+  googleOtherPolicy: "allow" | "disallow";
   llmsSummaryNote: string;
 }
 
@@ -28,6 +30,8 @@ const DEFAULT_CONFIG: PublicSiteSeoConfig = {
   footerHtml: "",
   customGlobalSchemaJson: "",
   indexNowKey: process.env.INDEXNOW_KEY || "8c4f1d9b3a724e6c9a15d0b4f82e7a31",
+  googleExtendedPolicy: "allow",
+  googleOtherPolicy: "disallow",
   llmsSummaryNote:
     "Interactive 3D modular prefab room configurator, real turnkey pricing engine, crane & flat-pack logistics calculator, and E-E-A-T buyer guides.",
 };
@@ -55,6 +59,8 @@ export async function getPublicSiteSeoConfig(): Promise<PublicSiteSeoConfig> {
           footerHtml: row.footerHtml || "",
           customGlobalSchemaJson: row.customGlobalSchemaJson || "",
           indexNowKey: row.indexNowKey || DEFAULT_CONFIG.indexNowKey,
+          googleExtendedPolicy: row.googleExtendedPolicy === "disallow" ? "disallow" : "allow",
+          googleOtherPolicy: row.googleOtherPolicy === "allow" ? "allow" : "disallow",
           llmsSummaryNote: row.llmsSummaryNote || DEFAULT_CONFIG.llmsSummaryNote,
         };
         _cachedSiteConfig = { value: val, expiresAt: Date.now() + SITE_CFG_MEM_TTL_MS };
@@ -107,6 +113,8 @@ export function writePublicSiteSeoBundle(cfg: PublicSiteSeoConfig): string {
     footerHtml: cfg.footerHtml,
     customGlobalSchemaJson: cfg.customGlobalSchemaJson,
     indexNowKey: cfg.indexNowKey,
+    googleExtendedPolicy: cfg.googleExtendedPolicy === "disallow" ? "disallow" : "allow",
+    googleOtherPolicy: cfg.googleOtherPolicy === "allow" ? "allow" : "disallow",
     llmsSummaryNote: cfg.llmsSummaryNote,
   };
   fs.writeFileSync(PUBLIC_CONFIG_PATH, JSON.stringify(safeBundle, null, 2), "utf8");

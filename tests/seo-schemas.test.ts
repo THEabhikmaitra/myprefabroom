@@ -88,7 +88,7 @@ describe("SEO & Structured Schema Helpers", () => {
     expect(hits.some((h) => h.kind === "city" && h.cityName === "Bengaluru")).toBe(true);
   });
 
-  it("emits compliant guide JSON-LD without Carousel ItemList conflicts", () => {
+  it("emits compliant editorial TechArticle JSON-LD without benchmark LocalBusiness or fake guide Product schemas", () => {
     const doc = buildSchemaJsonLd({
       slug: "rooftop-pod-guide",
       title: "Rooftop Pod Guide",
@@ -117,12 +117,27 @@ describe("SEO & Structured Schema Helpers", () => {
           cabin40PriceInr: 450000,
           bestSuitedFor: "Terrace",
         },
+        {
+          vendorId: "real-vendor-1",
+          companyName: "Approved Steel Cabins",
+          city: "Pune, Maharashtra",
+          phone: "+91-20-5555-0100",
+          warrantyYears: 5,
+          leadDays: 14,
+          isSponsored: false,
+          knockDownSupported: true,
+          sellsRefurbished: false,
+          refurbStockCount: 0,
+          cabin20PriceInr: 250000,
+          cabin40PriceInr: 450000,
+          bestSuitedFor: "Terrace",
+        },
       ],
       relatedGuides: [
         { slug: "guide-a", title: "Guide A" },
         { slug: "guide-b", title: "Guide B" },
       ],
-      wordCount: 5200,
+      wordCount: 2400,
     });
 
     const graph = doc["@graph"] as Array<Record<string, any>>;
@@ -134,9 +149,17 @@ describe("SEO & Structured Schema Helpers", () => {
       expect(li.name).toBeUndefined();
     }
 
+    // Editorial guides should NOT emit synthetic Product / AggregateRating nodes
+    expect(graph.some((n) => n["@type"] === "Product")).toBe(false);
+
     const article = graph.find((n) => Array.isArray(n["@type"]) && n["@type"].includes("TechArticle"));
+    expect(article?.author?.url).toContain("/authors/arjun-mehta");
+    expect(article?.reviewedBy?.url).toContain("/authors/priya-nair");
+    // Only real DB vendor emits LocalBusiness (benchmark-* placeholder excluded)
+    expect(article?.mentions).toHaveLength(1);
     expect(article?.mentions?.[0]?.["@type"]).toBe("LocalBusiness");
-    expect(article?.mentions?.[0]?.telephone).toBeTruthy();
+    expect(article?.mentions?.[0]?.name).toBe("Approved Steel Cabins");
+    expect(article?.mentions?.[0]?.telephone).toBe("+91-20-5555-0100");
     expect(article?.mentions?.[0]?.address?.postalCode).toBeTruthy();
   });
 
@@ -195,10 +218,10 @@ describe("SEO & Structured Schema Helpers", () => {
       sections: [{ id: "s1", heading: "Costs", markdown: "Turnkey units start at $18,500.", wordCount: 5 }],
       vendors: [
         {
-          vendorId: "benchmark-tier-a",
-          companyName: "Benchmark Tier A",
+          vendorId: "real-us-vendor",
+          companyName: "Austin Modular Builders",
           city: "Metro Fabrication Hub",
-          phone: null,
+          phone: "+1-512-555-0199",
           warrantyYears: 5,
           leadDays: 14,
           isSponsored: false,
@@ -210,24 +233,11 @@ describe("SEO & Structured Schema Helpers", () => {
           bestSuitedFor: "Backyard ADU",
         },
       ],
-      wordCount: 9000,
+      wordCount: 2400,
     });
 
     const usGraph = usDoc["@graph"] as Array<Record<string, any>>;
-    const product = usGraph.find((n) => n["@type"] === "Product");
     const article = usGraph.find((n) => Array.isArray(n["@type"]) && n["@type"].includes("TechArticle"));
-    expect(product?.offers?.priceCurrency).toBe("USD");
-    expect(product?.offers?.lowPrice).toBeGreaterThan(10000);
-    expect(product?.offers?.lowPrice).toBeLessThan(30000);
-    expect(product?.offers?.shippingDetails?.["@type"]).toBe("OfferShippingDetails");
-    expect(product?.offers?.shippingDetails?.shippingRate?.currency).toBe("USD");
-    expect(product?.offers?.shippingDetails?.shippingDestination?.addressCountry).toBe("US");
-    expect(product?.offers?.hasMerchantReturnPolicy?.["@type"]).toBe("MerchantReturnPolicy");
-    expect(product?.offers?.hasMerchantReturnPolicy?.applicableCountry).toBe("US");
-    expect(product?.offers?.hasMerchantReturnPolicy?.returnPolicyCategory).toBe(
-      "https://schema.org/MerchantReturnNotPermitted"
-    );
-
     const ukLogistics = buildProductOfferLogisticsFields({ currency: "GBP", countryCode: "UK" });
     expect(ukLogistics.shippingDetails.shippingDestination.addressCountry).toBe("GB");
     expect(ukLogistics.hasMerchantReturnPolicy.applicableCountry).toBe("GB");
@@ -260,14 +270,14 @@ describe("SEO & Structured Schema Helpers", () => {
     const leakCheck = leakAudit.checks.find((c) => c.check === "Zero foreign currency leaks (targetGeo)");
     expect(leakCheck?.status).toBe("FAIL");
     const leakGate = evaluatePublishQualityGate(leakAudit, {
-      total: 98,
-      wordCount: 9500,
+      total: 92,
+      wordCount: 2500,
       wordFloorOk: true,
-      eeat: 25,
-      ymyl: 20,
-      aeo: 20,
-      geo: 20,
-      seo: 13,
+      eeat: 23,
+      ymyl: 18,
+      aeo: 18,
+      geo: 18,
+      seo: 15,
       reviewerSignedOff: true,
       readyToPublish: true,
       flags: [],

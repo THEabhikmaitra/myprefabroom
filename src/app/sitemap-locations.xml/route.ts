@@ -5,7 +5,6 @@ import { getPublicSiteSeoConfig } from "@/lib/seoEngine/siteConfigReader";
 import { listPublishedGuideSummaries } from "@/lib/seoEngine/guideReader";
 import { GLOBAL_CITY_HUBS } from "@/lib/seoEngine/regionalHubs";
 import {
-  CORE_SEO_COUNTRIES,
   countLocationGuideMatches,
   doesVendorServeCityDirectly,
   isLocationIndexReady,
@@ -32,7 +31,7 @@ function escXml(s: string): string {
 async function buildLocationsSitemapXml(): Promise<string> {
   const cfg = await getPublicSiteSeoConfig();
   const baseUrl = cfg.siteUrl;
-  const today = new Date().toISOString().split("T")[0];
+  const stableRevision = "2026-12-05";
 
   const [cachedCities, approvedVendors, guideSummaries] = await Promise.all([
     prisma.geoZoneCache
@@ -104,7 +103,7 @@ async function buildLocationsSitemapXml(): Promise<string> {
     const hasCurated = curatedStateKeys.has(`${cc}:${iso}`) || curatedStateKeys.has(`${cc}:${stateSlug}`);
     const hasVendor = vendorStateKeys.has(`${cc}:${iso}`);
 
-    let includeState = CORE_SEO_COUNTRIES.has(cc) || hasCurated || hasVendor;
+    let includeState = hasCurated || hasVendor;
     if (!includeState) {
       const country = getCountryMemo(cc);
       const counts = countLocationGuideMatches(
@@ -178,7 +177,7 @@ async function buildLocationsSitemapXml(): Promise<string> {
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${Array.from(urlSet)
   .map(
-    (u) => `  <url><loc>${escXml(u)}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.65</priority></url>`
+    (u) => `  <url><loc>${escXml(u)}</loc><lastmod>${stableRevision}</lastmod><changefreq>weekly</changefreq><priority>0.65</priority></url>`
   )
   .join("\n")}
 </urlset>`;

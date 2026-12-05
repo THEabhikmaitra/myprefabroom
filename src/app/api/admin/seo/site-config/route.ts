@@ -76,6 +76,22 @@ export async function POST(req: NextRequest) {
       typeof body.llmsSummaryNote === "string"
         ? body.llmsSummaryNote.trim()
         : existing?.llmsSummaryNote || "";
+    const nextGoogleExtended =
+      body.googleExtendedPolicy === "disallow"
+        ? "disallow"
+        : body.googleExtendedPolicy === "allow"
+        ? "allow"
+        : existing?.googleExtendedPolicy === "disallow"
+        ? "disallow"
+        : "allow";
+    const nextGoogleOther =
+      body.googleOtherPolicy === "allow"
+        ? "allow"
+        : body.googleOtherPolicy === "disallow"
+        ? "disallow"
+        : existing?.googleOtherPolicy === "allow"
+        ? "allow"
+        : "disallow";
 
     if (nextCustomSchema) {
       JSON.parse(nextCustomSchema); // throws if malformed JSON
@@ -106,6 +122,8 @@ export async function POST(req: NextRequest) {
         customGlobalSchemaJson: nextCustomSchema,
         indexNowKey: nextIndexNowKey,
         googleServiceAcctJson: nextGoogleJson,
+        googleExtendedPolicy: nextGoogleExtended,
+        googleOtherPolicy: nextGoogleOther,
         llmsSummaryNote: nextLlmsNote,
       },
       update: {
@@ -116,6 +134,8 @@ export async function POST(req: NextRequest) {
         customGlobalSchemaJson: nextCustomSchema,
         indexNowKey: nextIndexNowKey,
         googleServiceAcctJson: nextGoogleJson,
+        googleExtendedPolicy: nextGoogleExtended,
+        googleOtherPolicy: nextGoogleOther,
         llmsSummaryNote: nextLlmsNote,
       },
     });
@@ -128,6 +148,8 @@ export async function POST(req: NextRequest) {
       footerHtml: nextFooterHtml,
       customGlobalSchemaJson: nextCustomSchema,
       indexNowKey: nextIndexNowKey,
+      googleExtendedPolicy: nextGoogleExtended,
+      googleOtherPolicy: nextGoogleOther,
       llmsSummaryNote: nextLlmsNote,
     });
 

@@ -24,6 +24,8 @@ interface SiteSeoConfigState {
   footerHtml: string;
   customGlobalSchemaJson: string;
   indexNowKey: string;
+  googleExtendedPolicy: "allow" | "disallow";
+  googleOtherPolicy: "allow" | "disallow";
   llmsSummaryNote: string;
 }
 
@@ -43,8 +45,11 @@ export const AdminTechSeoPanel: React.FC<{
     footerHtml: "",
     customGlobalSchemaJson: "",
     indexNowKey: "",
+    googleExtendedPolicy: "allow",
+    googleOtherPolicy: "disallow",
     llmsSummaryNote: "",
   });
+  const [gscAiReport, setGscAiReport] = useState<any>(null);
 
   const [hasGoogleKey, setHasGoogleKey] = useState(false);
   const [googleEmail, setGoogleEmail] = useState<string | null>(null);
@@ -63,12 +68,14 @@ export const AdminTechSeoPanel: React.FC<{
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [cfgRes, logRes] = await Promise.all([
+      const [cfgRes, logRes, gscRes] = await Promise.all([
         fetch("/api/admin/seo/site-config", { cache: "no-store" }),
         fetch("/api/admin/seo/index-submit", { cache: "no-store" }),
+        fetch("/api/admin/seo/gsc-ai", { cache: "no-store" }),
       ]);
       const cfgData = await cfgRes.json();
       const logData = await logRes.json();
+      const gscData = await gscRes.json().catch(() => null);
 
       if (!cfgRes.ok) throw new Error(cfgData.error || "Failed to load Technical SEO config");
       if (cfgData.config) {
@@ -78,6 +85,7 @@ export const AdminTechSeoPanel: React.FC<{
       setHasGoogleKey(Boolean(cfgData.hasGoogleServiceAccount));
       setGoogleEmail(cfgData.googleServiceAccountEmail || null);
       setLogs(logData.logs || []);
+      if (gscRes.ok && gscData) setGscAiReport(gscData);
     } catch (err: any) {
       onNotify(`Tech SEO Load Error: ${err.message}`);
     } finally {
@@ -275,6 +283,40 @@ export const AdminTechSeoPanel: React.FC<{
               onChange={(e) => setCfg((p) => ({ ...p, llmsSummaryNote: e.target.value }))}
               className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-800"
             />
+          </div>
+        </div>
+
+        {/* Google Gen-AI Crawler Controls */}
+        <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              Google-Extended Policy (Gemini Training &amp; Non-Search Grounding)
+            </label>
+            <select
+              value={cfg.googleExtendedPolicy}
+              onChange={(e) =>
+                setCfg((p) => ({ ...p, googleExtendedPolicy: e.target.value as "allow" | "disallow" }))
+              }
+              className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 font-semibold"
+            >
+              <option value="allow">Allow (Gemini + external AI grounding enabled)</option>
+              <option value="disallow">Disallow (Restrict model training; keep Search enabled)</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] font-bold text-slate-700 mb-1">
+              GoogleOther Policy (Non-Search R&amp;D Crawling)
+            </label>
+            <select
+              value={cfg.googleOtherPolicy}
+              onChange={(e) =>
+                setCfg((p) => ({ ...p, googleOtherPolicy: e.target.value as "allow" | "disallow" }))
+              }
+              className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 font-semibold"
+            >
+              <option value="disallow">Disallow (Recommended — reserve crawl budget for Search)</option>
+              <option value="allow">Allow</option>
+            </select>
           </div>
         </div>
 
@@ -657,6 +699,108 @@ export const AdminTechSeoPanel: React.FC<{
           </div>
         )}
       </div>
+
+      {/* 4. Google Gen-AI Controls & Search Console Attribution Tracker */}
+      {gscAiReport && (
+        <div className="p-5 rounded-3xl bg-white border border-slate-200 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center space-x-2">
+              <ShieldCheck className="w-5 h-5 text-emerald-700" />
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">
+                  Google Search Gen-AI Controls &amp; Search Console Attribution Tracker
+                </h2>
+                <p className="text-[11px] text-slate-600">
+                  Tracks Search Gen-AI readiness, snippet controls, IPTC AI tags, synonym 301 consolidation, and Search Console reporting.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2 text-[11px] font-bold">
+              <a
+                href={gscAiReport.searchConsoleLinks?.performanceReport}
+                target="_blank"
+                rel="noreferrer"
+                className="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-900 inline-flex items-center gap-1"
+              >
+                <span>GSC Gen-AI Performance</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+              <a
+                href={gscAiReport.searchConsoleLinks?.crawlStats}
+                target="_blank"
+                rel="noreferrer"
+                className="px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-300 text-slate-800 inline-flex items-center gap-1"
+              >
+                <span>Crawl Stats</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+              <a
+                href={gscAiReport.searchConsoleLinks?.removals}
+                target="_blank"
+                rel="noreferrer"
+                className="px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-300 text-slate-800 inline-flex items-center gap-1"
+              >
+                <span>Removals</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+              <div className="text-[10px] text-slate-600">Canonical Guides</div>
+              <div className="text-lg font-extrabold text-slate-900">{gscAiReport.controls?.canonicalGuidesCount}</div>
+            </div>
+            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+              <div className="text-[10px] text-slate-600">301 Synonym Merges</div>
+              <div className="text-lg font-extrabold text-emerald-800">{gscAiReport.controls?.consolidatedRedirectCount}</div>
+            </div>
+            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+              <div className="text-[10px] text-slate-600">Google-Extended</div>
+              <div className="text-lg font-mono font-bold text-cyan-900 uppercase">{gscAiReport.controls?.googleExtendedPolicy}</div>
+            </div>
+            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+              <div className="text-[10px] text-slate-600">GoogleOther</div>
+              <div className="text-lg font-mono font-bold text-slate-800 uppercase">{gscAiReport.controls?.googleOtherPolicy}</div>
+            </div>
+            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+              <div className="text-[10px] text-slate-600">Author Profiles</div>
+              <div className="text-lg font-extrabold text-emerald-800">{gscAiReport.controls?.authorProfilesCount}</div>
+            </div>
+          </div>
+
+          {gscAiReport.gsc?.connected && Array.isArray(gscAiReport.gsc.rows) && gscAiReport.gsc.rows.length > 0 ? (
+            <div className="overflow-x-auto rounded-2xl border border-slate-200">
+              <table className="w-full text-left text-[11px]">
+                <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                  <tr>
+                    <th className="p-2">Top Query ({gscAiReport.gsc.note})</th>
+                    <th className="p-2">Clicks</th>
+                    <th className="p-2">Impr</th>
+                    <th className="p-2">CTR%</th>
+                    <th className="p-2">Pos</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {gscAiReport.gsc.rows.map((r: any, i: number) => (
+                    <tr key={i}>
+                      <td className="p-2 font-mono text-slate-900">{r.query}</td>
+                      <td className="p-2 font-mono">{r.clicks}</td>
+                      <td className="p-2 font-mono">{r.impressions}</td>
+                      <td className="p-2 font-mono">{r.ctr}%</td>
+                      <td className="p-2 font-mono">{r.position}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-700 font-mono">
+              GSC Live API: {gscAiReport.gsc?.note} (add Service Account with Search Console Read permission to stream 28d queries here; interactive Gen-AI Appearance links remain active above).
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

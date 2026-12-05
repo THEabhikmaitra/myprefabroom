@@ -3,43 +3,51 @@ import { prisma } from "@/lib/prisma";
 import { listPublishedGuideSummaries } from "@/lib/seoEngine/guideReader";
 import { getPublicSiteSeoConfig } from "@/lib/seoEngine/siteConfigReader";
 import { GLOBAL_CITY_HUBS } from "@/lib/seoEngine/regionalHubs";
-import { CORE_SEO_COUNTRIES, matchLocationGuides } from "@/lib/seoEngine/locationBlogMatcher";
+import { matchLocationGuides } from "@/lib/seoEngine/locationBlogMatcher";
 import { getAllCountries } from "@/lib/geo/worldGeo";
 import { ROOM_PRESETS } from "@/lib/roomPresets";
 import { listPublicMakers } from "@/lib/vendors/publicMakerReader";
 import { resolveValidPreviewImage } from "@/lib/previewImageResolver";
+import { AUTHOR_PROFILES } from "@/lib/seoEngine/authorsCatalog";
 
 export const dynamic = "force-dynamic";
+
+const SITE_REVISION_DATE = new Date("2026-12-05T00:00:00Z");
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const cfg = await getPublicSiteSeoConfig();
   const baseUrl = cfg.siteUrl;
-  const now = new Date();
 
   const staticRoutes: MetadataRoute.Sitemap = [
-    { url: `${baseUrl}/`, lastModified: now, changeFrequency: "weekly", priority: 1.0 },
-    { url: `${baseUrl}/guides`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
-    { url: `${baseUrl}/floorplans`, lastModified: now, changeFrequency: "weekly", priority: 0.9 },
-    { url: `${baseUrl}/calculators`, lastModified: now, changeFrequency: "weekly", priority: 0.85 },
-    { url: `${baseUrl}/calculators/prefab-cost`, lastModified: now, changeFrequency: "weekly", priority: 0.85 },
-    { url: `${baseUrl}/calculators/crane-delivery`, lastModified: now, changeFrequency: "weekly", priority: 0.85 },
-    { url: `${baseUrl}/calculators/solar-insulation`, lastModified: now, changeFrequency: "weekly", priority: 0.85 },
-    { url: `${baseUrl}/makers`, lastModified: now, changeFrequency: "weekly", priority: 0.85 },
-    { url: `${baseUrl}/partners`, lastModified: now, changeFrequency: "weekly", priority: 0.85 },
-    { url: `${baseUrl}/prefab-rooms`, lastModified: now, changeFrequency: "weekly", priority: 0.9 },
-    { url: `${baseUrl}/designs`, lastModified: now, changeFrequency: "daily", priority: 0.85 },
-    { url: `${baseUrl}/vendor`, lastModified: now, changeFrequency: "weekly", priority: 0.7 },
-    { url: `${baseUrl}/about`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
-    { url: `${baseUrl}/privacy`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
-    { url: `${baseUrl}/terms`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
-    { url: `${baseUrl}/contact`, lastModified: now, changeFrequency: "monthly", priority: 0.4 },
-    { url: `${baseUrl}/llms.txt`, lastModified: now, changeFrequency: "daily", priority: 0.5 },
-    { url: `${baseUrl}/feed.xml`, lastModified: now, changeFrequency: "daily", priority: 0.5 },
+    { url: `${baseUrl}/`, lastModified: SITE_REVISION_DATE, changeFrequency: "weekly", priority: 1.0 },
+    { url: `${baseUrl}/guides`, lastModified: SITE_REVISION_DATE, changeFrequency: "daily", priority: 0.9 },
+    { url: `${baseUrl}/floorplans`, lastModified: SITE_REVISION_DATE, changeFrequency: "weekly", priority: 0.9 },
+    { url: `${baseUrl}/calculators`, lastModified: SITE_REVISION_DATE, changeFrequency: "weekly", priority: 0.85 },
+    { url: `${baseUrl}/calculators/prefab-cost`, lastModified: SITE_REVISION_DATE, changeFrequency: "weekly", priority: 0.85 },
+    { url: `${baseUrl}/calculators/crane-delivery`, lastModified: SITE_REVISION_DATE, changeFrequency: "weekly", priority: 0.85 },
+    { url: `${baseUrl}/calculators/solar-insulation`, lastModified: SITE_REVISION_DATE, changeFrequency: "weekly", priority: 0.85 },
+    { url: `${baseUrl}/makers`, lastModified: SITE_REVISION_DATE, changeFrequency: "weekly", priority: 0.85 },
+    { url: `${baseUrl}/partners`, lastModified: SITE_REVISION_DATE, changeFrequency: "weekly", priority: 0.85 },
+    { url: `${baseUrl}/prefab-rooms`, lastModified: SITE_REVISION_DATE, changeFrequency: "weekly", priority: 0.9 },
+    { url: `${baseUrl}/designs`, lastModified: SITE_REVISION_DATE, changeFrequency: "daily", priority: 0.85 },
+    { url: `${baseUrl}/authors`, lastModified: SITE_REVISION_DATE, changeFrequency: "monthly", priority: 0.6 },
+    ...AUTHOR_PROFILES.map((a) => ({
+      url: `${baseUrl}/authors/${a.slug}`,
+      lastModified: SITE_REVISION_DATE,
+      changeFrequency: "monthly" as const,
+      priority: 0.5,
+    })),
+    { url: `${baseUrl}/vendor`, lastModified: SITE_REVISION_DATE, changeFrequency: "weekly", priority: 0.7 },
+    { url: `${baseUrl}/about`, lastModified: SITE_REVISION_DATE, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${baseUrl}/privacy`, lastModified: new Date("2026-11-01T00:00:00Z"), changeFrequency: "yearly", priority: 0.3 },
+    { url: `${baseUrl}/terms`, lastModified: SITE_REVISION_DATE, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${baseUrl}/contact`, lastModified: new Date("2026-11-01T00:00:00Z"), changeFrequency: "monthly", priority: 0.4 },
+    { url: `${baseUrl}/feed.xml`, lastModified: SITE_REVISION_DATE, changeFrequency: "daily", priority: 0.5 },
   ];
 
   const guideRegionRoutes: MetadataRoute.Sitemap = ["global", "us", "uk", "au", "in"].map((geo) => ({
     url: `${baseUrl}/guides/region/${geo}`,
-    lastModified: now,
+    lastModified: SITE_REVISION_DATE,
     changeFrequency: "weekly",
     priority: 0.8,
   }));
@@ -60,7 +68,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ]);
 
   const presetMap = new Map<string, Date>();
-  for (const p of ROOM_PRESETS) presetMap.set(p.id, now);
+  for (const p of ROOM_PRESETS) presetMap.set(p.id, SITE_REVISION_DATE);
   for (const r of activePresetRows) presetMap.set(r.code, r.updatedAt);
 
   const floorplanRoutes: MetadataRoute.Sitemap = Array.from(presetMap.entries()).map(([code, updated]) => ({
@@ -73,7 +81,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const makerRoutes: MetadataRoute.Sitemap = publicMakers.map((m) => ({
     url: `${baseUrl}/makers/${encodeURIComponent(m.slug)}`,
-    lastModified: now,
+    lastModified: SITE_REVISION_DATE,
     changeFrequency: "weekly",
     priority: 0.75,
   }));
@@ -84,7 +92,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const countryRoutes: MetadataRoute.Sitemap = getAllCountries()
     .filter((c) => {
       const cc = c.code.toUpperCase();
-      if (CORE_SEO_COUNTRIES.has(cc) || curatedCountries.has(cc) || vendorCountries.has(cc)) return true;
+      if (curatedCountries.has(cc) || vendorCountries.has(cc)) return true;
       const m = matchLocationGuides(
         { countryCode: cc, countryName: c.name, stateName: "", stateSlug: "", cityName: "", citySlug: "" },
         guides
@@ -93,21 +101,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })
     .map((c) => ({
       url: `${baseUrl}/prefab-rooms/${c.code.toLowerCase()}`,
-      lastModified: now,
+      lastModified: SITE_REVISION_DATE,
       changeFrequency: "weekly",
       priority: 0.75,
     }));
 
   const cityRoutes: MetadataRoute.Sitemap = GLOBAL_CITY_HUBS.map((hub) => ({
     url: `${baseUrl}/prefab-rooms/${hub.slug}`,
-    lastModified: now,
+    lastModified: SITE_REVISION_DATE,
     changeFrequency: "weekly",
     priority: 0.8,
   }));
 
   const guideRoutes: MetadataRoute.Sitemap = guides.map((g) => ({
     url: `${baseUrl}/guides/${g.slug}`,
-    lastModified: new Date(g.pushedLiveAt || g.reviewedAt || now),
+    lastModified: new Date(g.pushedLiveAt || g.reviewedAt || SITE_REVISION_DATE),
     changeFrequency: "weekly",
     priority: 0.85,
     images: [`${baseUrl}/guides/${g.slug}/opengraph-image`],

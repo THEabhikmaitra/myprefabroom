@@ -350,6 +350,8 @@ model SiteSeoConfig {
   customGlobalSchemaJson String   @default("")
   indexNowKey            String   @default("8c4f1d9b3a724e6c9a15d0b4f82e7a31")
   googleServiceAcctJson  String   @default("")
+  googleExtendedPolicy   String   @default("allow") // allow | disallow
+  googleOtherPolicy      String   @default("disallow") // allow | disallow
   llmsSummaryNote        String   @default("Interactive 3D modular prefab room configurator, real turnkey pricing engine, crane & flat-pack logistics calculator, and E-E-A-T buyer guides.")
   updatedAt              DateTime @updatedAt
 }

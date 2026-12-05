@@ -36,7 +36,7 @@ export function buildProductReviewFields(ctx: ProductReviewContext): ProductRevi
   );
   const reviewCount = allRatings.length;
 
-  const publishedDate = (ctx.datePublished || new Date().toISOString()).slice(0, 10);
+  const publishedDate = (ctx.datePublished || "2026-12-02").slice(0, 10);
   const authorName = (ctx.reviewerName || "Dr. Priya Nair").trim();
 
   return {

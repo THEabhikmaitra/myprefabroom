@@ -1,3 +1,5 @@
+import { CONSOLIDATED_GUIDE_REDIRECTS } from "./src/lib/seoEngine/guideRedirectsData.mjs";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: false, // Preserve 3D WebGL context
@@ -9,6 +11,13 @@ const nextConfig = {
   },
   experimental: {
     serverComponentsExternalPackages: ["@prisma/client", "bcryptjs"],
+  },
+  async redirects() {
+    return Object.entries(CONSOLIDATED_GUIDE_REDIRECTS).map(([fromSlug, toSlug]) => ({
+      source: `/guides/${fromSlug}`,
+      destination: `/guides/${toSlug}`,
+      permanent: true,
+    }));
   },
   async rewrites() {
     return [

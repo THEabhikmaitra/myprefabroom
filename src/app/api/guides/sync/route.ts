@@ -7,6 +7,7 @@ import { verifyHmacSignature } from "@/lib/adminSync";
 import { countWords, scoreSeoPost } from "@/lib/seoEngine/complianceScorer";
 import { getGuidesStorageDir } from "@/lib/seoEngine/guideReader";
 import { auditSeoPostQuality, evaluatePublishQualityGate } from "@/lib/seoEngine/qualityAuditor";
+import { resolveConsolidatedGuideTarget } from "@/lib/seoEngine/guideConsolidation";
 
 export async function POST(req: NextRequest) {
   try {
@@ -27,6 +28,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const consolidatedTarget = resolveConsolidatedGuideTarget(cleanSlug);
+    if (bundle.status === "CONSOLIDATED" || consolidatedTarget) {
+      await prisma.seoPost.updateMany({
+        where: { slug: cleanSlug },
+        data: { status: "CONSOLIDATED" },
+      });
+      return NextResponse.json({
+        success: true,
+        slug: cleanSlug,
+        status: "CONSOLIDATED",
+        redirectTo: consolidatedTarget ? `/guides/${consolidatedTarget}` : null,
+      });
+    }
+
     const sections = Array.isArray(bundle.sections) ? bundle.sections : [];
     const faqs = Array.isArray(bundle.faqs) ? bundle.faqs : [];
     const serverWordCount = countWords(
@@ -37,10 +52,10 @@ export async function POST(req: NextRequest) {
       ].join("\n\n")
     );
 
-    if (serverWordCount < 5000 || !String(bundle.reviewerName || "").trim()) {
+    if (serverWordCount < 1500 || !String(bundle.reviewerName || "").trim()) {
       return NextResponse.json(
         {
-          error: `Rejected: HITL requires >= 5,000 verified words (got ${serverWordCount}) & signed reviewerName.`,
+          error: `Rejected: HITL requires >= 1,500 verified words (got ${serverWordCount}) & signed human reviewerName.`,
         },
         { status: 400 }
       );

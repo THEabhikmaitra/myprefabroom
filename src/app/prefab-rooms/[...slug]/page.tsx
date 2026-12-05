@@ -106,7 +106,6 @@ const evaluateCitySeoContext = cache(async (pathKey: string) => {
 
 async function isCountryIndexReady(countryCode: string, countryName: string): Promise<boolean> {
   const cc = countryCode.toUpperCase();
-  if (CORE_SEO_COUNTRIES.has(cc)) return true;
   if (GLOBAL_CITY_HUBS.some((h) => h.country.toUpperCase() === cc)) return true;
   const [vendors, guides] = await Promise.all([loadApprovedVendorsCached(), loadGuideSummariesCached()]);
   if (vendors.some((v) => String(v.countryCode || "").toUpperCase() === cc)) return true;
@@ -125,7 +124,6 @@ async function isStateIndexReady(
   stateSlug: string
 ): Promise<boolean> {
   const cc = countryCode.toUpperCase();
-  if (CORE_SEO_COUNTRIES.has(cc)) return true;
   if (
     GLOBAL_CITY_HUBS.some(
       (h) =>

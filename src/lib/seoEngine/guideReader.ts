@@ -13,16 +13,12 @@ import {
   SeoVendorSnapshot,
 } from "./types";
 import {
-  buildProductOfferLogisticsFields,
-  buildProductReviewFields,
-} from "./productReviewSchema";
-import { resolveHubForVendor, toPostalAddress } from "./regionalHubs";
-import {
-  formatGeoAmount,
   formatLocalizedCatalogInr,
   getGeoMarketProfile,
-  localizeCatalogAmount,
 } from "./geoPricing";
+import { resolveHubForVendor, toPostalAddress } from "./regionalHubs";
+import { getAuthorUrl } from "./authorsCatalog";
+import { isConsolidatedGuideSlug } from "./guideConsolidation";
 
 const GUIDES_DIR = path.join(process.cwd(), "src", "content", "guides");
 
@@ -66,7 +62,7 @@ export function buildSchemaJsonLd(bundle: {
 }): Record<string, any> {
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://myprefabroom.com").replace(/\/$/, "");
   const pageUrl = `${siteUrl}/guides/${bundle.slug}`;
-  const dateIso = bundle.updatedAt || new Date().toISOString();
+  const dateIso = bundle.updatedAt || bundle.reviewedAt || "2026-12-02T00:00:00.000Z";
   const fallbackOgUrl = `${siteUrl}/og-prefab-studio.png`;
 
   const imageObjects: Record<string, any>[] =
@@ -121,10 +117,10 @@ export function buildSchemaJsonLd(bundle: {
     image: imageObjects,
     author: {
       "@type": "Person",
-      "@id": `${siteUrl}#author-arjun-mehta`,
+      "@id": `${siteUrl}#author-${bundle.authorName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
       name: bundle.authorName,
       jobTitle: bundle.authorRole,
-      url: `${siteUrl}/about`,
+      url: getAuthorUrl(bundle.authorName, siteUrl),
     },
     publisher: { "@id": `${siteUrl}#organization` },
   };
@@ -132,32 +128,37 @@ export function buildSchemaJsonLd(bundle: {
   if (bundle.reviewerName) {
     articleNode.reviewedBy = {
       "@type": "Person",
-      "@id": `${siteUrl}#reviewer-dr-priya-nair`,
+      "@id": `${siteUrl}#reviewer-${bundle.reviewerName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
       name: bundle.reviewerName,
       description: bundle.reviewerCreds || "Structural & Modular Building Reviewer",
-      url: `${siteUrl}/about`,
+      url: getAuthorUrl(bundle.reviewerName, siteUrl),
     };
   }
 
   if (bundle.citations && bundle.citations.length > 0) {
-    articleNode.citation = bundle.citations
-      .map((c) => c.reference)
-      .filter((r) => typeof r === "string" && r.startsWith("http"));
+    articleNode.citation = Array.from(
+      new Set(
+        bundle.citations
+          .map((c) => c.reference)
+          .filter((r) => typeof r === "string" && r.startsWith("http"))
+      )
+    );
   }
 
-  const market = getGeoMarketProfile(bundle.targetGeo);
-
-  // Regional LocalBusiness mentions w/ full country-matched PostalAddress & telephone (outside Carousel ItemList)
-  if (bundle.vendors && bundle.vendors.length > 0) {
-    articleNode.mentions = bundle.vendors.map((v, idx) => {
+  // Only emit LocalBusiness entities for genuine approved database workshops (never benchmark placeholders)
+  const verifiedRealVendors = (bundle.vendors || []).filter(
+    (v) => v.vendorId && !String(v.vendorId).startsWith("benchmark-")
+  );
+  if (verifiedRealVendors.length > 0) {
+    articleNode.mentions = verifiedRealVendors.map((v, idx) => {
       const hub = resolveHubForVendor(v.city, idx, bundle.targetGeo);
       const entryRateLabel = formatLocalizedCatalogInr(v.cabin20PriceInr || 245000, bundle.targetGeo);
       return {
         "@type": "LocalBusiness",
         "@id": `${pageUrl}#provider-${idx + 1}`,
         name: v.companyName,
-        url: `${siteUrl}/vendor?hub=${encodeURIComponent(hub.slug)}#${idx + 1}`,
-        image: `${siteUrl}/og-prefab-studio.png?hub=${encodeURIComponent(hub.slug)}`,
+        url: `${siteUrl}/makers`,
+        image: `${siteUrl}/og-prefab-studio.png`,
         telephone: (v.phone && v.phone.trim()) || hub.telephone,
         priceRange: `${entryRateLabel}+`,
         address: toPostalAddress(hub),
@@ -174,60 +175,6 @@ export function buildSchemaJsonLd(bundle: {
       url: `${pageUrl}#${sec.id}`,
     }));
   }
-
-  // Grounded Product + AggregateOffer + Review + AggregateRating using localized pricing & engineering audit
-  const vendorPrices = (bundle.vendors || [])
-    .flatMap((v) => [v.cabin20PriceInr, v.cabin40PriceInr])
-    .filter((n) => typeof n === "number" && n > 0)
-    .map((n) => localizeCatalogAmount(n, bundle.targetGeo));
-  const fallbackLow = localizeCatalogAmount(245000, bundle.targetGeo);
-  const fallbackHigh = localizeCatalogAmount(440000, bundle.targetGeo);
-  const lowPrice = vendorPrices.length > 0 ? Math.min(...vendorPrices) : fallbackLow;
-  const highPrice = vendorPrices.length > 0 ? Math.max(...vendorPrices) : fallbackHigh;
-  const realVendorRatings = (bundle.vendors || [])
-    .filter((v) => v.vendorId && !v.vendorId.startsWith("benchmark-"))
-    .map((v) => (typeof v.rating === "number" ? v.rating : 4.5));
-
-  const productName = `Configurable Modular Prefab Room (${bundle.keyword})`;
-  const productReview = buildProductReviewFields({
-    productName,
-    reviewerName: bundle.reviewerName || "Dr. Priya Nair",
-    reviewerRole: bundle.reviewerCreds || "Structural & Modular Building Reviewer",
-    reviewerUrl: `${siteUrl}/about`,
-    datePublished: bundle.reviewedAt || dateIso,
-    reviewBody: `Technical structural, thermal R-value, crane access, and turnkey cost verification for ${bundle.keyword} (${formatGeoAmount(lowPrice, bundle.targetGeo)}–${formatGeoAmount(highPrice, bundle.targetGeo)}${realVendorRatings.length ? `, across ${realVendorRatings.length} approved manufacturer(s)` : ""}).`,
-    vendorRatings: realVendorRatings,
-  });
-
-  const productNode: Record<string, any> = {
-    "@type": "Product",
-    "@id": `${pageUrl}#product`,
-    name: productName,
-    description: bundle.metaDesc,
-    image: primaryImageUrls,
-    sku: `MPR-${bundle.slug.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 24)}`,
-    category: "Modular Prefabricated Rooms & Backyard Pods",
-    brand: {
-      "@type": "Brand",
-      name: "MyPrefabRoom",
-    },
-    offers: {
-      "@type": "AggregateOffer",
-      priceCurrency: market.currency,
-      lowPrice,
-      highPrice,
-      offerCount: Math.max(1, bundle.vendors?.length || 1),
-      availability: "https://schema.org/InStock",
-      url: siteUrl,
-      ...buildProductOfferLogisticsFields({
-        currency: market.currency,
-        countryCode: bundle.targetGeo,
-        shippingCost: Math.round(lowPrice * 0.06),
-      }),
-    },
-    review: productReview.review,
-    aggregateRating: productReview.aggregateRating,
-  };
 
   // HowTo workflow synthesized cleanly from guide sections or 5-step engineering workflow
   const rawSteps = (bundle.sections || []).slice(0, 6);
@@ -273,7 +220,6 @@ export function buildSchemaJsonLd(bundle: {
     webPageNode,
     imageObjects[0],
     articleNode,
-    productNode,
     howToNode,
     {
       "@type": "BreadcrumbList",
@@ -335,7 +281,7 @@ export function buildSchemaJsonLd(bundle: {
       embedUrl:
         bundle.video?.embedUrl ||
         (bundle.linkedPresetCode
-          ? `${siteUrl}/?preset=${encodeURIComponent(bundle.linkedPresetCode)}&replay=1`
+          ? `${siteUrl}/embed/floorplan/${encodeURIComponent(bundle.linkedPresetCode)}`
           : `${siteUrl}/guides/${bundle.slug}#video`),
     });
   }
@@ -346,11 +292,50 @@ export function buildSchemaJsonLd(bundle: {
   };
 }
 
+function sanitizeLegacyBundleContent(
+  sections: SeoSectionBlock[],
+  citations: SeoCitation[],
+  contentMarkdown: string
+): {
+  sections: SeoSectionBlock[];
+  citations: SeoCitation[];
+  contentMarkdown: string;
+} {
+  const cleanedSections = sections.filter(
+    (s) => !/^Deep Engineering Appendix \d+:/i.test(String(s?.heading || ""))
+  );
+  const effectiveSections = cleanedSections.length >= 6 ? cleanedSections : sections;
+
+  const seenRefs = new Set<string>();
+  const dedupedCitations = citations.filter((c) => {
+    const ref = String(c?.reference || "").trim().toLowerCase().replace(/\/+$/, "");
+    if (!ref || seenRefs.has(ref)) return false;
+    seenRefs.add(ref);
+    return true;
+  });
+
+  const finalMarkdown =
+    effectiveSections.length !== sections.length
+      ? effectiveSections.map((s) => `## ${s.heading}\n\n${s.markdown}`).join("\n\n")
+      : contentMarkdown;
+
+  return {
+    sections: effectiveSections,
+    citations: dedupedCitations,
+    contentMarkdown: finalMarkdown,
+  };
+}
+
 export function mapDbPostToBundle(row: any): GeneratedSeoBundle {
-  const sections = safeParse<SeoSectionBlock[]>(row.sectionsJson, []);
+  const rawSections = safeParse<SeoSectionBlock[]>(row.sectionsJson, []);
   const faqs = safeParse<SeoFaqItem[]>(row.faqJson, []);
   const keyStats = safeParse<SeoKeyStat[]>(row.keyStatsJson, []);
-  const citations = safeParse<SeoCitation[]>(row.citationsJson, []);
+  const rawCitations = safeParse<SeoCitation[]>(row.citationsJson, []);
+  const { sections, citations, contentMarkdown } = sanitizeLegacyBundleContent(
+    rawSections,
+    rawCitations,
+    row.contentMarkdown
+  );
   const vendors = safeParse<SeoVendorSnapshot[]>(row.vendorSnapshotJson, []);
   const guideImages = safeParse<SeoGuideImage[]>(row.guideImagesJson, []);
   const score = safeParse<SeoScoreBreakdown>(row.scoreJson, {
@@ -383,7 +368,7 @@ export function mapDbPostToBundle(row: any): GeneratedSeoBundle {
     status: row.status,
     tldrAnswer: row.tldrAnswer,
     sections,
-    contentMarkdown: row.contentMarkdown,
+    contentMarkdown,
     wordCount: row.wordCount,
     readingMinutes: row.readingMinutes,
     faqs,
@@ -428,8 +413,16 @@ export function mapDbPostToBundle(row: any): GeneratedSeoBundle {
 }
 
 function withFreshSchema(bundle: GeneratedSeoBundle): GeneratedSeoBundle {
+  const normalized = sanitizeLegacyBundleContent(
+    bundle.sections || [],
+    bundle.citations || [],
+    bundle.contentMarkdown || ""
+  );
   return {
     ...bundle,
+    sections: normalized.sections,
+    citations: normalized.citations,
+    contentMarkdown: normalized.contentMarkdown,
     schemaJsonLd: buildSchemaJsonLd({
       slug: bundle.slug,
       title: bundle.title,
@@ -442,10 +435,10 @@ function withFreshSchema(bundle: GeneratedSeoBundle): GeneratedSeoBundle {
       reviewerCreds: bundle.reviewerCreds || null,
       reviewedAt: bundle.reviewedAt || null,
       faqs: bundle.faqs || [],
-      sections: bundle.sections || [],
+      sections: normalized.sections,
       vendors: bundle.vendors || [],
       guideImages: bundle.guideImages || [],
-      citations: bundle.citations || [],
+      citations: normalized.citations,
       linkedPresetCode: bundle.linkedPresetCode || null,
       video: bundle.video || null,
       wordCount: bundle.wordCount,
@@ -607,7 +600,7 @@ export async function listPublishedGuideSummaries(geoFilter?: string): Promise<P
       // Graceful skip on static/edge read
     }
 
-    let items = Array.from(map.values());
+    let items = Array.from(map.values()).filter((g) => !isConsolidatedGuideSlug(g.slug));
     if (geoFilter && geoFilter !== "ALL") {
       items = items.filter((g) => g.targetGeo === geoFilter.toUpperCase());
     }
@@ -666,7 +659,7 @@ export async function listPublishedGuides(geoFilter?: string): Promise<Generated
       // Graceful skip on static/edge read
     }
 
-    let items = Array.from(map.values());
+    let items = Array.from(map.values()).filter((g) => !isConsolidatedGuideSlug(g.slug));
     if (geoFilter && geoFilter !== "ALL") {
       items = items.filter((g) => g.targetGeo === geoFilter.toUpperCase());
     }
@@ -691,7 +684,7 @@ export async function listPublishedGuides(geoFilter?: string): Promise<Generated
 
 export async function getPublishedGuideBySlug(slug: string): Promise<GeneratedSeoBundle | null> {
   const cleanSlug = slug.replace(/[^a-z0-9-]/gi, "").toLowerCase();
-  if (!cleanSlug) return null;
+  if (!cleanSlug || isConsolidatedGuideSlug(cleanSlug)) return null;
 
   const cached = _guideBySlugMemCache.get(cleanSlug);
   if (cached && cached.expiresAt > Date.now()) {

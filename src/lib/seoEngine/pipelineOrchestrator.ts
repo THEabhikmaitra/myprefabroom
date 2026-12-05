@@ -607,10 +607,10 @@ export async function generateFullSeoArticle(params: {
   const intent: SeoIntentType = params.intent || profile.inferredIntent || "COST";
   const clusterRole: SeoClusterRole = params.clusterRole || "PILLAR";
   const parentPillarSlug = params.parentPillarSlug || null;
-  const minWords = Math.max(5000, Number(params.minWords) || 8500);
+  const minWords = Math.max(1500, Number(params.minWords) || 2400);
   const slug = slugifySeo(params.slug || keyword) || `prefab-guide-${Date.now()}`;
-  const authorName = params.authorName || "Arjun Mehta";
-  const authorRole = params.authorRole || "Lead Modular Architecture & Cost Analyst";
+  const authorName = params.authorName || "MyPrefabRoom Editorial & Engineering Team";
+  const authorRole = params.authorRole || "AI-Assisted Engineering Research & Rate-Card Desk";
 
   const catalog = await loadGroundedCatalog(targetGeo);
   const market = getGeoMarketProfile(targetGeo);
@@ -721,38 +721,8 @@ Write 450-650 words in clean Markdown (H3s + concrete comparison bullets/tables 
     }
   );
 
-  // Build 100+ Localized Clustered AEO/GEO Questions
+  // Build Localized Clustered AEO/GEO Questions (no synthetic 8,500w appendix padding loop)
   const faqs = buildClusteredAeoFaqs(keyword, catalog, profile, targetGeo);
-
-  // Measure prose words only (excluding FAQs) with +450 buffer before humanization trims bloat
-  const countAuditProse = (s: string) =>
-    String(s || "")
-      .replace(/[#>*`|_\[\]()]/g, " ")
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean).length;
-
-  const getRunningProseWords = (secs: SeoSectionBlock[]) =>
-    countWords(tldrAnswer) +
-    secs.reduce((s, x) => s + countWords(x.heading) + x.wordCount, 0);
-
-  const requiredProseFloor = Math.max(minWords, 8500);
-  const preHumanizeTarget = requiredProseFloor + 450;
-
-  let appendixNum = 1;
-  while (getRunningProseWords(sections) < preHumanizeTarget && appendixNum <= 8) {
-    const appRes = await buildSupplementalSection({
-      index: appendixNum,
-      keyword,
-      targetGeo,
-      catalog,
-      llmConfig: params.llmConfig,
-      skipLlm: !isCloudLlm,
-    });
-    enginesUsed.add(appRes.engineUsed);
-    sections.push(appRes.section);
-    appendixNum++;
-  }
 
   let humanPass = await humanizeSectionsWithAi(sections, {
     keyword,
@@ -761,7 +731,7 @@ Write 450-650 words in clean Markdown (H3s + concrete comparison bullets/tables 
   sections.splice(0, sections.length, ...humanPass.sections);
   enginesUsed.add(`editorial:${humanPass.engineUsed}`);
 
-  let compiled = compileHumanizedPostFields({
+  const compiled = compileHumanizedPostFields({
     title,
     metaTitle,
     metaDesc,
@@ -774,49 +744,30 @@ Write 450-650 words in clean Markdown (H3s + concrete comparison bullets/tables 
     avgWarrantyYears: catalog.avgWarrantyYears,
   });
 
-  // Post-humanize safeguard so deterministic/LLM polish never pulls prose below Pillar 8,500 / Cluster 5,000 floor
-  while (
-    countAuditProse(`${compiled.tldrAnswer}\n\n${compiled.contentMarkdown}`) < requiredProseFloor &&
-    appendixNum <= 12
-  ) {
-    const appRes = await buildSupplementalSection({
-      index: appendixNum,
-      keyword,
-      targetGeo,
-      catalog,
-      llmConfig: { provider: "deterministic" },
-      skipLlm: true,
-    });
-    sections.push(appRes.section);
-    appendixNum++;
-    humanPass = await humanizeSectionsWithAi(sections, {
-      keyword,
-      llmConfig: { provider: "deterministic" },
-    });
-    sections.splice(0, sections.length, ...humanPass.sections);
-    compiled = compileHumanizedPostFields({
-      title,
-      metaTitle,
-      metaDesc,
-      tldrAnswer,
-      sections,
-      faqs,
-      keyStats: catalog.keyStats,
-      targetGeo,
-      vendorCount: catalog.vendors.length,
-      avgWarrantyYears: catalog.avgWarrantyYears,
-    });
-  }
+  const resolvedPresetCode = params.linkedPresetCode || profile.linkedPresetCode || "terrace-room";
+  const defaultGuideImages = [
+    {
+      url: `/floorplans/${encodeURIComponent(resolvedPresetCode)}/opengraph-image`,
+      alt: `${compiled.title} — 3D modular floorplan architectural specification`,
+      caption: `Interactive 3D Blueprint & Spec Sheet (${resolvedPresetCode})`,
+    },
+    {
+      url: `/guides/${encodeURIComponent(slug)}/opengraph-image`,
+      alt: `${compiled.title} engineering & cost guide visual summary`,
+      caption: `${market.countryLabel} Cost & Code Summary`,
+    },
+  ];
 
-  const defaultReviewerName = "Dr. Priya Nair";
-  const defaultReviewerCreds = "Licensed Structural & Modular Reviewer (PE)";
-  const defaultReviewedAt = new Date();
+  // Do NOT fabricate a human reviewer stamp automatically; require real HITL sign-off via Admin console.
+  const reviewerName: string | null = null;
+  const reviewerCreds: string | null = null;
+  const reviewedAt: Date | null = null;
 
   const ymylDisclaimer =
     `YMYL Engineering, Zoning & Financial Disclaimer: Costs (${market.currency}), thermal metrics, municipal permit summaries (${market.permitBody}), and financing estimates on MyPrefabRoom are informational benchmarks audited against partner rate cards and public codes. Structural load engineering, concrete slab piers, utility trenching, municipal approvals, and financing commitments must be reviewed and signed off by licensed local civil engineers, electricians, and qualified financial/tax advisors prior to construction.`;
 
   const sponsorshipDisclosure =
-    "Editorial & Ranking Disclosure: Manufacturers are evaluated objectively across warranty length, verified physical workshop city, flat-pack assembly, refurbishment inventory, and rate card transparency. Partners running active sponsored promotional bids are explicitly labeled 'Sponsored Partner' and cannot override safety disclosures or verified rate math.";
+    "Editorial & AI Workflow Disclosure: Drafted with AI-assisted editorial structuring strictly grounded against MyPrefabRoom's manufacturer rate-card tables and public building code citations; requires human engineering sign-off before live publication. Partners running active sponsored promotional bids are explicitly labeled 'Sponsored Partner' and cannot override safety disclosures or verified rate math.";
 
   const finalScore = scoreSeoPost({
     title: compiled.title,
@@ -833,22 +784,26 @@ Write 450-650 words in clean Markdown (H3s + concrete comparison bullets/tables 
     ymylDisclaimer,
     sponsorshipDisclosure,
     authorName,
-    reviewerName: defaultReviewerName,
+    reviewerName,
   });
 
-  const readingMinutes = Math.max(20, Math.round(finalScore.wordCount / 220));
+  const readingMinutes = Math.max(8, Math.round(finalScore.wordCount / 220));
   const schema = buildSchemaJsonLd({
     slug,
     title: compiled.title,
     metaDesc: compiled.metaDesc,
     keyword,
+    targetGeo,
     authorName,
     authorRole,
-    reviewerName: defaultReviewerName,
-    reviewerCreds: defaultReviewerCreds,
-    reviewedAt: defaultReviewedAt.toISOString(),
+    reviewerName,
+    reviewerCreds,
+    reviewedAt: null,
     faqs: compiled.faqs,
+    guideImages: defaultGuideImages,
+    citations: catalog.authoritativeCitations,
     vendors: catalog.vendors,
+    linkedPresetCode: resolvedPresetCode,
     wordCount: finalScore.wordCount,
   });
 
@@ -873,16 +828,17 @@ Write 450-650 words in clean Markdown (H3s + concrete comparison bullets/tables 
       keyStatsJson: JSON.stringify(compiled.keyStats),
       citationsJson: JSON.stringify(catalog.authoritativeCitations),
       vendorSnapshotJson: JSON.stringify(catalog.vendors),
+      guideImagesJson: JSON.stringify(defaultGuideImages),
       ymylDisclaimer,
       sponsorshipDisclosure,
       priceVerifiedDate: catalog.verifiedDate,
       authorName,
       authorRole,
-      reviewerName: defaultReviewerName,
-      reviewerCreds: defaultReviewerCreds,
-      reviewedAt: defaultReviewedAt,
+      reviewerName,
+      reviewerCreds,
+      reviewedAt,
       scoreJson: JSON.stringify(finalScore),
-      linkedPresetCode: params.linkedPresetCode || profile.linkedPresetCode || "terrace-room",
+      linkedPresetCode: resolvedPresetCode,
       pushTarget: JSON.stringify({ engines: Array.from(enginesUsed), sections: compiled.sections.length }),
     },
     create: {
@@ -905,16 +861,17 @@ Write 450-650 words in clean Markdown (H3s + concrete comparison bullets/tables 
       keyStatsJson: JSON.stringify(compiled.keyStats),
       citationsJson: JSON.stringify(catalog.authoritativeCitations),
       vendorSnapshotJson: JSON.stringify(catalog.vendors),
+      guideImagesJson: JSON.stringify(defaultGuideImages),
       ymylDisclaimer,
       sponsorshipDisclosure,
       priceVerifiedDate: catalog.verifiedDate,
       authorName,
       authorRole,
-      reviewerName: defaultReviewerName,
-      reviewerCreds: defaultReviewerCreds,
-      reviewedAt: defaultReviewedAt,
+      reviewerName,
+      reviewerCreds,
+      reviewedAt,
       scoreJson: JSON.stringify(finalScore),
-      linkedPresetCode: params.linkedPresetCode || profile.linkedPresetCode || "terrace-room",
+      linkedPresetCode: resolvedPresetCode,
       pushTarget: JSON.stringify({ engines: Array.from(enginesUsed), schemaGraphCount: schema["@graph"].length }),
     },
   });

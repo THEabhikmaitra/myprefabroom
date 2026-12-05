@@ -89,27 +89,30 @@ async function main(): Promise<void> {
     }
   }
 
+  const hitlReviewer = (process.env.HITL_REVIEWER_NAME || "").trim() || undefined;
+  const hitlCreds = (process.env.HITL_REVIEWER_CREDS || "").trim() || undefined;
+  let blockedHitlCount = 0;
+
   if (syncPending) {
-    const hitlRes = await autoPromoteHitlPostsToLive({
-      llmConfig: { provider: "auto" },
-      reviewerName: "Dr. Priya Nair",
-      reviewerCreds: "PE, Modular Structural Reviewer",
-      webhookUrl: liveSyncUrl || undefined,
-      pingIndexers: Boolean(liveSyncUrl),
-      pingGoogle: Boolean(liveSyncUrl),
-    });
-    if (hitlRes.normalizedQueueCount > 0) {
-      appendLog(`Normalized ${hitlRes.normalizedQueueCount} legacy PUBLISHED queue row(s) to DONE.`);
-    }
-    if (hitlRes.checked > 0) {
-      appendLog(
-        `Auto HITL promotion: checked=${hitlRes.checked}, promoted=${hitlRes.promoted.length}, blocked=${hitlRes.blocked.length}.`
-      );
-      for (const p of hitlRes.promoted) {
-        appendLog(`Promoted HITL -> live (${p.slug}): ${p.message}`);
+    if (!hitlReviewer) {
+      appendLog("AUTO_PROMOTE skipped: set HITL_REVIEWER_NAME explicitly for human sign-off.");
+    } else {
+      const hitlRes = await autoPromoteHitlPostsToLive({
+        llmConfig: { provider: "auto" },
+        reviewerName: hitlReviewer,
+        reviewerCreds: hitlCreds || "Modular Engineering Reviewer",
+        webhookUrl: liveSyncUrl || undefined,
+        pingIndexers: Boolean(liveSyncUrl),
+        pingGoogle: Boolean(liveSyncUrl),
+      });
+      blockedHitlCount = hitlRes.blocked.length;
+      if (hitlRes.normalizedQueueCount > 0) {
+        appendLog(`Normalized ${hitlRes.normalizedQueueCount} legacy PUBLISHED queue row(s) to DONE.`);
       }
-      for (const b of hitlRes.blocked) {
-        appendLog(`HITL promotion skipped (${b.slug}): ${b.reasons.join(" | ")}`);
+      if (hitlRes.checked > 0) {
+        appendLog(
+          `HITL promotion: checked=${hitlRes.checked}, promoted=${hitlRes.promoted.length}, blocked=${hitlRes.blocked.length}.`
+        );
       }
     }
 
@@ -139,9 +142,9 @@ async function main(): Promise<void> {
           appendLog(`Pending sync failed (${post.slug}): ${err?.message || err}`);
         }
       }
-      if (syncOnly && (syncFailures > 0 || hitlRes.blocked.length > 0)) {
+      if (syncOnly && (syncFailures > 0 || blockedHitlCount > 0)) {
         throw new Error(
-          `${syncFailures} pending guide sync(s) and ${hitlRes.blocked.length} HITL promotion(s) failed.`
+          `${syncFailures} pending guide sync(s) and ${blockedHitlCount} HITL promotion(s) failed.`
         );
       }
     }
@@ -185,14 +188,14 @@ async function main(): Promise<void> {
   }
 
   appendLog(
-    `Starting auto-publish for "${nextTopic.keyword}" (slug=${nextTopic.slug}, tier=${nextTopic.publishTier}, priority=${nextTopic.priority}, geo=${nextTopic.targetGeo}).`
+    `Starting pipeline for "${nextTopic.keyword}" (slug=${nextTopic.slug}, tier=${nextTopic.publishTier}, geo=${nextTopic.targetGeo}).`
   );
 
   const res = await executeAutoPipelineForTopic({
     topicRow: nextTopic,
-    minWords: 8500,
-    reviewerName: "Dr. Priya Nair",
-    reviewerCreds: "PE, Modular Structural Reviewer",
+    minWords: 2400,
+    reviewerName: hitlReviewer,
+    reviewerCreds: hitlCreds,
     llmConfig: { provider: "auto" },
     webhookUrl: liveSyncUrl || undefined,
     pingIndexers: Boolean(liveSyncUrl),
@@ -200,7 +203,7 @@ async function main(): Promise<void> {
   });
 
   appendLog(
-    `Published "${res.slug}" (${res.wordCount} words, score=${res.scoreTotal}/100, grade=${res.grade}, queue=DONE).`
+    `Processed "${res.slug}" (${res.wordCount} words, score=${res.scoreTotal}/100, grade=${res.grade}).`
   );
 }
 

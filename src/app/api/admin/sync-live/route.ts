@@ -51,6 +51,10 @@ async function applySiteSeoConfig(cfg: any): Promise<void> {
   const footerHtml = String(cfg.footerHtml || "");
   const customGlobalSchemaJson = String(cfg.customGlobalSchemaJson || "");
   const indexNowKey = String(cfg.indexNowKey || "8c4f1d9b3a724e6c9a15d0b4f82e7a31");
+  const googleExtendedPolicy: "allow" | "disallow" =
+    cfg.googleExtendedPolicy === "disallow" ? "disallow" : "allow";
+  const googleOtherPolicy: "allow" | "disallow" =
+    cfg.googleOtherPolicy === "allow" ? "allow" : "disallow";
   const llmsSummaryNote = String(cfg.llmsSummaryNote || "");
 
   const updateData: Record<string, any> = {
@@ -60,6 +64,8 @@ async function applySiteSeoConfig(cfg: any): Promise<void> {
     footerHtml,
     customGlobalSchemaJson,
     indexNowKey,
+    googleExtendedPolicy,
+    googleOtherPolicy,
     llmsSummaryNote,
   };
   if (typeof cfg.googleServiceAcctJson === "string") {
@@ -76,6 +82,8 @@ async function applySiteSeoConfig(cfg: any): Promise<void> {
       footerHtml,
       customGlobalSchemaJson,
       indexNowKey,
+      googleExtendedPolicy,
+      googleOtherPolicy,
       llmsSummaryNote,
       googleServiceAcctJson:
         typeof cfg.googleServiceAcctJson === "string" ? cfg.googleServiceAcctJson : "",
@@ -90,6 +98,8 @@ async function applySiteSeoConfig(cfg: any): Promise<void> {
     footerHtml,
     customGlobalSchemaJson,
     indexNowKey,
+    googleExtendedPolicy,
+    googleOtherPolicy,
     llmsSummaryNote,
   });
 

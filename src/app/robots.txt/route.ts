@@ -13,7 +13,6 @@ const AI_AND_ARCHIVE_BOTS = [
   "ClaudeBot",
   "Claude-Web",
   "anthropic-ai",
-  "Google-Extended",
   "Applebot",
   "Applebot-Extended",
   "Meta-ExternalAgent",
@@ -29,8 +28,12 @@ const ALLOWED_PUBLIC_PATHS = [
   "/",
   "/.well-known/ard.json",
   "/guides/",
+  "/authors/",
+  "/floorplans/",
   "/design/",
   "/designs",
+  "/makers/",
+  "/partners",
   "/prefab-rooms/",
   "/about",
   "/contact",
@@ -43,6 +46,8 @@ const ALLOWED_PUBLIC_PATHS = [
 export async function GET() {
   const cfg = await getPublicSiteSeoConfig();
   const baseUrl = cfg.siteUrl;
+  const googleExtendedAllowed = (cfg.googleExtendedPolicy ?? "allow") !== "disallow";
+  const googleOtherAllowed = (cfg.googleOtherPolicy ?? "disallow") === "allow";
 
   const lines: string[] = [
     "User-agent: *",
@@ -50,6 +55,19 @@ export async function GET() {
     "Disallow: /admin",
     "Disallow: /orders",
     "Disallow: /api/",
+    "",
+    "# Google Search Generative AI features are controlled independently via Search Console & snippet tags;",
+    "# Google-Extended controls Gemini/Vertex foundation training & non-Search grounding.",
+    "User-agent: Google-Extended",
+    ...(googleExtendedAllowed
+      ? ["Allow: /", "Disallow: /admin", "Disallow: /orders", "Disallow: /api/"]
+      : ["Disallow: /"]),
+    "",
+    "# GoogleOther controls non-Search R&D ad-hoc crawling without affecting Google Search.",
+    "User-agent: GoogleOther",
+    ...(googleOtherAllowed
+      ? ["Allow: /", "Disallow: /admin", "Disallow: /orders", "Disallow: /api/"]
+      : ["Disallow: /"]),
     "",
     ...AI_AND_ARCHIVE_BOTS.map((bot) => `User-agent: ${bot}`),
     ...ALLOWED_PUBLIC_PATHS.map((p) => `Allow: ${p}`),

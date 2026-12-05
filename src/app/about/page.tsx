@@ -5,10 +5,12 @@ import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
 import { buildHreflangLanguages } from "@/lib/seoEngine/hreflang";
 
+import { getAuthorUrl } from "@/lib/seoEngine/authorsCatalog";
+
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://myprefabroom.com";
 const PAGE_URL = `${SITE_URL}/about`;
 const DATE_CREATED = "2024-01-15";
-const DATE_MODIFIED = new Date().toISOString().split("T")[0];
+const DATE_MODIFIED = "2026-12-05";
 
 export const metadata: Metadata = {
   title: "About MyPrefabRoom & Editorial Standards",
@@ -46,14 +48,14 @@ const aboutSchema = {
         "@id": `${SITE_URL}#author-arjun-mehta`,
         name: "Arjun Mehta",
         jobTitle: "Modular Construction Specialist & 3D Design Lead",
-        url: PAGE_URL,
+        url: getAuthorUrl("Arjun Mehta", SITE_URL),
       },
       reviewedBy: {
         "@type": "Person",
         "@id": `${SITE_URL}#reviewer-dr-priya-nair`,
         name: "Dr. Priya Nair",
         jobTitle: "Licensed Structural & Modular Building Reviewer (PE)",
-        url: PAGE_URL,
+        url: getAuthorUrl("Dr. Priya Nair", SITE_URL),
       },
       publisher: { "@id": `${SITE_URL}#organization` },
       inLanguage: "en",
@@ -102,14 +104,22 @@ export default function AboutPage() {
         <p className="text-sm leading-7 text-slate-700">
           MyPrefabRoom helps homeowners, remote professionals, and small business owners plan prefabricated studios, ADUs, garden rooms, and rooftop cabins interactively in 3D before speaking with manufacturers.
         </p>
-        <section className="p-5 rounded-2xl bg-white border border-slate-200 space-y-3">
-          <h2 className="text-base font-bold text-slate-900">How We Verify Our Guides</h2>
+        <section id="editorial-methodology" className="p-5 rounded-2xl bg-white border border-slate-200 space-y-3">
+          <h2 className="text-base font-bold text-slate-900">How Content, Pricing &amp; AI Verification Work</h2>
           <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
-            Every cost, zoning, and structural guide we publish is checked against real manufacturer pricing and reviewed by a licensed structural engineer before going live. Always consult local licensed civil engineers and municipal authorities before construction.
+            MyPrefabRoom guides combine structured cost rate-cards from our database, regional crane/freight engineering formulas, and public building code citations (IS 800, IRC Appendix AQ, UK Class E, ABCB NCC). Where AI drafting assistance is used to format regional comparisons or buyer checklists, every benchmark is anchored to underlying catalog tables, inspected for unit/geo accuracy, and clearly labeled.
           </p>
+          <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            AI-generated or AI-composite visuals uploaded through studio tooling are tagged with IPTC <code className="font-mono text-[11px] bg-slate-100 px-1 rounded">TrainedAlgorithmicMedia</code> metadata, and benchmark market tiers are separated from individually verified factory profiles. Always consult licensed local civil engineers and municipal authorities prior to site execution.
+          </p>
+          <div className="pt-1 flex flex-wrap gap-3 text-xs font-semibold">
+            <Link href="/authors" className="text-emerald-800 hover:underline">
+              Meet Our Authors &amp; Engineering Desk →
+            </Link>
+          </div>
         </section>
         <section className="p-5 rounded-2xl bg-white border border-slate-200 space-y-3">
-          <h2 className="text-base font-bold text-slate-900">Our Team</h2>
+          <h2 className="text-base font-bold text-slate-900">Our Editorial &amp; Engineering Team</h2>
           <div className="space-y-3">
             <div className="flex items-start space-x-3">
               <img
@@ -122,7 +132,9 @@ export default function AboutPage() {
                 className="w-10 h-10 rounded-full border border-emerald-300 object-cover shrink-0"
               />
               <div>
-                <div className="font-semibold text-slate-900 text-sm">Arjun Mehta</div>
+                <Link href="/authors/arjun-mehta" className="font-semibold text-slate-900 hover:text-emerald-800 hover:underline text-sm">
+                  Arjun Mehta
+                </Link>
                 <div className="text-[11px] text-slate-600">Modular Construction Specialist &amp; 3D Design Lead • Content Author</div>
                 <div className="text-[11px] text-slate-600 mt-0.5">8 years designing prefab ADUs, rooftop portacabins, and steel-frame backyard studios across India, UK &amp; UAE markets.</div>
               </div>
@@ -138,8 +150,10 @@ export default function AboutPage() {
                 className="w-10 h-10 rounded-full border border-cyan-300 object-cover shrink-0"
               />
               <div>
-                <div className="font-semibold text-slate-900 text-sm">Dr. Priya Nair, PE</div>
-                <div className="text-[11px] text-slate-600">Licensed Structural &amp; Modular Building Reviewer • Technical Editor</div>
+                <Link href="/authors/priya-nair" className="font-semibold text-slate-900 hover:text-emerald-800 hover:underline text-sm">
+                  Dr. Priya Nair, PE
+                </Link>
+                <div className="text-[11px] text-slate-600">Licensed Structural &amp; Modular Building Advisor • Technical Methodology</div>
                 <div className="text-[11px] text-slate-600 mt-0.5">Structural engineering consultant with 14 years of review practice across IS 800, Eurocode 3, and AISC prefabricated steel systems.</div>
               </div>
             </div>

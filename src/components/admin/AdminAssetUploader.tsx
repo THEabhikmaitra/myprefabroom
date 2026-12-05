@@ -17,20 +17,27 @@ export const AdminAssetUploader: React.FC<AdminAssetUploaderProps> = ({
   onChange,
 }) => {
   const [uploading, setUploading] = useState(false);
+  const [aiGenerated, setAiGenerated] = useState(false);
+  const [aiBadge, setAiBadge] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const handleFile = async (file: File) => {
     setUploading(true);
     setError(null);
+    setAiBadge(null);
     try {
       const fd = new FormData();
       fd.append("file", file);
       fd.append("bucket", bucket);
+      if (aiGenerated) fd.append("aiGenerated", "true");
 
       const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Upload failed");
+      if (data.aiGenerated) {
+        setAiBadge("IPTC TrainedAlgorithmicMedia tagged");
+      }
       onChange(data.url);
     } catch (err: any) {
       setError(err.message || "Upload failed");
@@ -92,6 +99,16 @@ export const AdminAssetUploader: React.FC<AdminAssetUploaderProps> = ({
             onChange={(e) => onChange(e.target.value)}
             className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg text-[10px] font-mono text-slate-700"
           />
+          <label className="flex items-center space-x-1.5 text-[10px] text-slate-600 cursor-pointer select-none pt-0.5">
+            <input
+              type="checkbox"
+              checked={aiGenerated}
+              onChange={(e) => setAiGenerated(e.target.checked)}
+              className="rounded border-slate-300"
+            />
+            <span>Tag AI-generated (IPTC TrainedAlgorithmicMedia)</span>
+          </label>
+          {aiBadge && <div className="text-[10px] font-mono text-emerald-700">✓ {aiBadge}</div>}
         </div>
       </div>
       {error && <div className="text-[10px] text-red-400">{error}</div>}

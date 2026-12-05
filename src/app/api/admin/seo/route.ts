@@ -776,7 +776,7 @@ export async function POST(req: NextRequest) {
 
     if (action === "START_BATCH") {
       const job = await startServerBatchJob({
-        minWords: Math.max(8500, Number(body.minWords) || 8500),
+        minWords: Math.max(1500, Number(body.minWords) || 2400),
         llmConfig: body.llmConfig,
         authorName: body.authorName,
         authorRole: body.authorRole,
@@ -814,7 +814,7 @@ export async function POST(req: NextRequest) {
 
       const res = await executeAutoPipelineForTopic({
         topicRow,
-        minWords: Math.max(8500, Number(body.minWords) || 8500),
+        minWords: Math.max(1500, Number(body.minWords) || 2400),
         authorName: body.authorName,
         authorRole: body.authorRole,
         reviewerName: body.reviewerName ? String(body.reviewerName) : undefined,
@@ -967,7 +967,7 @@ export async function POST(req: NextRequest) {
         parentPillarSlug: topicRow?.parentPillarSlug || body.parentPillarSlug || null,
         linkedPresetCode: noteMeta.preset || body.linkedPresetCode || "terrace-room",
         secondaryKeywords: noteMeta.secondaryKeywords,
-        minWords: Number(body.minWords) || 8500,
+        minWords: Number(body.minWords) || 2400,
         authorName: body.authorName,
         authorRole: body.authorRole,
         llmConfig: body.llmConfig,

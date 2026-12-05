@@ -147,13 +147,13 @@ const REGION_CITATIONS: Record<SeoGeoTarget, SeoCitation[]> = {
     {
       title: "National Building Code (NBC) Part 6 Structural Design & Live Loads",
       publisher: "Bureau of Indian Standards (BIS)",
-      reference: "https://www.bis.gov.in/",
+      reference: "https://www.bis.gov.in/standards/technical-department/civil-engineering/",
       year: "2024",
     },
     {
       title: "IS 800 Code of Practice for General Construction in Steel",
       publisher: "Bureau of Indian Standards (BIS)",
-      reference: "https://www.bis.gov.in/",
+      reference: "https://www.services.bis.gov.in/",
       year: "2024",
     },
     {
@@ -348,6 +348,15 @@ export async function loadGroundedCatalog(targetGeo: SeoGeoTarget): Promise<Grou
     { label: "Avg Structural Warranty", value: `${avgWarrantyYears} Years`, context: "Audited structural coverage" },
   ];
 
+  const rawCitations = REGION_CITATIONS[targetGeo] || REGION_CITATIONS.GLOBAL;
+  const seenRefs = new Set<string>();
+  const authoritativeCitations = rawCitations.filter((c) => {
+    const key = String(c.reference || "").trim().toLowerCase().replace(/\/+$/, "");
+    if (!key || seenRefs.has(key)) return false;
+    seenRefs.add(key);
+    return true;
+  });
+
   return {
     cabin20CostInr,
     cabin40CostInr,
@@ -377,7 +386,7 @@ export async function loadGroundedCatalog(targetGeo: SeoGeoTarget): Promise<Grou
       approxPriceLabel: p.approxPriceLabel,
       environment: p.environment,
     })),
-    authoritativeCitations: REGION_CITATIONS[targetGeo] || REGION_CITATIONS.GLOBAL,
+    authoritativeCitations,
     currencyGuide,
     keyStats,
     verifiedDate,

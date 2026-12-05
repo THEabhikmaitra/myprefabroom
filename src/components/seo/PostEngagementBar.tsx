@@ -1,56 +1,24 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 
 interface PostEngagementBarProps {
   title: string;
   url: string;
-  viewsCount: number;
-  ratingValue: number;
-  reviewCount: number;
-  initialShareCount: number;
+  readingMinutes?: number;
 }
 
 export const PostEngagementBar: React.FC<PostEngagementBarProps> = ({
   title,
   url,
-  viewsCount,
-  ratingValue,
-  reviewCount,
-  initialShareCount,
+  readingMinutes,
 }) => {
   const [copied, setCopied] = useState(false);
-  const [shares, setShares] = useState(initialShareCount);
-  const storageKey = `mpr_guide_share_delta:${url}`;
-
-  useEffect(() => {
-    try {
-      const saved = Number(window.localStorage.getItem(storageKey) || "0");
-      if (Number.isFinite(saved) && saved > 0) {
-        setShares(initialShareCount + saved);
-      }
-    } catch {
-      // Ignore storage access errors
-    }
-  }, [initialShareCount, storageKey]);
-
-  const recordLocalShare = () => {
-    setShares((s) => {
-      const next = s + 1;
-      try {
-        window.localStorage.setItem(storageKey, String(Math.max(1, next - initialShareCount)));
-      } catch {
-        // Ignore storage errors
-      }
-      return next;
-    });
-  };
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
-      recordLocalShare();
       setTimeout(() => setCopied(false), 2200);
     } catch {
       // ignore clipboard errors
@@ -58,7 +26,6 @@ export const PostEngagementBar: React.FC<PostEngagementBarProps> = ({
   };
 
   const openShare = (shareUrl: string) => {
-    recordLocalShare();
     window.open(shareUrl, "_blank", "noopener,noreferrer");
   };
 
@@ -66,17 +33,13 @@ export const PostEngagementBar: React.FC<PostEngagementBarProps> = ({
   const encTitle = encodeURIComponent(title);
 
   return (
-    <div className="p-3.5 rounded-2xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
-      <div className="flex flex-wrap items-center gap-4 text-slate-800 font-mono">
-        <span>
-          <strong className="text-slate-900">{viewsCount.toLocaleString()}</strong> views
-        </span>
-        <span>
-          <span aria-hidden="true" className="text-amber-700">★ </span>
-          <strong className="text-slate-900">{ratingValue.toFixed(1)}</strong> ({reviewCount}{" "}
-          {reviewCount === 1 ? "verified review" : "verified reviews"})
-        </span>
-        <span>{shares.toLocaleString()} shares</span>
+    <div
+      data-nosnippet=""
+      className="p-3.5 rounded-2xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs"
+    >
+      <div className="flex flex-wrap items-center gap-3 text-slate-700 font-mono text-[11px]">
+        <span>Share Guide</span>
+        {readingMinutes ? <span>• ~{readingMinutes} min read</span> : null}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

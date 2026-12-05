@@ -54,12 +54,12 @@ export async function pushApprovedPostToLive(opts: PushLiveOptions): Promise<{
 
   if (!latestScore.wordFloorOk) {
     throw new Error(
-      `HITL Gate Blocked: Post has ${latestScore.wordCount} words. Minimum 5,000 words required before Push to Live.`
+      `HITL Gate Blocked: Post has ${latestScore.wordCount} words. Minimum 1,500 substantive words required before Push to Live.`
     );
   }
   if (!latestScore.reviewerSignedOff) {
     throw new Error(
-      "HITL Gate Blocked: Reviewer Name & E-E-A-T sign-off required before pushing live."
+      "HITL Gate Blocked: Real human Reviewer Name & E-E-A-T sign-off required before pushing live."
     );
   }
 

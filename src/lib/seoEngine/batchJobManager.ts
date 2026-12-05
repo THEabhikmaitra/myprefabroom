@@ -401,7 +401,7 @@ export async function executeAutoPipelineForTopic(opts: ExecutePipelineOneOption
   });
 
   try {
-    opts.onStep?.(1, "Step 1/4: Generating 8.5k+ Tailored Blueprint", `Profile & schema build (${topicRow.targetGeo})`);
+    opts.onStep?.(1, "Step 1/4: Generating Grounded Guide Draft", `Profile & schema build (${topicRow.targetGeo})`);
     const gen = await generateFullSeoArticle({
       keyword,
       slug: topicRow.slug,
@@ -411,7 +411,7 @@ export async function executeAutoPipelineForTopic(opts: ExecutePipelineOneOption
       parentPillarSlug: topicRow.parentPillarSlug || null,
       linkedPresetCode: noteMeta.preset || "terrace-room",
       secondaryKeywords: noteMeta.secondaryKeywords,
-      minWords: Math.max(8500, Number(opts.minWords) || 8500),
+      minWords: Math.max(1500, Number(opts.minWords) || 2400),
       authorName: opts.authorName,
       authorRole: opts.authorRole,
       llmConfig: opts.llmConfig,
@@ -575,11 +575,21 @@ export async function autoPromoteHitlPostsToLive(
 
   const promoted: AutoPromoteHitlResult["promoted"] = [];
   const blocked: AutoPromoteHitlResult["blocked"] = [];
-  const defaultReviewer = opts?.reviewerName?.trim() || "Dr. Priya Nair";
-  const defaultCreds = opts?.reviewerCreds?.trim() || "PE, Modular Structural Reviewer";
+  const explicitReviewer = opts?.reviewerName?.trim() || null;
+  const explicitCreds = opts?.reviewerCreds?.trim() || null;
 
   for (const row of candidates) {
     let workingRow = row;
+    const assignedReviewer = workingRow.reviewerName?.trim() || explicitReviewer;
+    if (!assignedReviewer) {
+      blocked.push({
+        postId: workingRow.id,
+        slug: workingRow.slug,
+        reasons: ["HITL Hold: Assign a real human reviewer before promoting to PUBLISHED."],
+      });
+      continue;
+    }
+
     let bundle = mapDbPostToBundle(workingRow);
     let score = scoreSeoPost({
       title: bundle.title,
@@ -596,17 +606,17 @@ export async function autoPromoteHitlPostsToLive(
       ymylDisclaimer: bundle.ymylDisclaimer,
       sponsorshipDisclosure: bundle.sponsorshipDisclosure,
       authorName: bundle.authorName,
-      reviewerName: bundle.reviewerName,
+      reviewerName: assignedReviewer,
     });
-    let audit = auditSeoPostQuality(bundle);
+    let audit = auditSeoPostQuality({ ...bundle, reviewerName: assignedReviewer });
     let gate = evaluatePublishQualityGate(audit, score);
 
-    if (!gate.ok || !workingRow.reviewerName?.trim() || (bundle.metaDesc || "").length > 160) {
+    if (!gate.ok || (bundle.metaDesc || "").length > 160) {
       const upgraded = await humanizeAndUpgradePostRow(
         workingRow,
         {
-          reviewerName: workingRow.reviewerName?.trim() || defaultReviewer,
-          reviewerCreds: workingRow.reviewerCreds?.trim() || defaultCreds,
+          reviewerName: assignedReviewer,
+          reviewerCreds: workingRow.reviewerCreds?.trim() || explicitCreds || undefined,
         },
         opts?.llmConfig
       );
@@ -631,8 +641,8 @@ export async function autoPromoteHitlPostsToLive(
         where: { id: workingRow.id },
         data: {
           status: "APPROVED",
-          reviewerName: workingRow.reviewerName?.trim() || defaultReviewer,
-          reviewerCreds: workingRow.reviewerCreds?.trim() || defaultCreds,
+          reviewerName: assignedReviewer,
+          reviewerCreds: workingRow.reviewerCreds?.trim() || explicitCreds || "Human Technical Reviewer",
           reviewedAt: workingRow.reviewedAt || new Date(),
         },
       });
@@ -789,25 +799,7 @@ export async function relocalizePublishedGuidesToTargetGeo(
           ? row.tldrAnswer
           : `${profileCtx.tldrSpecificLead} Always separate factory unit fabrication cost from foundation piers, crane vs flat-pack delivery access, insulation R-values, and local municipal permit rules.`;
 
-      let appendixIdx = 1;
-      while (
-        countAuditProse([tldrCandidate, ...sections.map((s) => `## ${s.heading}\n\n${s.markdown}`)].join("\n\n")) <
-          8950 &&
-        appendixIdx <= 8
-      ) {
-        const sup = await buildSupplementalSection({
-          index: appendixIdx,
-          keyword: row.keyword,
-          targetGeo,
-          catalog,
-          llmConfig: { provider: "deterministic" },
-          skipLlm: true,
-        });
-        sections.push(sup.section);
-        appendixIdx++;
-      }
-
-      let humanPass = await humanizeSectionsWithAi(sections, {
+      const humanPass = await humanizeSectionsWithAi(sections, {
         keyword: row.keyword,
         llmConfig: { provider: "deterministic" },
       });
@@ -818,7 +810,7 @@ export async function relocalizePublishedGuidesToTargetGeo(
           ? `Compare ${effectiveProfile.styleDisplayName.toLowerCase()} costs (${market.currency}) in ${effectiveProfile.regionLabel}, permits, delivery & 3D layouts for ${row.keyword}.`
           : row.metaDesc;
 
-      let compiled = compileHumanizedPostFields({
+      const compiled = compileHumanizedPostFields({
         title: humanizeTextPlain(row.title),
         metaTitle: humanizeTextPlain(row.metaTitle).slice(0, 62),
         metaDesc: rawMetaDesc,
@@ -831,41 +823,10 @@ export async function relocalizePublishedGuidesToTargetGeo(
         avgWarrantyYears: catalog.avgWarrantyYears,
       });
 
-      while (
-        countAuditProse(`${compiled.tldrAnswer}\n\n${compiled.contentMarkdown}`) < 8500 &&
-        appendixIdx <= 12
-      ) {
-        const sup = await buildSupplementalSection({
-          index: appendixIdx,
-          keyword: row.keyword,
-          targetGeo,
-          catalog,
-          llmConfig: { provider: "deterministic" },
-          skipLlm: true,
-        });
-        appendixIdx++;
-        humanPass = await humanizeSectionsWithAi([...compiled.sections, sup.section], {
-          keyword: row.keyword,
-          llmConfig: { provider: "deterministic" },
-        });
-        compiled = compileHumanizedPostFields({
-          title: compiled.title,
-          metaTitle: compiled.metaTitle,
-          metaDesc: compiled.metaDesc,
-          tldrAnswer: compiled.tldrAnswer,
-          sections: humanPass.sections,
-          faqs,
-          keyStats: catalog.keyStats,
-          targetGeo,
-          vendorCount: catalog.vendors.length,
-          avgWarrantyYears: catalog.avgWarrantyYears,
-        });
-      }
-
       const ymylDisclaimer = `YMYL Engineering, Zoning & Financial Disclaimer: Costs (${market.currency}), thermal metrics, municipal permit summaries (${market.permitBody}), and financing estimates on MyPrefabRoom are informational benchmarks audited against partner rate cards and public codes. Structural load engineering, concrete slab piers, utility trenching, municipal approvals, and financing commitments must be reviewed and signed off by licensed local civil engineers, electricians, and qualified financial/tax advisors prior to construction.`;
-      const reviewerName = row.reviewerName?.trim() || "Dr. Priya Nair";
-      const reviewerCreds = row.reviewerCreds?.trim() || "Licensed Structural & Modular Reviewer (PE)";
-      const reviewedAt = row.reviewedAt || new Date();
+      const reviewerName = row.reviewerName?.trim() || null;
+      const reviewerCreds = row.reviewerCreds?.trim() || null;
+      const reviewedAt = reviewerName ? row.reviewedAt || null : null;
 
       const nextScore = scoreSeoPost({
         title: compiled.title,
@@ -904,7 +865,7 @@ export async function relocalizePublishedGuidesToTargetGeo(
         authorName: row.authorName,
         reviewerName,
         reviewerCreds,
-        reviewedAt: reviewedAt.toISOString(),
+        reviewedAt: reviewedAt ? reviewedAt.toISOString() : null,
       });
 
       const gate = evaluatePublishQualityGate(nextAudit, nextScore);
@@ -1286,7 +1247,7 @@ export async function startServerBatchJob(params: {
 
   // Merge stored safe options on Resume so interrupted jobs keep original config cleanly
   const effectiveOpts = params.resumeFromCheckpoint && st.lastOptions ? st.lastOptions : null;
-  const effectiveMinWords = params.minWords ?? effectiveOpts?.minWords ?? 8500;
+  const effectiveMinWords = params.minWords ?? effectiveOpts?.minWords ?? 2400;
   const effectiveLlmConfig: LlmRuntimeConfig | undefined =
     params.llmConfig ||
     (effectiveOpts?.provider
