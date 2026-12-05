@@ -38,7 +38,7 @@ jobs:
           tar -czf portadesign-dist.tar.gz \
             --exclude='prisma/*.db*' \
             --exclude='prisma/.schema.local.prisma' \
-            .next package.json package-lock.json prisma public src/content scripts next.config.mjs deploy
+            .next package.json package-lock.json prisma public src/content src/lib/seoEngine/guideRedirectsData.mjs scripts next.config.mjs deploy
 
       - name: Check if OCI_HOST secret is configured
         id: check_host

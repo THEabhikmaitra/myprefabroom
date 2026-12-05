@@ -83,7 +83,7 @@ const nextConfig = {
         ],
       },
       {
-        source: "/authors/(.*)",
+        source: "/authors/:file(.*\\.(?:svg|png|jpg|jpeg|webp|avif))",
         headers: [
           { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
           { key: "X-Robots-Tag", value: "index, follow" },
