@@ -363,12 +363,12 @@ export function buildProfileSpecificContextBlock(profile: KeywordProfile): {
   const tldrBudgetNote = profile.budgetCapUsd
     ? `At an explicit budget ceiling under ${formatGeoAmount(profile.budgetCapUsd, market.geoKey)}, ${
         profile.budgetCapUsd <= 25000
-          ? `only base structural shells, foldable container kits, or unplumbed backyard studio pods cover factory price alone—always budget an extra ${fmt(8000)}–${fmt(22000)} for site concrete, crane rigging, utility trenching, and local permit sign-offs.`
+          ? `only base structural shells, foldable container kits, or unplumbed backyard studio pods cover factory price alone, so budget an extra ${fmt(8000)}-${fmt(22000)} for site concrete, crane rigging, utility trenching, and local permit sign-offs.`
           : profile.budgetCapUsd <= 75000
           ? "buyers typically afford a finished 1-bedroom micro-home, single-wide ADU pod, or shell-only modular kit, keeping site utilities and foundation work closely itemized."
-          : "full code-certified 1–3 bedroom modular dwellings with structural inspection seals are viable when transport distance, crane set, and foundation piers stay clearly item-separated."
+          : "full code-certified 1-3 bedroom modular dwellings with structural inspection seals are viable when transport distance, crane set, and foundation piers stay clearly item-separated."
       }`
-    : `For an estimated ${estSqFt.toLocaleString("en-US")} sq ft ${profile.styleDisplayName.toLowerCase()} in ${profile.regionLabel}, realistic turnkey land-excluded budgets span ${fmt(lowUsd)}–${fmt(highUsd)}.`;
+    : `For an estimated ${estSqFt.toLocaleString("en-US")} sq ft ${profile.styleDisplayName.toLowerCase()} in ${profile.regionLabel}, realistic turnkey land-excluded budgets span ${fmt(lowUsd)}-${fmt(highUsd)}.`;
 
   const tldrSpecificLead = `${kwTitle} focuses specifically on ${profile.styleDisplayName}${
     profile.bedrooms ? ` (${profile.bedrooms} Bedroom${profile.bathrooms ? ` / ${profile.bathrooms} Bath` : ""} configuration)` : ""

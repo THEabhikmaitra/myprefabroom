@@ -72,13 +72,38 @@ async function main() {
       continue;
     }
 
-    // 2. Fix keywordProfile sqFt & rooftop mismatches (1000-sf, 3000+sq.ft, rooftop portacabin)
+    // 2. Unwrap legacy JSON metadata stored in linkedPresetCode & fix keywordProfile mismatches
     const targetGeo = (String(guide.targetGeo || "GLOBAL").toUpperCase() as any);
     const profile = extractKeywordProfile(guide.keyword || slug.replace(/-/g, " "), targetGeo);
+    if (typeof guide.linkedPresetCode === "string" && guide.linkedPresetCode.trim().startsWith("{")) {
+      try {
+        const parsedMeta = JSON.parse(guide.linkedPresetCode);
+        guide.linkedPresetCode = parsedMeta?.preset || profile.linkedPresetCode || "terrace-room";
+        changed = true;
+      } catch {
+        guide.linkedPresetCode = profile.linkedPresetCode || "terrace-room";
+        changed = true;
+      }
+    }
     const presetCode = guide.linkedPresetCode || profile.linkedPresetCode || "terrace-room";
     if (profile.linkedPresetCode && guide.linkedPresetCode !== profile.linkedPresetCode && slug.includes("rooftop")) {
       guide.linkedPresetCode = profile.linkedPresetCode;
       changed = true;
+    }
+    if (typeof guide.contentMarkdown === "string" && guide.contentMarkdown.includes("/floorplans/%7B")) {
+      guide.contentMarkdown = guide.contentMarkdown.replace(/\/floorplans\/%7B[^\s)\]]+/g, `/floorplans/${encodeURIComponent(presetCode)}`);
+      changed = true;
+    }
+    if (Array.isArray(guide.guideImages)) {
+      let imgChanged = false;
+      guide.guideImages = guide.guideImages.map((img: any) => {
+        if (typeof img?.url === "string" && img.url.includes("/floorplans/%7B")) {
+          imgChanged = true;
+          return { ...img, url: `/floorplans/${encodeURIComponent(presetCode)}/opengraph-image` };
+        }
+        return img;
+      });
+      if (imgChanged) changed = true;
     }
 
     if (
@@ -107,7 +132,7 @@ async function main() {
       if (cleanedSections.length !== guide.sections.length && cleanedSections.length >= 8) {
         guide.sections = cleanedSections;
         guide.contentMarkdown = [
-          `> **Direct Answer (${guide.targetGeo}):** ${guide.tldrAnswer}\n\nExplore layouts interactively in the [MyPrefabRoom 3D Configurator](/) or browse regional planning guides in our [Prefab Guides Library](/guides).`,
+          `> **Direct Answer (${guide.targetGeo}):** ${guide.tldrAnswer}\n\nExplore specs in the [3D Floorplan Library](/floorplans/${encodeURIComponent(presetCode)}), model budgets in the [Turnkey Cost Calculator](/calculators/prefab-cost), or browse related [Prefab Guides](/guides).`,
           ...cleanedSections.map((s: any) => `## ${s.heading}\n\n${s.markdown}`),
         ].join("\n\n");
         const wc = countProseWords(
@@ -122,6 +147,30 @@ async function main() {
         strippedPaddingCount++;
         changed = true;
       }
+    }
+
+    // 3b. Ensure >=3 valid internal links (/path) and zero en/em-dash tells across upgraded copy
+    const existingInternalLinks = (
+      String(guide.contentMarkdown || "").match(/\[[^\]\n]{1,200}\]\(\/[^\s)\n]{1,200}\)/g) || []
+    ).length;
+    if (existingInternalLinks < 3 && Array.isArray(guide.sections) && guide.sections.length > 0) {
+      const linkLead = `> **Direct Answer (${guide.targetGeo || "GLOBAL"}):** ${guide.tldrAnswer}\n\nExplore specs in the [3D Floorplan Library](/floorplans/${encodeURIComponent(presetCode)}), model budgets in the [Turnkey Cost Calculator](/calculators/prefab-cost), or browse related [Prefab Guides](/guides).`;
+      guide.contentMarkdown = [
+        linkLead,
+        ...guide.sections.map((s: any) => `## ${s.heading}\n\n${s.markdown}`),
+      ].join("\n\n");
+      changed = true;
+    }
+
+    if (/[\u2013\u2014]/.test(String(guide.tldrAnswer || ""))) {
+      guide.tldrAnswer = String(guide.tldrAnswer).replace(/[\u2013\u2014]/g, "-");
+      if (Array.isArray(guide.sections) && guide.sections[0]?.markdown) {
+        guide.sections[0].markdown = String(guide.sections[0].markdown).replace(/[\u2013\u2014]/g, "-");
+      }
+      if (guide.contentMarkdown) {
+        guide.contentMarkdown = String(guide.contentMarkdown).replace(/[\u2013\u2014]/g, "-");
+      }
+      changed = true;
     }
 
     // 4. Deduplicate & fix India BIS duplicate URLs
