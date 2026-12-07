@@ -27,6 +27,7 @@ import {
   syncPublishedGuideFileAndCache,
 } from "@/lib/seoEngine/batchJobManager";
 import { loadGroundedCatalog } from "@/lib/seoEngine/catalogGrounder";
+import { resolveAuthorProfile, resolveReviewerProfile } from "@/lib/seoEngine/authorsCatalog";
 import { countWords, scoreSeoPost, slugifySeo } from "@/lib/seoEngine/complianceScorer";
 import {
   getGuidesStorageDir,
@@ -1194,8 +1195,17 @@ export async function PATCH(req: NextRequest) {
         sponsorshipDisclosure,
         authorName,
         authorRole,
+        authorSlug:
+          updates.authorSlug !== undefined
+            ? String(updates.authorSlug || "") || null
+            : resolveAuthorProfile(authorName, existing.targetGeo).slug,
         reviewerName,
         reviewerCreds,
+        reviewerSlug: reviewerName
+          ? updates.reviewerSlug !== undefined
+            ? String(updates.reviewerSlug || "") || null
+            : resolveReviewerProfile(reviewerName, existing.targetGeo).slug
+          : null,
         reviewedAt: reviewerName ? existing.reviewedAt || new Date() : null,
         scoreJson: JSON.stringify(score),
         status: nextStatus,

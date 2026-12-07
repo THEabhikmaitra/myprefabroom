@@ -782,10 +782,10 @@
   "ymylDisclaimer": "YMYL Engineering, Zoning & Financial Disclaimer: Costs (AUD), thermal metrics, municipal permit summaries (ABCB National Construction Code (NCC), Complying Development Certificate (CDC), BAL bushfire & wind codes), and financing estimates on MyPrefabRoom are informational benchmarks audited against partner rate cards and public codes. Structural load engineering, concrete slab piers, utility trenching, municipal approvals, and financing commitments must be reviewed and signed off by licensed local civil engineers, electricians, and qualified financial/tax advisors prior to construction.",
   "sponsorshipDisclosure": "Editorial & AI Workflow Disclosure: Drafted with AI-assisted editorial structuring strictly grounded against MyPrefabRoom manufacturer rate-card tables and public building code citations; spot-audited without fabricated metrics. Sponsored partner bids are labeled separately.",
   "priceVerifiedDate": "2026-12-02",
-  "authorName": "Arjun Mehta",
-  "authorRole": "Lead Modular Architecture & Cost Analyst",
-  "reviewerName": "Dr. Priya Nair",
-  "reviewerCreds": "Licensed Structural & Modular Reviewer (PE)",
+  "authorName": "Lachlan Gallacher",
+  "authorRole": "Australian Portable Building & Container Writer",
+  "reviewerName": "Sophie McIntyre",
+  "reviewerCreds": "RPEQ / NER Structural Reviewer • AS/NZS 1170 Cyclonic & BAL-29 Audits",
   "reviewedAt": "2026-12-02T17:38:57.360Z",
   "linkedPresetCode": "guest-suite",
   "score": {
@@ -834,10 +834,8 @@
       {
         "@type": "ImageObject",
         "@id": "https://myprefabroom.com/guides/prefab-backyard-pod-granny-flat-prices-australia#primaryimage",
-        "url": "https://myprefabroom.com/og-prefab-studio.png",
-        "width": 1200,
-        "height": 630,
-        "caption": "Prefab Backyard Pod Granny Flat Rules And Turnkey Prices Australia (2026 Authority Guide)"
+        "url": "https://myprefabroom.com/floorplans/guest-suite/opengraph-image",
+        "caption": "Reference Blueprint & BOM Spec (Guest Bedroom)"
       },
       {
         "@type": [
@@ -854,98 +852,49 @@
         "headline": "Prefab Backyard Pod Granny Flat Rules And Turnkey Prices Australia (2026 Authority Guide)",
         "description": "Compare prefab adu, tiny home & backyard studio pod costs (AUD) in Australia, permits, delivery & 3D layouts for prefab backyard pod granny flat rules and",
         "keywords": "prefab backyard pod granny flat rules and turnkey prices australia",
-        "wordCount": 12154,
-        "datePublished": "2026-12-02T18:17:11.080Z",
-        "dateModified": "2026-12-02T18:17:11.080Z",
+        "wordCount": 8930,
+        "datePublished": "2026-12-02T18:17:10.974Z",
+        "dateModified": "2026-12-02T18:17:10.974Z",
         "inLanguage": "en",
+        "areaServed": {
+          "@type": "Country",
+          "name": "Australia"
+        },
         "image": [
           {
             "@type": "ImageObject",
             "@id": "https://myprefabroom.com/guides/prefab-backyard-pod-granny-flat-prices-australia#primaryimage",
-            "url": "https://myprefabroom.com/og-prefab-studio.png",
-            "width": 1200,
-            "height": 630,
-            "caption": "Prefab Backyard Pod Granny Flat Rules And Turnkey Prices Australia (2026 Authority Guide)"
+            "url": "https://myprefabroom.com/floorplans/guest-suite/opengraph-image",
+            "caption": "Reference Blueprint & BOM Spec (Guest Bedroom)"
+          },
+          {
+            "@type": "ImageObject",
+            "url": "https://myprefabroom.com/guides/prefab-backyard-pod-granny-flat-prices-australia/opengraph-image",
+            "caption": "AU Cost & Code Overview"
           }
         ],
         "author": {
           "@type": "Person",
-          "@id": "https://myprefabroom.com#author-arjun-mehta",
-          "name": "Arjun Mehta",
-          "jobTitle": "Lead Modular Architecture & Cost Analyst",
-          "url": "https://myprefabroom.com/about"
+          "@id": "https://myprefabroom.com#author-lachlan-gallacher-au",
+          "name": "Lachlan Gallacher",
+          "jobTitle": "Australian Portable Building & Container Writer",
+          "url": "https://myprefabroom.com/authors/lachlan-gallacher-au"
         },
         "publisher": {
           "@id": "https://myprefabroom.com#organization"
         },
         "reviewedBy": {
           "@type": "Person",
-          "@id": "https://myprefabroom.com#reviewer-dr-priya-nair",
-          "name": "Dr. Priya Nair",
-          "description": "Licensed Structural & Modular Reviewer (PE)",
-          "url": "https://myprefabroom.com/about"
+          "@id": "https://myprefabroom.com#reviewer-sophie-mcintyre-au-rev",
+          "name": "Sophie McIntyre",
+          "description": "RPEQ / NER Structural Reviewer • AS/NZS 1170 Cyclonic & BAL-29 Audits",
+          "url": "https://myprefabroom.com/reviewers/sophie-mcintyre-au-rev"
         },
         "citation": [
           "https://ncc.abcb.gov.au/",
           "https://www.planningportal.nsw.gov.au/",
           "https://www.nathers.gov.au/",
           "https://www.standards.org.au/"
-        ],
-        "mentions": [
-          {
-            "@type": "LocalBusiness",
-            "@id": "https://myprefabroom.com/guides/prefab-backyard-pod-granny-flat-prices-australia#provider-1",
-            "name": "Benchmark Tier A: Insulated Studio & ADU Builders (AU)",
-            "url": "https://myprefabroom.com/vendor?hub=sydney#1",
-            "image": "https://myprefabroom.com/og-prefab-studio.png?hub=sydney",
-            "telephone": "+61-2-8015-0301",
-            "priceRange": "A$21,200+",
-            "address": {
-              "@type": "PostalAddress",
-              "streetAddress": "88 Bourke Rd, Alexandria Modular Supply Park",
-              "addressLocality": "Sydney",
-              "addressRegion": "New South Wales",
-              "postalCode": "2015",
-              "addressCountry": "AU"
-            },
-            "knowsAbout": "Insulated backyard offices & studio pods (Benchmark)"
-          },
-          {
-            "@type": "LocalBusiness",
-            "@id": "https://myprefabroom.com/guides/prefab-backyard-pod-granny-flat-prices-australia#provider-2",
-            "name": "Benchmark Tier B: Flat-Pack & Narrow-Access Specialists (AU)",
-            "url": "https://myprefabroom.com/vendor?hub=melbourne#2",
-            "image": "https://myprefabroom.com/og-prefab-studio.png?hub=melbourne",
-            "telephone": "+61-3-9015-0302",
-            "priceRange": "A$23,300+",
-            "address": {
-              "@type": "PostalAddress",
-              "streetAddress": "312 Lorimer St, Port Melbourne Prefab Yard",
-              "addressLocality": "Melbourne",
-              "addressRegion": "Victoria",
-              "postalCode": "3207",
-              "addressCountry": "AU"
-            },
-            "knowsAbout": "Tight backyards, urban courtyards & bolted kit installs (Benchmark)"
-          },
-          {
-            "@type": "LocalBusiness",
-            "@id": "https://myprefabroom.com/guides/prefab-backyard-pod-granny-flat-prices-australia#provider-3",
-            "name": "Benchmark Tier C: Factory-Refurbished Fleet Yards (AU)",
-            "url": "https://myprefabroom.com/vendor?hub=sydney#3",
-            "image": "https://myprefabroom.com/og-prefab-studio.png?hub=sydney",
-            "telephone": "+61-2-8015-0301",
-            "priceRange": "A$13,200+",
-            "address": {
-              "@type": "PostalAddress",
-              "streetAddress": "88 Bourke Rd, Alexandria Modular Supply Park",
-              "addressLocality": "Sydney",
-              "addressRegion": "New South Wales",
-              "postalCode": "2015",
-              "addressCountry": "AU"
-            },
-            "knowsAbout": "Budget commercial pods & refurbished fleet units (Benchmark)"
-          }
         ],
         "hasPart": [
           {
@@ -1047,103 +996,8 @@
             "@type": "WebPageElement",
             "name": "Final Verdict: Selecting the Safe, Cost-Transparent Setup for Prefab Backyard Pod Granny Flat Rules And Turnkey Prices Australia",
             "url": "https://myprefabroom.com/guides/prefab-backyard-pod-granny-flat-prices-australia#sec-20-verdict"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 1: Field Inspection, Code Compliance & Cost Control for prefab backyard pod granny flat rules and turnkey prices australia",
-            "url": "https://myprefabroom.com/guides/prefab-backyard-pod-granny-flat-prices-australia#sec-app-1-1796235095875"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 2: Field Inspection, Code Compliance & Cost Control for prefab backyard pod granny flat rules and turnkey prices australia",
-            "url": "https://myprefabroom.com/guides/prefab-backyard-pod-granny-flat-prices-australia#sec-app-2-1796235095876"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 3: Field Inspection, Code Compliance & Cost Control for prefab backyard pod granny flat rules and turnkey prices australia",
-            "url": "https://myprefabroom.com/guides/prefab-backyard-pod-granny-flat-prices-australia#sec-app-3-1796235095878"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 4: Field Inspection, Code Compliance & Cost Control for prefab backyard pod granny flat rules and turnkey prices australia",
-            "url": "https://myprefabroom.com/guides/prefab-backyard-pod-granny-flat-prices-australia#sec-app-4-1796235095879"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 5: Field Inspection, Code Compliance & Cost Control for prefab backyard pod granny flat rules and turnkey prices australia",
-            "url": "https://myprefabroom.com/guides/prefab-backyard-pod-granny-flat-prices-australia#sec-app-5-1796235095881"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 6: Field Inspection, Code Compliance & Cost Control for prefab backyard pod granny flat rules and turnkey prices australia",
-            "url": "https://myprefabroom.com/guides/prefab-backyard-pod-granny-flat-prices-australia#sec-app-6-1796235095883"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 7: Field Inspection, Code Compliance & Cost Control for prefab backyard pod granny flat rules and turnkey prices australia",
-            "url": "https://myprefabroom.com/guides/prefab-backyard-pod-granny-flat-prices-australia#sec-app-7-1796235095884"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 8: Field Inspection, Code Compliance & Cost Control for prefab backyard pod granny flat rules and turnkey prices australia",
-            "url": "https://myprefabroom.com/guides/prefab-backyard-pod-granny-flat-prices-australia#sec-app-8-1796235095886"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 9: Field Inspection, Code Compliance & Cost Control for prefab backyard pod granny flat rules and turnkey prices australia",
-            "url": "https://myprefabroom.com/guides/prefab-backyard-pod-granny-flat-prices-australia#sec-app-9-1796235095918"
           }
         ]
-      },
-      {
-        "@type": "Product",
-        "@id": "https://myprefabroom.com/guides/prefab-backyard-pod-granny-flat-prices-australia#product",
-        "name": "Configurable Modular Prefab Room (prefab backyard pod granny flat rules and turnkey prices australia)",
-        "description": "Compare prefab adu, tiny home & backyard studio pod costs (AUD) in Australia, permits, delivery & 3D layouts for prefab backyard pod granny flat rules and",
-        "image": [
-          "https://myprefabroom.com/og-prefab-studio.png"
-        ],
-        "sku": "MPR-PREFABBACKYARDPODGRANNYF",
-        "category": "Modular Prefabricated Rooms & Backyard Pods",
-        "brand": {
-          "@type": "Brand",
-          "name": "MyPrefabRoom"
-        },
-        "offers": {
-          "@type": "AggregateOffer",
-          "priceCurrency": "AUD",
-          "lowPrice": 13200,
-          "highPrice": 39300,
-          "offerCount": 3,
-          "availability": "https://schema.org/InStock",
-          "url": "https://myprefabroom.com"
-        },
-        "review": {
-          "@type": "Review",
-          "name": "Engineering & Cost Verification: Configurable Modular Prefab Room (prefab backyard pod granny flat rules and turnkey prices australia)",
-          "reviewBody": "Technical structural, thermal R-value, crane access, and turnkey cost verification for prefab backyard pod granny flat rules and turnkey prices australia (A$13,200–A$39,300).",
-          "datePublished": "2026-12-02",
-          "author": {
-            "@type": "Person",
-            "name": "Dr. Priya Nair",
-            "jobTitle": "Licensed Structural & Modular Reviewer (PE)",
-            "url": "https://myprefabroom.com/about"
-          },
-          "reviewRating": {
-            "@type": "Rating",
-            "ratingValue": 4.8,
-            "bestRating": 5,
-            "worstRating": 1
-          }
-        },
-        "aggregateRating": {
-          "@type": "AggregateRating",
-          "ratingValue": 4.8,
-          "reviewCount": 1,
-          "ratingCount": 1,
-          "bestRating": 5,
-          "worstRating": 1
-        }
       },
       {
         "@type": "HowTo",
@@ -1344,7 +1198,21 @@
             }
           }
         ]
+      },
+      {
+        "@type": "VideoObject",
+        "@id": "https://myprefabroom.com/guides/prefab-backyard-pod-granny-flat-prices-australia#video",
+        "name": "Prefab Backyard Pod Granny Flat Rules And Turnkey Prices Australia (2026 Authority Guide) — 3D Assembly & Cost Walkthrough",
+        "description": "Compare prefab adu, tiny home & backyard studio pod costs (AUD) in Australia, permits, delivery & 3D layouts for prefab backyard pod granny flat rules and",
+        "thumbnailUrl": [
+          "https://myprefabroom.com/floorplans/guest-suite/opengraph-image"
+        ],
+        "uploadDate": "2026-12-02T18:17:10.974Z",
+        "duration": "PT1M15S",
+        "embedUrl": "https://myprefabroom.com/embed/floorplan/guest-suite"
       }
     ]
-  }
+  },
+  "authorSlug": "lachlan-gallacher-au",
+  "reviewerSlug": "sophie-mcintyre-au-rev"
 }

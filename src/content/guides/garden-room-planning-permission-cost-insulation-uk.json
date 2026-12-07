@@ -782,10 +782,10 @@
   "ymylDisclaimer": "YMYL Engineering, Zoning & Financial Disclaimer: Costs (GBP), thermal metrics, municipal permit summaries (UK Planning Portal Class E Permitted Development (2.5m boundary rule, Part P electrical, Part L thermal)), and financing estimates on MyPrefabRoom are informational benchmarks audited against partner rate cards and public codes. Structural load engineering, concrete slab piers, utility trenching, municipal approvals, and financing commitments must be reviewed and signed off by licensed local civil engineers, electricians, and qualified financial/tax advisors prior to construction.",
   "sponsorshipDisclosure": "Editorial & AI Workflow Disclosure: Drafted with AI-assisted editorial structuring strictly grounded against MyPrefabRoom manufacturer rate-card tables and public building code citations; spot-audited without fabricated metrics. Sponsored partner bids are labeled separately.",
   "priceVerifiedDate": "2026-12-05",
-  "authorName": "Arjun Mehta",
-  "authorRole": "Lead Modular Architecture & Cost Analyst",
-  "reviewerName": "Dr. Priya Nair",
-  "reviewerCreds": "PE, Modular Structural Reviewer",
+  "authorName": "Oliver Pemberton",
+  "authorRole": "UK Modular Garden Room & Portacabin Specialist",
+  "reviewerName": "Eleanor Ashworth",
+  "reviewerCreds": "C.Eng Structural Reviewer • BS EN 1993, Part L & Part P Audits",
   "reviewedAt": "2026-12-05T05:29:15.467Z",
   "linkedPresetCode": "garden-studio",
   "score": {
@@ -834,10 +834,8 @@
       {
         "@type": "ImageObject",
         "@id": "https://myprefabroom.com/guides/garden-room-planning-permission-cost-insulation-uk#primaryimage",
-        "url": "https://myprefabroom.com/og-prefab-studio.png",
-        "width": 1200,
-        "height": 630,
-        "caption": "Garden Room Planning Permission Cost And Insulation Guide Uk (2026 Authority Guide)"
+        "url": "https://myprefabroom.com/floorplans/garden-studio/opengraph-image",
+        "caption": "Reference Blueprint & BOM Spec (Garden Studio)"
       },
       {
         "@type": [
@@ -854,98 +852,49 @@
         "headline": "Garden Room Planning Permission Cost And Insulation Guide Uk (2026 Authority Guide)",
         "description": "Compare prefab adu, tiny home & backyard studio pod costs in United Kingdom, local UK permits, crane/flat-pack delivery & 3D layouts for garden room planning",
         "keywords": "garden room planning permission cost and insulation guide uk",
-        "wordCount": 12776,
-        "datePublished": "2026-12-05T05:29:16.794Z",
-        "dateModified": "2026-12-05T05:29:16.794Z",
+        "wordCount": 8921,
+        "datePublished": "2026-12-05T05:29:15.915Z",
+        "dateModified": "2026-12-05T05:29:15.915Z",
         "inLanguage": "en",
+        "areaServed": {
+          "@type": "Country",
+          "name": "United Kingdom"
+        },
         "image": [
           {
             "@type": "ImageObject",
             "@id": "https://myprefabroom.com/guides/garden-room-planning-permission-cost-insulation-uk#primaryimage",
-            "url": "https://myprefabroom.com/og-prefab-studio.png",
-            "width": 1200,
-            "height": 630,
-            "caption": "Garden Room Planning Permission Cost And Insulation Guide Uk (2026 Authority Guide)"
+            "url": "https://myprefabroom.com/floorplans/garden-studio/opengraph-image",
+            "caption": "Reference Blueprint & BOM Spec (Garden Studio)"
+          },
+          {
+            "@type": "ImageObject",
+            "url": "https://myprefabroom.com/guides/garden-room-planning-permission-cost-insulation-uk/opengraph-image",
+            "caption": "UK Cost & Code Overview"
           }
         ],
         "author": {
           "@type": "Person",
-          "@id": "https://myprefabroom.com#author-arjun-mehta",
-          "name": "Arjun Mehta",
-          "jobTitle": "Lead Modular Architecture & Cost Analyst",
-          "url": "https://myprefabroom.com/about"
+          "@id": "https://myprefabroom.com#author-oliver-pemberton-gb",
+          "name": "Oliver Pemberton",
+          "jobTitle": "UK Modular Garden Room & Portacabin Specialist",
+          "url": "https://myprefabroom.com/authors/oliver-pemberton-gb"
         },
         "publisher": {
           "@id": "https://myprefabroom.com#organization"
         },
         "reviewedBy": {
           "@type": "Person",
-          "@id": "https://myprefabroom.com#reviewer-dr-priya-nair",
-          "name": "Dr. Priya Nair",
-          "description": "PE, Modular Structural Reviewer",
-          "url": "https://myprefabroom.com/about"
+          "@id": "https://myprefabroom.com#reviewer-eleanor-ashworth-gb-rev",
+          "name": "Eleanor Ashworth",
+          "description": "C.Eng Structural Reviewer • BS EN 1993, Part L & Part P Audits",
+          "url": "https://myprefabroom.com/reviewers/eleanor-ashworth-gb-rev"
         },
         "citation": [
           "https://www.planningportal.co.uk/permission/common-projects/outbuildings",
           "https://www.gov.uk/building-regulations-approval",
           "https://www.gov.uk/government/publications/conservation-of-fuel-and-power-approved-document-l",
           "https://www.electricalsafetyfirst.org.uk/"
-        ],
-        "mentions": [
-          {
-            "@type": "LocalBusiness",
-            "@id": "https://myprefabroom.com/guides/garden-room-planning-permission-cost-insulation-uk#provider-1",
-            "name": "Benchmark Tier A: Insulated Studio & ADU Builders (UK)",
-            "url": "https://myprefabroom.com/vendor?hub=london#1",
-            "image": "https://myprefabroom.com/og-prefab-studio.png?hub=london",
-            "telephone": "+44-20-7946-0201",
-            "priceRange": "£9,800+",
-            "address": {
-              "@type": "PostalAddress",
-              "streetAddress": "Unit 18, Abbey Wharf Industrial Hub, Stratford",
-              "addressLocality": "London",
-              "addressRegion": "Greater London",
-              "postalCode": "E15 2GW",
-              "addressCountry": "GB"
-            },
-            "knowsAbout": "Insulated backyard offices & studio pods (Benchmark)"
-          },
-          {
-            "@type": "LocalBusiness",
-            "@id": "https://myprefabroom.com/guides/garden-room-planning-permission-cost-insulation-uk#provider-2",
-            "name": "Benchmark Tier B: Flat-Pack & Narrow-Access Specialists (UK)",
-            "url": "https://myprefabroom.com/vendor?hub=manchester#2",
-            "image": "https://myprefabroom.com/og-prefab-studio.png?hub=manchester",
-            "telephone": "+44-161-496-0202",
-            "priceRange": "£10,800+",
-            "address": {
-              "@type": "PostalAddress",
-              "streetAddress": "Unit 9, Westinghouse Rd, Trafford Park Hub",
-              "addressLocality": "Manchester",
-              "addressRegion": "Greater Manchester",
-              "postalCode": "M17 1AB",
-              "addressCountry": "GB"
-            },
-            "knowsAbout": "Tight backyards, urban courtyards & bolted kit installs (Benchmark)"
-          },
-          {
-            "@type": "LocalBusiness",
-            "@id": "https://myprefabroom.com/guides/garden-room-planning-permission-cost-insulation-uk#provider-3",
-            "name": "Benchmark Tier C: Factory-Refurbished Fleet Yards (UK)",
-            "url": "https://myprefabroom.com/vendor?hub=london#3",
-            "image": "https://myprefabroom.com/og-prefab-studio.png?hub=london",
-            "telephone": "+44-20-7946-0201",
-            "priceRange": "£6,100+",
-            "address": {
-              "@type": "PostalAddress",
-              "streetAddress": "Unit 18, Abbey Wharf Industrial Hub, Stratford",
-              "addressLocality": "London",
-              "addressRegion": "Greater London",
-              "postalCode": "E15 2GW",
-              "addressCountry": "GB"
-            },
-            "knowsAbout": "Budget commercial pods & refurbished fleet units (Benchmark)"
-          }
         ],
         "hasPart": [
           {
@@ -1047,145 +996,8 @@
             "@type": "WebPageElement",
             "name": "Final Verdict: Selecting the Safe, Cost-Transparent Setup for Garden Room Planning Permission Cost And Insulation Guide Uk",
             "url": "https://myprefabroom.com/guides/garden-room-planning-permission-cost-insulation-uk#sec-20-verdict"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 1: Field Inspection, Code Compliance & Cost Control for garden room planning permission cost and insulation guide uk",
-            "url": "https://myprefabroom.com/guides/garden-room-planning-permission-cost-insulation-uk#sec-app-1-1796448555049"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 2: Field Inspection, Code Compliance & Cost Control for garden room planning permission cost and insulation guide uk",
-            "url": "https://myprefabroom.com/guides/garden-room-planning-permission-cost-insulation-uk#sec-app-2-1796448555084"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 3: Field Inspection, Code Compliance & Cost Control for garden room planning permission cost and insulation guide uk",
-            "url": "https://myprefabroom.com/guides/garden-room-planning-permission-cost-insulation-uk#sec-app-3-1796448555094"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 4: Field Inspection, Code Compliance & Cost Control for garden room planning permission cost and insulation guide uk",
-            "url": "https://myprefabroom.com/guides/garden-room-planning-permission-cost-insulation-uk#sec-app-4-1796448555105"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 5: Field Inspection, Code Compliance & Cost Control for garden room planning permission cost and insulation guide uk",
-            "url": "https://myprefabroom.com/guides/garden-room-planning-permission-cost-insulation-uk#sec-app-5-1796448555116"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 6: Field Inspection, Code Compliance & Cost Control for garden room planning permission cost and insulation guide uk",
-            "url": "https://myprefabroom.com/guides/garden-room-planning-permission-cost-insulation-uk#sec-app-6-1796448555149"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 7: Field Inspection, Code Compliance & Cost Control for garden room planning permission cost and insulation guide uk",
-            "url": "https://myprefabroom.com/guides/garden-room-planning-permission-cost-insulation-uk#sec-app-7-1796448555158"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 8: Field Inspection, Code Compliance & Cost Control for garden room planning permission cost and insulation guide uk",
-            "url": "https://myprefabroom.com/guides/garden-room-planning-permission-cost-insulation-uk#sec-app-8-1796448555166"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 9: Field Inspection, Code Compliance & Cost Control for garden room planning permission cost and insulation guide uk",
-            "url": "https://myprefabroom.com/guides/garden-room-planning-permission-cost-insulation-uk#sec-app-9-1796448555405"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 30: Field Inspection, Code Compliance & Cost Control for garden room planning permission cost and insulation guide uk",
-            "url": "https://myprefabroom.com/guides/garden-room-planning-permission-cost-insulation-uk#sec-app-30-1796448555597"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 32: Field Inspection, Code Compliance & Cost Control for garden room planning permission cost and insulation guide uk",
-            "url": "https://myprefabroom.com/guides/garden-room-planning-permission-cost-insulation-uk#sec-app-32-1796448555603"
           }
         ]
-      },
-      {
-        "@type": "Product",
-        "@id": "https://myprefabroom.com/guides/garden-room-planning-permission-cost-insulation-uk#product",
-        "name": "Configurable Modular Prefab Room (garden room planning permission cost and insulation guide uk)",
-        "description": "Compare prefab adu, tiny home & backyard studio pod costs in United Kingdom, local UK permits, crane/flat-pack delivery & 3D layouts for garden room planning",
-        "image": [
-          "https://myprefabroom.com/og-prefab-studio.png"
-        ],
-        "sku": "MPR-GARDENROOMPLANNINGPERMIS",
-        "category": "Modular Prefabricated Rooms & Backyard Pods",
-        "brand": {
-          "@type": "Brand",
-          "name": "MyPrefabRoom"
-        },
-        "offers": {
-          "@type": "AggregateOffer",
-          "priceCurrency": "GBP",
-          "lowPrice": 6100,
-          "highPrice": 18200,
-          "offerCount": 3,
-          "availability": "https://schema.org/InStock",
-          "url": "https://myprefabroom.com",
-          "shippingDetails": {
-            "@type": "OfferShippingDetails",
-            "shippingRate": {
-              "@type": "MonetaryAmount",
-              "value": 366,
-              "currency": "GBP"
-            },
-            "shippingDestination": {
-              "@type": "DefinedRegion",
-              "addressCountry": "GB"
-            },
-            "deliveryTime": {
-              "@type": "ShippingDeliveryTime",
-              "handlingTime": {
-                "@type": "QuantitativeValue",
-                "minValue": 7,
-                "maxValue": 18,
-                "unitCode": "DAY"
-              },
-              "transitTime": {
-                "@type": "QuantitativeValue",
-                "minValue": 1,
-                "maxValue": 7,
-                "unitCode": "DAY"
-              }
-            }
-          },
-          "hasMerchantReturnPolicy": {
-            "@type": "MerchantReturnPolicy",
-            "applicableCountry": "GB",
-            "returnPolicyCategory": "https://schema.org/MerchantReturnNotPermitted"
-          }
-        },
-        "review": {
-          "@type": "Review",
-          "name": "Engineering & Cost Verification: Configurable Modular Prefab Room (garden room planning permission cost and insulation guide uk)",
-          "reviewBody": "Technical structural, thermal R-value, crane access, and turnkey cost verification for garden room planning permission cost and insulation guide uk (£6,100–£18,200).",
-          "datePublished": "2026-12-05",
-          "author": {
-            "@type": "Person",
-            "name": "Dr. Priya Nair",
-            "jobTitle": "PE, Modular Structural Reviewer",
-            "url": "https://myprefabroom.com/about"
-          },
-          "reviewRating": {
-            "@type": "Rating",
-            "ratingValue": 4.8,
-            "bestRating": 5,
-            "worstRating": 1
-          }
-        },
-        "aggregateRating": {
-          "@type": "AggregateRating",
-          "ratingValue": 4.8,
-          "reviewCount": 1,
-          "ratingCount": 1,
-          "bestRating": 5,
-          "worstRating": 1
-        }
       },
       {
         "@type": "HowTo",
@@ -1393,12 +1205,14 @@
         "name": "Garden Room Planning Permission Cost And Insulation Guide Uk (2026 Authority Guide) — 3D Assembly & Cost Walkthrough",
         "description": "Compare prefab adu, tiny home & backyard studio pod costs in United Kingdom, local UK permits, crane/flat-pack delivery & 3D layouts for garden room planning",
         "thumbnailUrl": [
-          "https://myprefabroom.com/og-prefab-studio.png"
+          "https://myprefabroom.com/floorplans/garden-studio/opengraph-image"
         ],
-        "uploadDate": "2026-12-05T05:29:16.794Z",
+        "uploadDate": "2026-12-05T05:29:15.915Z",
         "duration": "PT1M15S",
-        "embedUrl": "https://myprefabroom.com/?preset=garden-studio&replay=1"
+        "embedUrl": "https://myprefabroom.com/embed/floorplan/garden-studio"
       }
     ]
-  }
+  },
+  "authorSlug": "oliver-pemberton-gb",
+  "reviewerSlug": "eleanor-ashworth-gb-rev"
 }

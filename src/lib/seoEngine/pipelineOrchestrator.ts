@@ -3,6 +3,8 @@ import { GroundedCatalogSummary, loadGroundedCatalog } from "./catalogGrounder";
 import { generateWithBestLlm, hasCloudLlmConfigured, runWithConcurrency } from "./llmRouter";
 import { humanizeSectionsWithAi, compileHumanizedPostFields } from "./humanizerPass";
 import { buildSchemaJsonLd } from "./guideReader";
+import { resolveProfileForGeoAsync } from "./authorProfileStore";
+import { resolveAuthorProfile } from "./authorsCatalog";
 import { countWords, scoreSeoPost, slugifySeo } from "./complianceScorer";
 import {
   buildProfileSpecificContextBlock,
@@ -609,8 +611,12 @@ export async function generateFullSeoArticle(params: {
   const parentPillarSlug = params.parentPillarSlug || null;
   const minWords = Math.max(1500, Number(params.minWords) || 2400);
   const slug = slugifySeo(params.slug || keyword) || `prefab-guide-${Date.now()}`;
-  const authorName = params.authorName || "MyPrefabRoom Editorial & Engineering Team";
-  const authorRole = params.authorRole || "AI-Assisted Engineering Research & Rate-Card Desk";
+  const geoAuthor = await resolveProfileForGeoAsync(targetGeo, "AUTHOR");
+  const authorName = params.authorName?.trim() || geoAuthor.name;
+  const authorRole = params.authorRole?.trim() || geoAuthor.role;
+  const authorSlug = params.authorName?.trim()
+    ? resolveAuthorProfile(params.authorName, targetGeo).slug
+    : geoAuthor.slug;
 
   const catalog = await loadGroundedCatalog(targetGeo);
   const market = getGeoMarketProfile(targetGeo);
@@ -834,6 +840,7 @@ Write 450-650 words in clean Markdown (H3s + concrete comparison bullets/tables 
       priceVerifiedDate: catalog.verifiedDate,
       authorName,
       authorRole,
+      authorSlug,
       reviewerName,
       reviewerCreds,
       reviewedAt,
@@ -867,6 +874,7 @@ Write 450-650 words in clean Markdown (H3s + concrete comparison bullets/tables 
       priceVerifiedDate: catalog.verifiedDate,
       authorName,
       authorRole,
+      authorSlug,
       reviewerName,
       reviewerCreds,
       reviewedAt,

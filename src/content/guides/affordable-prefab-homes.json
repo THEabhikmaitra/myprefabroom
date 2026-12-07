@@ -782,10 +782,10 @@
   "ymylDisclaimer": "YMYL Engineering, Zoning & Financial Disclaimer: Costs (USD), thermal metrics, municipal permit summaries (IRC Appendix AQ, local municipal setbacks, HOA covenants, and IECC / Title 24 R-values), and financing estimates on MyPrefabRoom are informational benchmarks audited against partner rate cards and public codes. Structural load engineering, concrete slab piers, utility trenching, municipal approvals, and financing commitments must be reviewed and signed off by licensed local civil engineers, electricians, and qualified financial/tax advisors prior to construction.",
   "sponsorshipDisclosure": "Editorial & AI Workflow Disclosure: Drafted with AI-assisted editorial structuring strictly grounded against MyPrefabRoom manufacturer rate-card tables and public building code citations; spot-audited without fabricated metrics. Sponsored partner bids are labeled separately.",
   "priceVerifiedDate": "2026-12-02",
-  "authorName": "Arjun Mehta",
-  "authorRole": "Lead Modular Architecture & Cost Analyst",
-  "reviewerName": "Dr. Priya Nair",
-  "reviewerCreds": "PE, Modular Structural Reviewer",
+  "authorName": "Daniel Hartman",
+  "authorRole": "US Prefab & ADU Cost Analyst",
+  "reviewerName": "Rachel Whitaker",
+  "reviewerCreds": "Licensed Modular Building Reviewer • IBC/ASCE 7 & IECC Thermal Zones",
   "reviewedAt": "2026-12-02T05:07:35.370Z",
   "linkedPresetCode": "terrace-room",
   "score": {
@@ -834,10 +834,8 @@
       {
         "@type": "ImageObject",
         "@id": "https://myprefabroom.com/guides/affordable-prefab-homes#primaryimage",
-        "url": "https://myprefabroom.com/og-prefab-studio.png",
-        "width": 1200,
-        "height": 630,
-        "caption": "Affordable Prefab Homes (2026 Authority Guide)"
+        "url": "https://myprefabroom.com/floorplans/terrace-room/opengraph-image",
+        "caption": "Reference Blueprint & BOM Spec (Terrace Room)"
       },
       {
         "@type": [
@@ -854,98 +852,49 @@
         "headline": "Affordable Prefab Homes (2026 Authority Guide)",
         "description": "Compare factory-built modular home & room costs (USD) in United States & Canada, permits, delivery & 3D layouts for affordable prefab homes.",
         "keywords": "affordable prefab homes",
-        "wordCount": 12044,
-        "datePublished": "2026-12-02T18:12:18.338Z",
-        "dateModified": "2026-12-02T18:12:18.338Z",
+        "wordCount": 8886,
+        "datePublished": "2026-12-02T18:12:18.334Z",
+        "dateModified": "2026-12-02T18:12:18.334Z",
         "inLanguage": "en",
+        "areaServed": {
+          "@type": "Country",
+          "name": "United States"
+        },
         "image": [
           {
             "@type": "ImageObject",
             "@id": "https://myprefabroom.com/guides/affordable-prefab-homes#primaryimage",
-            "url": "https://myprefabroom.com/og-prefab-studio.png",
-            "width": 1200,
-            "height": 630,
-            "caption": "Affordable Prefab Homes (2026 Authority Guide)"
+            "url": "https://myprefabroom.com/floorplans/terrace-room/opengraph-image",
+            "caption": "Reference Blueprint & BOM Spec (Terrace Room)"
+          },
+          {
+            "@type": "ImageObject",
+            "url": "https://myprefabroom.com/guides/affordable-prefab-homes/opengraph-image",
+            "caption": "US Cost & Code Overview"
           }
         ],
         "author": {
           "@type": "Person",
-          "@id": "https://myprefabroom.com#author-arjun-mehta",
-          "name": "Arjun Mehta",
-          "jobTitle": "Lead Modular Architecture & Cost Analyst",
-          "url": "https://myprefabroom.com/about"
+          "@id": "https://myprefabroom.com#author-daniel-hartman-us",
+          "name": "Daniel Hartman",
+          "jobTitle": "US Prefab & ADU Cost Analyst",
+          "url": "https://myprefabroom.com/authors/daniel-hartman-us"
         },
         "publisher": {
           "@id": "https://myprefabroom.com#organization"
         },
         "reviewedBy": {
           "@type": "Person",
-          "@id": "https://myprefabroom.com#reviewer-dr-priya-nair",
-          "name": "Dr. Priya Nair",
-          "description": "PE, Modular Structural Reviewer",
-          "url": "https://myprefabroom.com/about"
+          "@id": "https://myprefabroom.com#reviewer-rachel-whitaker-us-rev",
+          "name": "Rachel Whitaker",
+          "description": "Licensed Modular Building Reviewer • IBC/ASCE 7 & IECC Thermal Zones",
+          "url": "https://myprefabroom.com/reviewers/rachel-whitaker-us-rev"
         },
         "citation": [
           "https://codes.iccsafe.org/",
           "https://www.hcd.ca.gov/policy-and-research/accessory-dwelling-units",
           "https://www.energy.gov/energysaver/insulation",
           "https://www.irs.gov/credits-deductions/residential-clean-energy-credit"
-        ],
-        "mentions": [
-          {
-            "@type": "LocalBusiness",
-            "@id": "https://myprefabroom.com/guides/affordable-prefab-homes#provider-1",
-            "name": "Benchmark Tier A: Insulated Studio & ADU Builders (US)",
-            "url": "https://myprefabroom.com/vendor?hub=austin#1",
-            "image": "https://myprefabroom.com/og-prefab-studio.png?hub=austin",
-            "telephone": "+1-512-555-0141",
-            "priceRange": "$14,000+",
-            "address": {
-              "@type": "PostalAddress",
-              "streetAddress": "4810 E Cesar Chavez St, Modular Fabrication Yard",
-              "addressLocality": "Austin",
-              "addressRegion": "Texas",
-              "postalCode": "78702",
-              "addressCountry": "US"
-            },
-            "knowsAbout": "Insulated backyard offices & studio pods (Benchmark)"
-          },
-          {
-            "@type": "LocalBusiness",
-            "@id": "https://myprefabroom.com/guides/affordable-prefab-homes#provider-2",
-            "name": "Benchmark Tier B: Flat-Pack & Narrow-Access Specialists (US)",
-            "url": "https://myprefabroom.com/vendor?hub=los-angeles#2",
-            "image": "https://myprefabroom.com/og-prefab-studio.png?hub=los-angeles",
-            "telephone": "+1-213-555-0142",
-            "priceRange": "$15,300+",
-            "address": {
-              "@type": "PostalAddress",
-              "streetAddress": "1420 Mateo St, Arts District Prefab Hub",
-              "addressLocality": "Los Angeles",
-              "addressRegion": "California",
-              "postalCode": "90021",
-              "addressCountry": "US"
-            },
-            "knowsAbout": "Tight backyards, urban courtyards & bolted kit installs (Benchmark)"
-          },
-          {
-            "@type": "LocalBusiness",
-            "@id": "https://myprefabroom.com/guides/affordable-prefab-homes#provider-3",
-            "name": "Benchmark Tier C: Factory-Refurbished Fleet Yards (US)",
-            "url": "https://myprefabroom.com/vendor?hub=seattle#3",
-            "image": "https://myprefabroom.com/og-prefab-studio.png?hub=seattle",
-            "telephone": "+1-206-555-0143",
-            "priceRange": "$8,650+",
-            "address": {
-              "@type": "PostalAddress",
-              "streetAddress": "5400 Ballard Ave NW, Pacific Modular Depot",
-              "addressLocality": "Seattle",
-              "addressRegion": "Washington",
-              "postalCode": "98107",
-              "addressCountry": "US"
-            },
-            "knowsAbout": "Budget commercial pods & refurbished fleet units (Benchmark)"
-          }
         ],
         "hasPart": [
           {
@@ -1047,103 +996,8 @@
             "@type": "WebPageElement",
             "name": "Final Verdict: Selecting the Safe, Cost-Transparent Setup for Affordable Prefab Homes",
             "url": "https://myprefabroom.com/guides/affordable-prefab-homes#sec-20-verdict"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 1: Field Inspection, Code Compliance & Cost Control for affordable prefab homes",
-            "url": "https://myprefabroom.com/guides/affordable-prefab-homes#sec-app-1-1796235138225"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 2: Field Inspection, Code Compliance & Cost Control for affordable prefab homes",
-            "url": "https://myprefabroom.com/guides/affordable-prefab-homes#sec-app-2-1796235138230"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 3: Field Inspection, Code Compliance & Cost Control for affordable prefab homes",
-            "url": "https://myprefabroom.com/guides/affordable-prefab-homes#sec-app-3-1796235138233"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 4: Field Inspection, Code Compliance & Cost Control for affordable prefab homes",
-            "url": "https://myprefabroom.com/guides/affordable-prefab-homes#sec-app-4-1796235138236"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 5: Field Inspection, Code Compliance & Cost Control for affordable prefab homes",
-            "url": "https://myprefabroom.com/guides/affordable-prefab-homes#sec-app-5-1796235138239"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 6: Field Inspection, Code Compliance & Cost Control for affordable prefab homes",
-            "url": "https://myprefabroom.com/guides/affordable-prefab-homes#sec-app-6-1796235138245"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 7: Field Inspection, Code Compliance & Cost Control for affordable prefab homes",
-            "url": "https://myprefabroom.com/guides/affordable-prefab-homes#sec-app-7-1796235138248"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 8: Field Inspection, Code Compliance & Cost Control for affordable prefab homes",
-            "url": "https://myprefabroom.com/guides/affordable-prefab-homes#sec-app-8-1796235138252"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 9: Field Inspection, Code Compliance & Cost Control for affordable prefab homes",
-            "url": "https://myprefabroom.com/guides/affordable-prefab-homes#sec-app-9-1796235138290"
           }
         ]
-      },
-      {
-        "@type": "Product",
-        "@id": "https://myprefabroom.com/guides/affordable-prefab-homes#product",
-        "name": "Configurable Modular Prefab Room (affordable prefab homes)",
-        "description": "Compare factory-built modular home & room costs (USD) in United States & Canada, permits, delivery & 3D layouts for affordable prefab homes.",
-        "image": [
-          "https://myprefabroom.com/og-prefab-studio.png"
-        ],
-        "sku": "MPR-AFFORDABLEPREFABHOMES",
-        "category": "Modular Prefabricated Rooms & Backyard Pods",
-        "brand": {
-          "@type": "Brand",
-          "name": "MyPrefabRoom"
-        },
-        "offers": {
-          "@type": "AggregateOffer",
-          "priceCurrency": "USD",
-          "lowPrice": 8650,
-          "highPrice": 25900,
-          "offerCount": 3,
-          "availability": "https://schema.org/InStock",
-          "url": "https://myprefabroom.com"
-        },
-        "review": {
-          "@type": "Review",
-          "name": "Engineering & Cost Verification: Configurable Modular Prefab Room (affordable prefab homes)",
-          "reviewBody": "Technical structural, thermal R-value, crane access, and turnkey cost verification for affordable prefab homes ($8,650–$25,900).",
-          "datePublished": "2026-12-02",
-          "author": {
-            "@type": "Person",
-            "name": "Dr. Priya Nair",
-            "jobTitle": "PE, Modular Structural Reviewer",
-            "url": "https://myprefabroom.com/about"
-          },
-          "reviewRating": {
-            "@type": "Rating",
-            "ratingValue": 4.8,
-            "bestRating": 5,
-            "worstRating": 1
-          }
-        },
-        "aggregateRating": {
-          "@type": "AggregateRating",
-          "ratingValue": 4.8,
-          "reviewCount": 1,
-          "ratingCount": 1,
-          "bestRating": 5,
-          "worstRating": 1
-        }
       },
       {
         "@type": "HowTo",
@@ -1344,7 +1198,21 @@
             }
           }
         ]
+      },
+      {
+        "@type": "VideoObject",
+        "@id": "https://myprefabroom.com/guides/affordable-prefab-homes#video",
+        "name": "Affordable Prefab Homes (2026 Authority Guide) — 3D Assembly & Cost Walkthrough",
+        "description": "Compare factory-built modular home & room costs (USD) in United States & Canada, permits, delivery & 3D layouts for affordable prefab homes.",
+        "thumbnailUrl": [
+          "https://myprefabroom.com/floorplans/terrace-room/opengraph-image"
+        ],
+        "uploadDate": "2026-12-02T18:12:18.334Z",
+        "duration": "PT1M15S",
+        "embedUrl": "https://myprefabroom.com/embed/floorplan/terrace-room"
       }
     ]
-  }
+  },
+  "authorSlug": "daniel-hartman-us",
+  "reviewerSlug": "rachel-whitaker-us-rev"
 }

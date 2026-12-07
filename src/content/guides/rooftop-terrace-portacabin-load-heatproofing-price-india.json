@@ -782,10 +782,10 @@
   "ymylDisclaimer": "YMYL Engineering, Zoning & Financial Disclaimer: Costs (INR), thermal metrics, municipal permit summaries (Municipal rooftop load / RWA NOC clearance, IS 800 steel framing, BIS seismic Zone II-V anchoring), and financing estimates on MyPrefabRoom are informational benchmarks audited against partner rate cards and public codes. Structural load engineering, concrete slab piers, utility trenching, municipal approvals, and financing commitments must be reviewed and signed off by licensed local civil engineers, electricians, and qualified financial/tax advisors prior to construction.",
   "sponsorshipDisclosure": "Editorial & AI Workflow Disclosure: Drafted with AI-assisted editorial structuring strictly grounded against MyPrefabRoom manufacturer rate-card tables and public building code citations; spot-audited without fabricated metrics. Sponsored partner bids are labeled separately.",
   "priceVerifiedDate": "2026-12-02",
-  "authorName": "Arjun Mehta",
-  "authorRole": "Lead Modular Architecture & Cost Analyst",
-  "reviewerName": "Dr. Priya Nair",
-  "reviewerCreds": "Licensed Structural & Modular Reviewer (PE)",
+  "authorName": "Rohan Deshmukh",
+  "authorRole": "India Porta Cabin & Prefab Cost Researcher",
+  "reviewerName": "Kavita Kulkarni",
+  "reviewerCreds": "M.Tech Structural Engineering • IS 800 Steel Frames & IS 875 Wind Audits",
   "reviewedAt": "2026-12-02T17:38:57.018Z",
   "linkedPresetCode": "terrace-room",
   "score": {
@@ -834,10 +834,8 @@
       {
         "@type": "ImageObject",
         "@id": "https://myprefabroom.com/guides/rooftop-terrace-portacabin-load-heatproofing-price-india#primaryimage",
-        "url": "https://myprefabroom.com/og-prefab-studio.png",
-        "width": 1200,
-        "height": 630,
-        "caption": "Rooftop Terrace Portacabin Structural Load Heatproofing And Price (2026 Authority Guide)"
+        "url": "https://myprefabroom.com/floorplans/terrace-room/opengraph-image",
+        "caption": "Reference Blueprint & BOM Spec (Terrace Room)"
       },
       {
         "@type": [
@@ -854,98 +852,49 @@
         "headline": "Rooftop Terrace Portacabin Structural Load Heatproofing And Price (2026 Authority Guide)",
         "description": "Compare prefab adu, tiny home & backyard studio pod costs in India, local IN permits, crane/flat-pack delivery & 3D layouts for rooftop terrace portacabin str",
         "keywords": "rooftop terrace portacabin structural load heatproofing and price",
-        "wordCount": 12034,
-        "datePublished": "2026-12-02T18:12:16.266Z",
-        "dateModified": "2026-12-02T18:12:16.266Z",
+        "wordCount": 8843,
+        "datePublished": "2026-12-02T18:12:16.259Z",
+        "dateModified": "2026-12-02T18:12:16.259Z",
         "inLanguage": "en",
+        "areaServed": {
+          "@type": "Country",
+          "name": "India"
+        },
         "image": [
           {
             "@type": "ImageObject",
             "@id": "https://myprefabroom.com/guides/rooftop-terrace-portacabin-load-heatproofing-price-india#primaryimage",
-            "url": "https://myprefabroom.com/og-prefab-studio.png",
-            "width": 1200,
-            "height": 630,
-            "caption": "Rooftop Terrace Portacabin Structural Load Heatproofing And Price (2026 Authority Guide)"
+            "url": "https://myprefabroom.com/floorplans/terrace-room/opengraph-image",
+            "caption": "Reference Blueprint & BOM Spec (Terrace Room)"
+          },
+          {
+            "@type": "ImageObject",
+            "url": "https://myprefabroom.com/guides/rooftop-terrace-portacabin-load-heatproofing-price-india/opengraph-image",
+            "caption": "IN Cost & Code Overview"
           }
         ],
         "author": {
           "@type": "Person",
-          "@id": "https://myprefabroom.com#author-arjun-mehta",
-          "name": "Arjun Mehta",
-          "jobTitle": "Lead Modular Architecture & Cost Analyst",
-          "url": "https://myprefabroom.com/about"
+          "@id": "https://myprefabroom.com#author-rohan-deshmukh-in",
+          "name": "Rohan Deshmukh",
+          "jobTitle": "India Porta Cabin & Prefab Cost Researcher",
+          "url": "https://myprefabroom.com/authors/rohan-deshmukh-in"
         },
         "publisher": {
           "@id": "https://myprefabroom.com#organization"
         },
         "reviewedBy": {
           "@type": "Person",
-          "@id": "https://myprefabroom.com#reviewer-dr-priya-nair",
-          "name": "Dr. Priya Nair",
-          "description": "Licensed Structural & Modular Reviewer (PE)",
-          "url": "https://myprefabroom.com/about"
+          "@id": "https://myprefabroom.com#reviewer-kavita-kulkarni-in-rev",
+          "name": "Kavita Kulkarni",
+          "description": "M.Tech Structural Engineering • IS 800 Steel Frames & IS 875 Wind Audits",
+          "url": "https://myprefabroom.com/reviewers/kavita-kulkarni-in-rev"
         },
         "citation": [
-          "https://www.bis.gov.in/",
-          "https://www.bis.gov.in/",
+          "https://www.bis.gov.in/standards/technical-department/civil-engineering/",
+          "https://www.services.bis.gov.in/",
           "https://pmsuryaghar.gov.in/",
           "https://www.cbic.gov.in/"
-        ],
-        "mentions": [
-          {
-            "@type": "LocalBusiness",
-            "@id": "https://myprefabroom.com/guides/rooftop-terrace-portacabin-load-heatproofing-price-india#provider-1",
-            "name": "Benchmark Tier A: Insulated Studio & ADU Builders (IN)",
-            "url": "https://myprefabroom.com/vendor?hub=mumbai#1",
-            "image": "https://myprefabroom.com/og-prefab-studio.png?hub=mumbai",
-            "telephone": "+91-22-4890-1001",
-            "priceRange": "₹1,85,000+",
-            "address": {
-              "@type": "PostalAddress",
-              "streetAddress": "Plot 42, MIDC Andheri East Fabrication Corridor",
-              "addressLocality": "Mumbai",
-              "addressRegion": "Maharashtra",
-              "postalCode": "400093",
-              "addressCountry": "IN"
-            },
-            "knowsAbout": "Insulated backyard offices & studio pods (Benchmark)"
-          },
-          {
-            "@type": "LocalBusiness",
-            "@id": "https://myprefabroom.com/guides/rooftop-terrace-portacabin-load-heatproofing-price-india#provider-2",
-            "name": "Benchmark Tier B: Flat-Pack & Narrow-Access Specialists (IN)",
-            "url": "https://myprefabroom.com/vendor?hub=delhi-ncr#2",
-            "image": "https://myprefabroom.com/og-prefab-studio.png?hub=delhi-ncr",
-            "telephone": "+91-11-4890-1002",
-            "priceRange": "₹2,03,000+",
-            "address": {
-              "@type": "PostalAddress",
-              "streetAddress": "Plot C-18, Okhla Industrial Area Phase II",
-              "addressLocality": "Delhi NCR",
-              "addressRegion": "Delhi",
-              "postalCode": "110020",
-              "addressCountry": "IN"
-            },
-            "knowsAbout": "Narrow <12ft lanes & rooftop terraces (Benchmark)"
-          },
-          {
-            "@type": "LocalBusiness",
-            "@id": "https://myprefabroom.com/guides/rooftop-terrace-portacabin-load-heatproofing-price-india#provider-3",
-            "name": "Benchmark Tier C: Factory-Refurbished Fleet Yards (IN)",
-            "url": "https://myprefabroom.com/vendor?hub=pune#3",
-            "image": "https://myprefabroom.com/og-prefab-studio.png?hub=pune",
-            "telephone": "+91-20-4890-1004",
-            "priceRange": "₹1,14,700+",
-            "address": {
-              "@type": "PostalAddress",
-              "streetAddress": "Sector 7, Pimpri-Chinchwad MIDC Modular Zone",
-              "addressLocality": "Pune",
-              "addressRegion": "Maharashtra",
-              "postalCode": "411019",
-              "addressCountry": "IN"
-            },
-            "knowsAbout": "Budget commercial pods & refurbished fleet units (Benchmark)"
-          }
         ],
         "hasPart": [
           {
@@ -1047,103 +996,8 @@
             "@type": "WebPageElement",
             "name": "Final Verdict: Selecting the Safe, Cost-Transparent Setup for Rooftop Terrace Portacabin Structural Load Heatproofing And Price",
             "url": "https://myprefabroom.com/guides/rooftop-terrace-portacabin-load-heatproofing-price-india#sec-20-verdict"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 1: Field Inspection, Code Compliance & Cost Control for rooftop terrace portacabin structural load heatproofing and price",
-            "url": "https://myprefabroom.com/guides/rooftop-terrace-portacabin-load-heatproofing-price-india#sec-app-1-1796235136095"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 2: Field Inspection, Code Compliance & Cost Control for rooftop terrace portacabin structural load heatproofing and price",
-            "url": "https://myprefabroom.com/guides/rooftop-terrace-portacabin-load-heatproofing-price-india#sec-app-2-1796235136101"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 3: Field Inspection, Code Compliance & Cost Control for rooftop terrace portacabin structural load heatproofing and price",
-            "url": "https://myprefabroom.com/guides/rooftop-terrace-portacabin-load-heatproofing-price-india#sec-app-3-1796235136106"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 4: Field Inspection, Code Compliance & Cost Control for rooftop terrace portacabin structural load heatproofing and price",
-            "url": "https://myprefabroom.com/guides/rooftop-terrace-portacabin-load-heatproofing-price-india#sec-app-4-1796235136117"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 5: Field Inspection, Code Compliance & Cost Control for rooftop terrace portacabin structural load heatproofing and price",
-            "url": "https://myprefabroom.com/guides/rooftop-terrace-portacabin-load-heatproofing-price-india#sec-app-5-1796235136122"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 6: Field Inspection, Code Compliance & Cost Control for rooftop terrace portacabin structural load heatproofing and price",
-            "url": "https://myprefabroom.com/guides/rooftop-terrace-portacabin-load-heatproofing-price-india#sec-app-6-1796235136128"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 7: Field Inspection, Code Compliance & Cost Control for rooftop terrace portacabin structural load heatproofing and price",
-            "url": "https://myprefabroom.com/guides/rooftop-terrace-portacabin-load-heatproofing-price-india#sec-app-7-1796235136133"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 8: Field Inspection, Code Compliance & Cost Control for rooftop terrace portacabin structural load heatproofing and price",
-            "url": "https://myprefabroom.com/guides/rooftop-terrace-portacabin-load-heatproofing-price-india#sec-app-8-1796235136138"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 9: Field Inspection, Code Compliance & Cost Control for rooftop terrace portacabin structural load heatproofing and price",
-            "url": "https://myprefabroom.com/guides/rooftop-terrace-portacabin-load-heatproofing-price-india#sec-app-9-1796235136194"
           }
         ]
-      },
-      {
-        "@type": "Product",
-        "@id": "https://myprefabroom.com/guides/rooftop-terrace-portacabin-load-heatproofing-price-india#product",
-        "name": "Configurable Modular Prefab Room (rooftop terrace portacabin structural load heatproofing and price)",
-        "description": "Compare prefab adu, tiny home & backyard studio pod costs in India, local IN permits, crane/flat-pack delivery & 3D layouts for rooftop terrace portacabin str",
-        "image": [
-          "https://myprefabroom.com/og-prefab-studio.png"
-        ],
-        "sku": "MPR-ROOFTOPTERRACEPORTACABIN",
-        "category": "Modular Prefabricated Rooms & Backyard Pods",
-        "brand": {
-          "@type": "Brand",
-          "name": "MyPrefabRoom"
-        },
-        "offers": {
-          "@type": "AggregateOffer",
-          "priceCurrency": "INR",
-          "lowPrice": 114700,
-          "highPrice": 343000,
-          "offerCount": 3,
-          "availability": "https://schema.org/InStock",
-          "url": "https://myprefabroom.com"
-        },
-        "review": {
-          "@type": "Review",
-          "name": "Engineering & Cost Verification: Configurable Modular Prefab Room (rooftop terrace portacabin structural load heatproofing and price)",
-          "reviewBody": "Technical structural, thermal R-value, crane access, and turnkey cost verification for rooftop terrace portacabin structural load heatproofing and price (₹1,14,700–₹3,43,000).",
-          "datePublished": "2026-12-02",
-          "author": {
-            "@type": "Person",
-            "name": "Dr. Priya Nair",
-            "jobTitle": "Licensed Structural & Modular Reviewer (PE)",
-            "url": "https://myprefabroom.com/about"
-          },
-          "reviewRating": {
-            "@type": "Rating",
-            "ratingValue": 4.8,
-            "bestRating": 5,
-            "worstRating": 1
-          }
-        },
-        "aggregateRating": {
-          "@type": "AggregateRating",
-          "ratingValue": 4.8,
-          "reviewCount": 1,
-          "ratingCount": 1,
-          "bestRating": 5,
-          "worstRating": 1
-        }
       },
       {
         "@type": "HowTo",
@@ -1155,7 +1009,7 @@
             "@type": "HowToStep",
             "position": 1,
             "name": "Introduction: Finding & Planning Rooftop Terrace Portacabin Structural Load Heatproofing And Price (2026 Authority Guide)",
-            "text": "Rooftop Terrace Portacabin Structural Load Heatproofing And Price focuses specifically on Prefab ADU, Tiny Home & Backyard Studio Pod tailored for India. For an estimated 160 sq ft prefab adu, tiny home & backyard studio pod in India, realistic turnkey land-ex",
+            "text": "Rooftop Terrace Portacabin Structural Load Heatproofing And Price focuses specifically on Rooftop Terrace Portacabin & Steel Studio tailored for India. For an estimated 160 sq ft rooftop terrace portacabin & steel studio in India, realistic turnkey land-exclud",
             "url": "https://myprefabroom.com/guides/rooftop-terrace-portacabin-load-heatproofing-price-india#sec-01-intro"
           },
           {
@@ -1344,7 +1198,21 @@
             }
           }
         ]
+      },
+      {
+        "@type": "VideoObject",
+        "@id": "https://myprefabroom.com/guides/rooftop-terrace-portacabin-load-heatproofing-price-india#video",
+        "name": "Rooftop Terrace Portacabin Structural Load Heatproofing And Price (2026 Authority Guide) — 3D Assembly & Cost Walkthrough",
+        "description": "Compare prefab adu, tiny home & backyard studio pod costs in India, local IN permits, crane/flat-pack delivery & 3D layouts for rooftop terrace portacabin str",
+        "thumbnailUrl": [
+          "https://myprefabroom.com/floorplans/terrace-room/opengraph-image"
+        ],
+        "uploadDate": "2026-12-02T18:12:16.259Z",
+        "duration": "PT1M15S",
+        "embedUrl": "https://myprefabroom.com/embed/floorplan/terrace-room"
       }
     ]
-  }
+  },
+  "authorSlug": "rohan-deshmukh-in",
+  "reviewerSlug": "kavita-kulkarni-in-rev"
 }

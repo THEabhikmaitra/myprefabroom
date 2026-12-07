@@ -8,6 +8,8 @@ import { countWords, scoreSeoPost } from "./complianceScorer";
 import { parseTopicNotesMetadata } from "./csvKeywordImporter";
 import { countForeignInrLeaks, getGeoMarketProfile } from "./geoPricing";
 import { getGuidesStorageDir, mapDbPostToBundle } from "./guideReader";
+import { resolveProfileForGeoAsync } from "./authorProfileStore";
+import { resolveReviewerProfile } from "./authorsCatalog";
 import {
   compileHumanizedPostFields,
   humanizeMarkdownDeterministic,
@@ -195,12 +197,17 @@ export async function humanizeAndUpgradePostRow(
   const nextCitations =
     (bundle.citations || []).length >= 4 ? bundle.citations : catalog.authoritativeCitations;
   const nextKeyStats = (bundle.keyStats || []).length >= 6 ? bundle.keyStats : catalog.keyStats;
+  const geoReviewer = await resolveProfileForGeoAsync(row.targetGeo, "REVIEWER");
   const nextReviewerName =
-    overrides?.reviewerName?.trim() || row.reviewerName || "Dr. Priya Nair";
+    overrides?.reviewerName?.trim() || row.reviewerName || geoReviewer.name;
   const nextReviewerCreds =
     overrides?.reviewerCreds?.trim() ||
     row.reviewerCreds ||
-    "Licensed Structural & Modular Reviewer (PE)";
+    geoReviewer.credentials;
+  const nextReviewerSlug =
+    overrides?.reviewerName?.trim()
+      ? resolveReviewerProfile(overrides.reviewerName.trim(), row.targetGeo).slug
+      : row.reviewerSlug || geoReviewer.slug;
   const nextReviewedAt = row.reviewedAt || new Date();
 
   const titleVal = typeof overrides?.title === "string" ? overrides.title : bundle.title;
@@ -354,6 +361,7 @@ export async function humanizeAndUpgradePostRow(
       vendorSnapshotJson: JSON.stringify(nextVendors),
       reviewerName: nextReviewerName,
       reviewerCreds: nextReviewerCreds,
+      reviewerSlug: nextReviewerSlug,
       reviewedAt: nextReviewedAt,
       contentMarkdown: compiled.contentMarkdown,
       wordCount: score.wordCount,

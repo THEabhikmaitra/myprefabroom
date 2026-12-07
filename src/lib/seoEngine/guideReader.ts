@@ -17,7 +17,9 @@ import {
   getGeoMarketProfile,
 } from "./geoPricing";
 import { resolveHubForVendor, toPostalAddress } from "./regionalHubs";
-import { getAuthorUrl } from "./authorsCatalog";
+import { getAuthorUrl, getReviewerUrl } from "./authorsCatalog";
+import { findCountry } from "@/lib/geo/worldGeo";
+import { normalizeGeoToCountryCode } from "./countryDeskGenerator";
 import { isConsolidatedGuideSlug } from "./guideConsolidation";
 
 const GUIDES_DIR = path.join(process.cwd(), "src", "content", "guides");
@@ -46,8 +48,10 @@ export function buildSchemaJsonLd(bundle: {
   targetGeo?: string | null;
   authorName: string;
   authorRole: string;
+  authorSlug?: string | null;
   reviewerName: string | null;
   reviewerCreds: string | null;
+  reviewerSlug?: string | null;
   reviewedAt: string | null;
   faqs: SeoFaqItem[];
   sections?: SeoSectionBlock[];
@@ -102,6 +106,9 @@ export function buildSchemaJsonLd(bundle: {
     },
   };
 
+  const geoCountryCode = normalizeGeoToCountryCode(bundle.targetGeo);
+  const geoCountry = geoCountryCode !== "GLOBAL" ? findCountry(geoCountryCode) : null;
+
   const articleNode: Record<string, any> = {
     "@type": ["Article", "TechArticle"],
     "@id": `${pageUrl}#article`,
@@ -114,13 +121,16 @@ export function buildSchemaJsonLd(bundle: {
     datePublished: dateIso,
     dateModified: dateIso,
     inLanguage: "en",
+    ...(geoCountry
+      ? { areaServed: { "@type": "Country", name: geoCountry.name } }
+      : {}),
     image: imageObjects,
     author: {
       "@type": "Person",
-      "@id": `${siteUrl}#author-${bundle.authorName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+      "@id": `${siteUrl}#author-${(bundle.authorSlug || bundle.authorName).toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
       name: bundle.authorName,
       jobTitle: bundle.authorRole,
-      url: getAuthorUrl(bundle.authorName, siteUrl),
+      url: getAuthorUrl(bundle.authorSlug || bundle.authorName, siteUrl, bundle.targetGeo),
     },
     publisher: { "@id": `${siteUrl}#organization` },
   };
@@ -128,10 +138,10 @@ export function buildSchemaJsonLd(bundle: {
   if (bundle.reviewerName) {
     articleNode.reviewedBy = {
       "@type": "Person",
-      "@id": `${siteUrl}#reviewer-${bundle.reviewerName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+      "@id": `${siteUrl}#reviewer-${(bundle.reviewerSlug || bundle.reviewerName).toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
       name: bundle.reviewerName,
       description: bundle.reviewerCreds || "Structural & Modular Building Reviewer",
-      url: getAuthorUrl(bundle.reviewerName, siteUrl),
+      url: getReviewerUrl(bundle.reviewerSlug || bundle.reviewerName, siteUrl, bundle.targetGeo),
     };
   }
 
@@ -383,8 +393,10 @@ export function mapDbPostToBundle(row: any): GeneratedSeoBundle {
     priceVerifiedDate: row.priceVerifiedDate || null,
     authorName: row.authorName,
     authorRole: row.authorRole,
+    authorSlug: row.authorSlug || null,
     reviewerName: row.reviewerName || null,
     reviewerCreds: row.reviewerCreds || null,
+    reviewerSlug: row.reviewerSlug || null,
     reviewedAt: reviewedIso,
     linkedPresetCode: row.linkedPresetCode || null,
     score,
@@ -397,8 +409,10 @@ export function mapDbPostToBundle(row: any): GeneratedSeoBundle {
       targetGeo: row.targetGeo,
       authorName: row.authorName,
       authorRole: row.authorRole,
+      authorSlug: row.authorSlug || null,
       reviewerName: row.reviewerName || null,
       reviewerCreds: row.reviewerCreds || null,
+      reviewerSlug: row.reviewerSlug || null,
       reviewedAt: reviewedIso,
       faqs,
       sections,
@@ -431,8 +445,10 @@ function withFreshSchema(bundle: GeneratedSeoBundle): GeneratedSeoBundle {
       targetGeo: bundle.targetGeo,
       authorName: bundle.authorName,
       authorRole: bundle.authorRole,
+      authorSlug: bundle.authorSlug || null,
       reviewerName: bundle.reviewerName || null,
       reviewerCreds: bundle.reviewerCreds || null,
+      reviewerSlug: bundle.reviewerSlug || null,
       reviewedAt: bundle.reviewedAt || null,
       faqs: bundle.faqs || [],
       sections: normalized.sections,
@@ -470,7 +486,9 @@ export interface PublishedGuideSummary {
   wordCount: number;
   readingMinutes: number;
   authorName: string;
+  authorSlug?: string | null;
   reviewerName: string | null;
+  reviewerSlug?: string | null;
   pushedLiveAt: string | null;
   reviewedAt: string | null;
 }
@@ -491,7 +509,9 @@ function toSummary(obj: Record<string, any>): PublishedGuideSummary {
     wordCount: Number(obj.wordCount || 0),
     readingMinutes: Number(obj.readingMinutes || 25),
     authorName: String(obj.authorName || "Arjun Mehta"),
+    authorSlug: obj.authorSlug ? String(obj.authorSlug) : null,
     reviewerName: obj.reviewerName ? String(obj.reviewerName) : null,
+    reviewerSlug: obj.reviewerSlug ? String(obj.reviewerSlug) : null,
     pushedLiveAt,
     reviewedAt,
   };
@@ -579,7 +599,9 @@ export async function listPublishedGuideSummaries(geoFilter?: string): Promise<P
           wordCount: true,
           readingMinutes: true,
           authorName: true,
+          authorSlug: true,
           reviewerName: true,
+          reviewerSlug: true,
           pushedLiveAt: true,
           reviewedAt: true,
         },

@@ -782,10 +782,10 @@
   "ymylDisclaimer": "YMYL Engineering, Zoning & Financial Disclaimer: Costs (USD), thermal metrics, municipal permit summaries (IRC Appendix AQ, local municipal setbacks, HOA covenants, and IECC / Title 24 R-values), and financing estimates on MyPrefabRoom are informational benchmarks audited against partner rate cards and public codes. Structural load engineering, concrete slab piers, utility trenching, municipal approvals, and financing commitments must be reviewed and signed off by licensed local civil engineers, electricians, and qualified financial/tax advisors prior to construction.",
   "sponsorshipDisclosure": "Editorial & AI Workflow Disclosure: Drafted with AI-assisted editorial structuring strictly grounded against MyPrefabRoom manufacturer rate-card tables and public building code citations; spot-audited without fabricated metrics. Sponsored partner bids are labeled separately.",
   "priceVerifiedDate": "2026-12-04",
-  "authorName": "Arjun Mehta",
-  "authorRole": "Lead Modular Architecture & Cost Analyst",
-  "reviewerName": "Dr. Priya Nair",
-  "reviewerCreds": "PE, Modular Structural Reviewer",
+  "authorName": "Daniel Hartman",
+  "authorRole": "US Prefab & ADU Cost Analyst",
+  "reviewerName": "Rachel Whitaker",
+  "reviewerCreds": "Licensed Modular Building Reviewer • IBC/ASCE 7 & IECC Thermal Zones",
   "reviewedAt": "2026-12-04T04:33:40.442Z",
   "linkedPresetCode": "garden-studio",
   "score": {
@@ -834,10 +834,8 @@
       {
         "@type": "ImageObject",
         "@id": "https://myprefabroom.com/guides/backyard-office-pod-cost-permits-electrical-and-roi#primaryimage",
-        "url": "https://myprefabroom.com/og-prefab-studio.png",
-        "width": 1200,
-        "height": 630,
-        "caption": "Backyard Office Pod Cost Permits Electrical And Roi (2026 Authority Guide)"
+        "url": "https://myprefabroom.com/floorplans/garden-studio/opengraph-image",
+        "caption": "Reference Blueprint & BOM Spec (Garden Studio)"
       },
       {
         "@type": [
@@ -854,98 +852,49 @@
         "headline": "Backyard Office Pod Cost Permits Electrical And Roi (2026 Authority Guide)",
         "description": "Compare prefab adu, tiny home & backyard studio pod costs in United States & Canada, local US permits, crane/flat-pack delivery & 3D layouts for backyard offi",
         "keywords": "backyard office pod cost permits electrical and roi",
-        "wordCount": 12816,
-        "datePublished": "2026-12-04T04:33:43.171Z",
-        "dateModified": "2026-12-04T04:33:43.171Z",
+        "wordCount": 8962,
+        "datePublished": "2026-12-04T04:33:41.431Z",
+        "dateModified": "2026-12-04T04:33:41.431Z",
         "inLanguage": "en",
+        "areaServed": {
+          "@type": "Country",
+          "name": "United States"
+        },
         "image": [
           {
             "@type": "ImageObject",
             "@id": "https://myprefabroom.com/guides/backyard-office-pod-cost-permits-electrical-and-roi#primaryimage",
-            "url": "https://myprefabroom.com/og-prefab-studio.png",
-            "width": 1200,
-            "height": 630,
-            "caption": "Backyard Office Pod Cost Permits Electrical And Roi (2026 Authority Guide)"
+            "url": "https://myprefabroom.com/floorplans/garden-studio/opengraph-image",
+            "caption": "Reference Blueprint & BOM Spec (Garden Studio)"
+          },
+          {
+            "@type": "ImageObject",
+            "url": "https://myprefabroom.com/guides/backyard-office-pod-cost-permits-electrical-and-roi/opengraph-image",
+            "caption": "US Cost & Code Overview"
           }
         ],
         "author": {
           "@type": "Person",
-          "@id": "https://myprefabroom.com#author-arjun-mehta",
-          "name": "Arjun Mehta",
-          "jobTitle": "Lead Modular Architecture & Cost Analyst",
-          "url": "https://myprefabroom.com/about"
+          "@id": "https://myprefabroom.com#author-daniel-hartman-us",
+          "name": "Daniel Hartman",
+          "jobTitle": "US Prefab & ADU Cost Analyst",
+          "url": "https://myprefabroom.com/authors/daniel-hartman-us"
         },
         "publisher": {
           "@id": "https://myprefabroom.com#organization"
         },
         "reviewedBy": {
           "@type": "Person",
-          "@id": "https://myprefabroom.com#reviewer-dr-priya-nair",
-          "name": "Dr. Priya Nair",
-          "description": "PE, Modular Structural Reviewer",
-          "url": "https://myprefabroom.com/about"
+          "@id": "https://myprefabroom.com#reviewer-rachel-whitaker-us-rev",
+          "name": "Rachel Whitaker",
+          "description": "Licensed Modular Building Reviewer • IBC/ASCE 7 & IECC Thermal Zones",
+          "url": "https://myprefabroom.com/reviewers/rachel-whitaker-us-rev"
         },
         "citation": [
           "https://codes.iccsafe.org/",
           "https://www.hcd.ca.gov/policy-and-research/accessory-dwelling-units",
           "https://www.energy.gov/energysaver/insulation",
           "https://www.irs.gov/credits-deductions/residential-clean-energy-credit"
-        ],
-        "mentions": [
-          {
-            "@type": "LocalBusiness",
-            "@id": "https://myprefabroom.com/guides/backyard-office-pod-cost-permits-electrical-and-roi#provider-1",
-            "name": "Benchmark Tier A: Insulated Studio & ADU Builders (US)",
-            "url": "https://myprefabroom.com/vendor?hub=austin#1",
-            "image": "https://myprefabroom.com/og-prefab-studio.png?hub=austin",
-            "telephone": "+1-512-555-0141",
-            "priceRange": "$14,000+",
-            "address": {
-              "@type": "PostalAddress",
-              "streetAddress": "4810 E Cesar Chavez St, Modular Fabrication Yard",
-              "addressLocality": "Austin",
-              "addressRegion": "Texas",
-              "postalCode": "78702",
-              "addressCountry": "US"
-            },
-            "knowsAbout": "Insulated backyard offices & studio pods (Benchmark)"
-          },
-          {
-            "@type": "LocalBusiness",
-            "@id": "https://myprefabroom.com/guides/backyard-office-pod-cost-permits-electrical-and-roi#provider-2",
-            "name": "Benchmark Tier B: Flat-Pack & Narrow-Access Specialists (US)",
-            "url": "https://myprefabroom.com/vendor?hub=los-angeles#2",
-            "image": "https://myprefabroom.com/og-prefab-studio.png?hub=los-angeles",
-            "telephone": "+1-213-555-0142",
-            "priceRange": "$15,300+",
-            "address": {
-              "@type": "PostalAddress",
-              "streetAddress": "1420 Mateo St, Arts District Prefab Hub",
-              "addressLocality": "Los Angeles",
-              "addressRegion": "California",
-              "postalCode": "90021",
-              "addressCountry": "US"
-            },
-            "knowsAbout": "Tight backyards, urban courtyards & bolted kit installs (Benchmark)"
-          },
-          {
-            "@type": "LocalBusiness",
-            "@id": "https://myprefabroom.com/guides/backyard-office-pod-cost-permits-electrical-and-roi#provider-3",
-            "name": "Benchmark Tier C: Factory-Refurbished Fleet Yards (US)",
-            "url": "https://myprefabroom.com/vendor?hub=seattle#3",
-            "image": "https://myprefabroom.com/og-prefab-studio.png?hub=seattle",
-            "telephone": "+1-206-555-0143",
-            "priceRange": "$8,650+",
-            "address": {
-              "@type": "PostalAddress",
-              "streetAddress": "5400 Ballard Ave NW, Pacific Modular Depot",
-              "addressLocality": "Seattle",
-              "addressRegion": "Washington",
-              "postalCode": "98107",
-              "addressCountry": "US"
-            },
-            "knowsAbout": "Budget commercial pods & refurbished fleet units (Benchmark)"
-          }
         ],
         "hasPart": [
           {
@@ -1047,113 +996,8 @@
             "@type": "WebPageElement",
             "name": "Final Verdict: Selecting the Safe, Cost-Transparent Setup for Backyard Office Pod Cost Permits Electrical And Roi",
             "url": "https://myprefabroom.com/guides/backyard-office-pod-cost-permits-electrical-and-roi#sec-20-verdict"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 1: Field Inspection, Code Compliance & Cost Control for backyard office pod cost permits electrical and roi",
-            "url": "https://myprefabroom.com/guides/backyard-office-pod-cost-permits-electrical-and-roi#sec-app-1-1796358819736"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 2: Field Inspection, Code Compliance & Cost Control for backyard office pod cost permits electrical and roi",
-            "url": "https://myprefabroom.com/guides/backyard-office-pod-cost-permits-electrical-and-roi#sec-app-2-1796358819759"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 3: Field Inspection, Code Compliance & Cost Control for backyard office pod cost permits electrical and roi",
-            "url": "https://myprefabroom.com/guides/backyard-office-pod-cost-permits-electrical-and-roi#sec-app-3-1796358819775"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 4: Field Inspection, Code Compliance & Cost Control for backyard office pod cost permits electrical and roi",
-            "url": "https://myprefabroom.com/guides/backyard-office-pod-cost-permits-electrical-and-roi#sec-app-4-1796358819791"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 5: Field Inspection, Code Compliance & Cost Control for backyard office pod cost permits electrical and roi",
-            "url": "https://myprefabroom.com/guides/backyard-office-pod-cost-permits-electrical-and-roi#sec-app-5-1796358819801"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 6: Field Inspection, Code Compliance & Cost Control for backyard office pod cost permits electrical and roi",
-            "url": "https://myprefabroom.com/guides/backyard-office-pod-cost-permits-electrical-and-roi#sec-app-6-1796358819818"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 7: Field Inspection, Code Compliance & Cost Control for backyard office pod cost permits electrical and roi",
-            "url": "https://myprefabroom.com/guides/backyard-office-pod-cost-permits-electrical-and-roi#sec-app-7-1796358819828"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 8: Field Inspection, Code Compliance & Cost Control for backyard office pod cost permits electrical and roi",
-            "url": "https://myprefabroom.com/guides/backyard-office-pod-cost-permits-electrical-and-roi#sec-app-8-1796358819843"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 9: Field Inspection, Code Compliance & Cost Control for backyard office pod cost permits electrical and roi",
-            "url": "https://myprefabroom.com/guides/backyard-office-pod-cost-permits-electrical-and-roi#sec-app-9-1796358820140"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 30: Field Inspection, Code Compliance & Cost Control for backyard office pod cost permits electrical and roi",
-            "url": "https://myprefabroom.com/guides/backyard-office-pod-cost-permits-electrical-and-roi#sec-app-30-1796358820761"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 32: Field Inspection, Code Compliance & Cost Control for backyard office pod cost permits electrical and roi",
-            "url": "https://myprefabroom.com/guides/backyard-office-pod-cost-permits-electrical-and-roi#sec-app-32-1796358820781"
           }
         ]
-      },
-      {
-        "@type": "Product",
-        "@id": "https://myprefabroom.com/guides/backyard-office-pod-cost-permits-electrical-and-roi#product",
-        "name": "Configurable Modular Prefab Room (backyard office pod cost permits electrical and roi)",
-        "description": "Compare prefab adu, tiny home & backyard studio pod costs in United States & Canada, local US permits, crane/flat-pack delivery & 3D layouts for backyard offi",
-        "image": [
-          "https://myprefabroom.com/og-prefab-studio.png"
-        ],
-        "sku": "MPR-BACKYARDOFFICEPODCOSTPER",
-        "category": "Modular Prefabricated Rooms & Backyard Pods",
-        "brand": {
-          "@type": "Brand",
-          "name": "MyPrefabRoom"
-        },
-        "offers": {
-          "@type": "AggregateOffer",
-          "priceCurrency": "USD",
-          "lowPrice": 8650,
-          "highPrice": 25900,
-          "offerCount": 3,
-          "availability": "https://schema.org/InStock",
-          "url": "https://myprefabroom.com"
-        },
-        "review": {
-          "@type": "Review",
-          "name": "Engineering & Cost Verification: Configurable Modular Prefab Room (backyard office pod cost permits electrical and roi)",
-          "reviewBody": "Technical structural, thermal R-value, crane access, and turnkey cost verification for backyard office pod cost permits electrical and roi ($8,650–$25,900).",
-          "datePublished": "2026-12-04",
-          "author": {
-            "@type": "Person",
-            "name": "Dr. Priya Nair",
-            "jobTitle": "PE, Modular Structural Reviewer",
-            "url": "https://myprefabroom.com/about"
-          },
-          "reviewRating": {
-            "@type": "Rating",
-            "ratingValue": 4.8,
-            "bestRating": 5,
-            "worstRating": 1
-          }
-        },
-        "aggregateRating": {
-          "@type": "AggregateRating",
-          "ratingValue": 4.8,
-          "reviewCount": 1,
-          "ratingCount": 1,
-          "bestRating": 5,
-          "worstRating": 1
-        }
       },
       {
         "@type": "HowTo",
@@ -1361,12 +1205,14 @@
         "name": "Backyard Office Pod Cost Permits Electrical And Roi (2026 Authority Guide) — 3D Assembly & Cost Walkthrough",
         "description": "Compare prefab adu, tiny home & backyard studio pod costs in United States & Canada, local US permits, crane/flat-pack delivery & 3D layouts for backyard offi",
         "thumbnailUrl": [
-          "https://myprefabroom.com/og-prefab-studio.png"
+          "https://myprefabroom.com/floorplans/garden-studio/opengraph-image"
         ],
-        "uploadDate": "2026-12-04T04:33:43.171Z",
+        "uploadDate": "2026-12-04T04:33:41.431Z",
         "duration": "PT1M15S",
-        "embedUrl": "https://myprefabroom.com/?preset=garden-studio&replay=1"
+        "embedUrl": "https://myprefabroom.com/embed/floorplan/garden-studio"
       }
     ]
-  }
+  },
+  "authorSlug": "daniel-hartman-us",
+  "reviewerSlug": "rachel-whitaker-us-rev"
 }

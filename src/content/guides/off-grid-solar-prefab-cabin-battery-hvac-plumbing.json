@@ -789,9 +789,9 @@
   "sponsorshipDisclosure": "Editorial & AI Workflow Disclosure: Drafted with AI-assisted editorial structuring strictly grounded against MyPrefabRoom manufacturer rate-card tables and public building code citations; spot-audited without fabricated metrics. Sponsored partner bids are labeled separately.",
   "priceVerifiedDate": "2026-12-02",
   "authorName": "Arjun Mehta",
-  "authorRole": "Lead Modular Architecture & Cost Analyst",
+  "authorRole": "Modular Construction Specialist & 3D Design Lead",
   "reviewerName": "Dr. Priya Nair",
-  "reviewerCreds": "Licensed Structural & Modular Reviewer (PE)",
+  "reviewerCreds": "Ph.D. Structural Engineering • IS 800, Eurocode 3 & IRC Cross-Audit",
   "reviewedAt": "2026-12-02T17:38:59.287Z",
   "linkedPresetCode": "terrace-room",
   "score": {
@@ -840,10 +840,8 @@
       {
         "@type": "ImageObject",
         "@id": "https://myprefabroom.com/guides/off-grid-solar-prefab-cabin-battery-hvac-plumbing#primaryimage",
-        "url": "https://myprefabroom.com/og-prefab-studio.png",
-        "width": 1200,
-        "height": 630,
-        "caption": "Off Grid Solar Prefab Cabin Battery Hvac And Plumbing Sizing (2026 Authority Guide)"
+        "url": "https://myprefabroom.com/floorplans/terrace-room/opengraph-image",
+        "caption": "Reference Blueprint & BOM Spec (Terrace Room)"
       },
       {
         "@type": [
@@ -860,36 +858,39 @@
         "headline": "Off Grid Solar Prefab Cabin Battery Hvac And Plumbing Sizing (2026 Authority Guide)",
         "description": "Compare factory-built modular home & room costs (USD) in Global Markets, permits, delivery & 3D layouts for off grid solar prefab cabin battery hvac and",
         "keywords": "off grid solar prefab cabin battery hvac and plumbing sizing",
-        "wordCount": 12334,
-        "datePublished": "2026-12-02T18:12:17.188Z",
-        "dateModified": "2026-12-02T18:12:17.188Z",
+        "wordCount": 9076,
+        "datePublished": "2026-12-02T18:12:17.181Z",
+        "dateModified": "2026-12-02T18:12:17.181Z",
         "inLanguage": "en",
         "image": [
           {
             "@type": "ImageObject",
             "@id": "https://myprefabroom.com/guides/off-grid-solar-prefab-cabin-battery-hvac-plumbing#primaryimage",
-            "url": "https://myprefabroom.com/og-prefab-studio.png",
-            "width": 1200,
-            "height": 630,
-            "caption": "Off Grid Solar Prefab Cabin Battery Hvac And Plumbing Sizing (2026 Authority Guide)"
+            "url": "https://myprefabroom.com/floorplans/terrace-room/opengraph-image",
+            "caption": "Reference Blueprint & BOM Spec (Terrace Room)"
+          },
+          {
+            "@type": "ImageObject",
+            "url": "https://myprefabroom.com/guides/off-grid-solar-prefab-cabin-battery-hvac-plumbing/opengraph-image",
+            "caption": "GLOBAL Cost & Code Overview"
           }
         ],
         "author": {
           "@type": "Person",
           "@id": "https://myprefabroom.com#author-arjun-mehta",
           "name": "Arjun Mehta",
-          "jobTitle": "Lead Modular Architecture & Cost Analyst",
-          "url": "https://myprefabroom.com/about"
+          "jobTitle": "Modular Construction Specialist & 3D Design Lead",
+          "url": "https://myprefabroom.com/authors/arjun-mehta"
         },
         "publisher": {
           "@id": "https://myprefabroom.com#organization"
         },
         "reviewedBy": {
           "@type": "Person",
-          "@id": "https://myprefabroom.com#reviewer-dr-priya-nair",
+          "@id": "https://myprefabroom.com#reviewer-priya-nair",
           "name": "Dr. Priya Nair",
-          "description": "Licensed Structural & Modular Reviewer (PE)",
-          "url": "https://myprefabroom.com/about"
+          "description": "Ph.D. Structural Engineering • IS 800, Eurocode 3 & IRC Cross-Audit",
+          "url": "https://myprefabroom.com/reviewers/priya-nair"
         },
         "citation": [
           "https://codes.iccsafe.org/",
@@ -897,62 +898,6 @@
           "https://www.energy.gov/energysaver/insulation",
           "https://www.bis.gov.in/",
           "https://ncc.abcb.gov.au/"
-        ],
-        "mentions": [
-          {
-            "@type": "LocalBusiness",
-            "@id": "https://myprefabroom.com/guides/off-grid-solar-prefab-cabin-battery-hvac-plumbing#provider-1",
-            "name": "Benchmark Tier A: Insulated Studio & ADU Builders (GLOBAL)",
-            "url": "https://myprefabroom.com/vendor?hub=austin#1",
-            "image": "https://myprefabroom.com/og-prefab-studio.png?hub=austin",
-            "telephone": "+1-512-555-0141",
-            "priceRange": "$14,000+",
-            "address": {
-              "@type": "PostalAddress",
-              "streetAddress": "4810 E Cesar Chavez St, Modular Fabrication Yard",
-              "addressLocality": "Austin",
-              "addressRegion": "Texas",
-              "postalCode": "78702",
-              "addressCountry": "US"
-            },
-            "knowsAbout": "Insulated backyard offices & studio pods (Benchmark)"
-          },
-          {
-            "@type": "LocalBusiness",
-            "@id": "https://myprefabroom.com/guides/off-grid-solar-prefab-cabin-battery-hvac-plumbing#provider-2",
-            "name": "Benchmark Tier B: Flat-Pack & Narrow-Access Specialists (GLOBAL)",
-            "url": "https://myprefabroom.com/vendor?hub=los-angeles#2",
-            "image": "https://myprefabroom.com/og-prefab-studio.png?hub=los-angeles",
-            "telephone": "+1-213-555-0142",
-            "priceRange": "$15,300+",
-            "address": {
-              "@type": "PostalAddress",
-              "streetAddress": "1420 Mateo St, Arts District Prefab Hub",
-              "addressLocality": "Los Angeles",
-              "addressRegion": "California",
-              "postalCode": "90021",
-              "addressCountry": "US"
-            },
-            "knowsAbout": "Tight backyards, urban courtyards & bolted kit installs (Benchmark)"
-          },
-          {
-            "@type": "LocalBusiness",
-            "@id": "https://myprefabroom.com/guides/off-grid-solar-prefab-cabin-battery-hvac-plumbing#provider-3",
-            "name": "Benchmark Tier C: Factory-Refurbished Fleet Yards (GLOBAL)",
-            "url": "https://myprefabroom.com/vendor?hub=seattle#3",
-            "image": "https://myprefabroom.com/og-prefab-studio.png?hub=seattle",
-            "telephone": "+1-206-555-0143",
-            "priceRange": "$8,650+",
-            "address": {
-              "@type": "PostalAddress",
-              "streetAddress": "5400 Ballard Ave NW, Pacific Modular Depot",
-              "addressLocality": "Seattle",
-              "addressRegion": "Washington",
-              "postalCode": "98107",
-              "addressCountry": "US"
-            },
-            "knowsAbout": "Budget commercial pods & refurbished fleet units (Benchmark)"
-          }
         ],
         "hasPart": [
           {
@@ -1054,103 +999,8 @@
             "@type": "WebPageElement",
             "name": "Final Verdict: Selecting the Safe, Cost-Transparent Setup for Off Grid Solar Prefab Cabin Battery Hvac And Plumbing Sizing",
             "url": "https://myprefabroom.com/guides/off-grid-solar-prefab-cabin-battery-hvac-plumbing#sec-20-verdict"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 1: Field Inspection, Code Compliance & Cost Control for off grid solar prefab cabin battery hvac and plumbing sizing",
-            "url": "https://myprefabroom.com/guides/off-grid-solar-prefab-cabin-battery-hvac-plumbing#sec-app-1-1796235137012"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 2: Field Inspection, Code Compliance & Cost Control for off grid solar prefab cabin battery hvac and plumbing sizing",
-            "url": "https://myprefabroom.com/guides/off-grid-solar-prefab-cabin-battery-hvac-plumbing#sec-app-2-1796235137017"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 3: Field Inspection, Code Compliance & Cost Control for off grid solar prefab cabin battery hvac and plumbing sizing",
-            "url": "https://myprefabroom.com/guides/off-grid-solar-prefab-cabin-battery-hvac-plumbing#sec-app-3-1796235137022"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 4: Field Inspection, Code Compliance & Cost Control for off grid solar prefab cabin battery hvac and plumbing sizing",
-            "url": "https://myprefabroom.com/guides/off-grid-solar-prefab-cabin-battery-hvac-plumbing#sec-app-4-1796235137027"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 5: Field Inspection, Code Compliance & Cost Control for off grid solar prefab cabin battery hvac and plumbing sizing",
-            "url": "https://myprefabroom.com/guides/off-grid-solar-prefab-cabin-battery-hvac-plumbing#sec-app-5-1796235137031"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 6: Field Inspection, Code Compliance & Cost Control for off grid solar prefab cabin battery hvac and plumbing sizing",
-            "url": "https://myprefabroom.com/guides/off-grid-solar-prefab-cabin-battery-hvac-plumbing#sec-app-6-1796235137037"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 7: Field Inspection, Code Compliance & Cost Control for off grid solar prefab cabin battery hvac and plumbing sizing",
-            "url": "https://myprefabroom.com/guides/off-grid-solar-prefab-cabin-battery-hvac-plumbing#sec-app-7-1796235137043"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 8: Field Inspection, Code Compliance & Cost Control for off grid solar prefab cabin battery hvac and plumbing sizing",
-            "url": "https://myprefabroom.com/guides/off-grid-solar-prefab-cabin-battery-hvac-plumbing#sec-app-8-1796235137050"
-          },
-          {
-            "@type": "WebPageElement",
-            "name": "Deep Engineering Appendix 9: Field Inspection, Code Compliance & Cost Control for off grid solar prefab cabin battery hvac and plumbing sizing",
-            "url": "https://myprefabroom.com/guides/off-grid-solar-prefab-cabin-battery-hvac-plumbing#sec-app-9-1796235137109"
           }
         ]
-      },
-      {
-        "@type": "Product",
-        "@id": "https://myprefabroom.com/guides/off-grid-solar-prefab-cabin-battery-hvac-plumbing#product",
-        "name": "Configurable Modular Prefab Room (off grid solar prefab cabin battery hvac and plumbing sizing)",
-        "description": "Compare factory-built modular home & room costs (USD) in Global Markets, permits, delivery & 3D layouts for off grid solar prefab cabin battery hvac and",
-        "image": [
-          "https://myprefabroom.com/og-prefab-studio.png"
-        ],
-        "sku": "MPR-OFFGRIDSOLARPREFABCABINB",
-        "category": "Modular Prefabricated Rooms & Backyard Pods",
-        "brand": {
-          "@type": "Brand",
-          "name": "MyPrefabRoom"
-        },
-        "offers": {
-          "@type": "AggregateOffer",
-          "priceCurrency": "USD",
-          "lowPrice": 8650,
-          "highPrice": 25900,
-          "offerCount": 3,
-          "availability": "https://schema.org/InStock",
-          "url": "https://myprefabroom.com"
-        },
-        "review": {
-          "@type": "Review",
-          "name": "Engineering & Cost Verification: Configurable Modular Prefab Room (off grid solar prefab cabin battery hvac and plumbing sizing)",
-          "reviewBody": "Technical structural, thermal R-value, crane access, and turnkey cost verification for off grid solar prefab cabin battery hvac and plumbing sizing ($8,650–$25,900).",
-          "datePublished": "2026-12-02",
-          "author": {
-            "@type": "Person",
-            "name": "Dr. Priya Nair",
-            "jobTitle": "Licensed Structural & Modular Reviewer (PE)",
-            "url": "https://myprefabroom.com/about"
-          },
-          "reviewRating": {
-            "@type": "Rating",
-            "ratingValue": 4.8,
-            "bestRating": 5,
-            "worstRating": 1
-          }
-        },
-        "aggregateRating": {
-          "@type": "AggregateRating",
-          "ratingValue": 4.8,
-          "reviewCount": 1,
-          "ratingCount": 1,
-          "bestRating": 5,
-          "worstRating": 1
-        }
       },
       {
         "@type": "HowTo",
@@ -1351,7 +1201,21 @@
             }
           }
         ]
+      },
+      {
+        "@type": "VideoObject",
+        "@id": "https://myprefabroom.com/guides/off-grid-solar-prefab-cabin-battery-hvac-plumbing#video",
+        "name": "Off Grid Solar Prefab Cabin Battery Hvac And Plumbing Sizing (2026 Authority Guide) — 3D Assembly & Cost Walkthrough",
+        "description": "Compare factory-built modular home & room costs (USD) in Global Markets, permits, delivery & 3D layouts for off grid solar prefab cabin battery hvac and",
+        "thumbnailUrl": [
+          "https://myprefabroom.com/floorplans/terrace-room/opengraph-image"
+        ],
+        "uploadDate": "2026-12-02T18:12:17.181Z",
+        "duration": "PT1M15S",
+        "embedUrl": "https://myprefabroom.com/embed/floorplan/terrace-room"
       }
     ]
-  }
+  },
+  "authorSlug": "arjun-mehta",
+  "reviewerSlug": "priya-nair"
 }

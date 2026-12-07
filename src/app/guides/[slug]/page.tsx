@@ -5,7 +5,13 @@ import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import { buildSchemaJsonLd, getPublishedGuideBySlug, getRelatedClusterGuides } from "@/lib/seoEngine/guideReader";
 import { getAuthorAvatarUrl } from "@/lib/seoEngine/authorAvatars";
-import { getAuthorUrl, resolveAuthorProfile } from "@/lib/seoEngine/authorsCatalog";
+import {
+  getAuthorUrl,
+  getReviewerUrl,
+  resolveAuthorProfile,
+  resolveReviewerProfile,
+} from "@/lib/seoEngine/authorsCatalog";
+import { getProfileBySlugAsync } from "@/lib/seoEngine/authorProfileStore";
 import { resolveConsolidatedGuideTarget } from "@/lib/seoEngine/guideConsolidation";
 import { getRoomPresetByCode } from "@/lib/roomPresets";
 import { PresetSchematicThumb } from "@/components/floorplans/PresetSchematicCard";
@@ -135,8 +141,10 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
     targetGeo: guide.targetGeo,
     authorName: guide.authorName,
     authorRole: guide.authorRole,
+    authorSlug: guide.authorSlug || null,
     reviewerName: guide.reviewerName || null,
     reviewerCreds: guide.reviewerCreds || null,
+    reviewerSlug: guide.reviewerSlug || null,
     reviewedAt: guide.reviewedAt || null,
     faqs: guide.faqs || [],
     sections: guide.sections || [],
@@ -154,8 +162,16 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
     updatedAt: guide.pushedLiveAt || guide.reviewedAt || undefined,
   });
 
-  const authorProfile = resolveAuthorProfile(guide.authorName);
-  const reviewerProfile = guide.reviewerName ? resolveAuthorProfile(guide.reviewerName) : null;
+  const authorFallback = resolveAuthorProfile(guide.authorSlug || guide.authorName, guide.targetGeo);
+  const authorProfile =
+    (await getProfileBySlugAsync(guide.authorSlug || authorFallback.slug, "AUTHOR")) || authorFallback;
+  const reviewerFallback = guide.reviewerName
+    ? resolveReviewerProfile(guide.reviewerSlug || guide.reviewerName, guide.targetGeo)
+    : null;
+  const reviewerProfile = reviewerFallback
+    ? (await getProfileBySlugAsync(guide.reviewerSlug || reviewerFallback.slug, "REVIEWER")) ||
+      reviewerFallback
+    : null;
   const hasRealApprovedVendors = (guide.vendors || []).some(
     (v) => v.vendorId && !String(v.vendorId).startsWith("benchmark-")
   );
@@ -222,7 +238,7 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
                 title={guide.authorName || "Author"}
                 loading="eager"
                 unoptimized
-                src={getAuthorAvatarUrl(guide.authorName)}
+                src={getAuthorAvatarUrl(guide.authorName, "AUTHOR", authorProfile.avatarUrl)}
                 alt={guide.authorName || "Author"}
                 width={44}
                 height={44}
@@ -231,7 +247,7 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
               <div className="space-y-1 text-slate-700">
                 <p>
                   By{" "}
-                  <Link href={getAuthorUrl(guide.authorName)} className="font-bold text-slate-900 hover:text-emerald-800 hover:underline">
+                  <Link href={getAuthorUrl(guide.authorSlug || guide.authorName, undefined, guide.targetGeo)} className="font-bold text-slate-900 hover:text-emerald-800 hover:underline">
                     {authorProfile.name}
                   </Link>{" "}
                   <span className="text-slate-600">({guide.authorRole})</span>
@@ -242,7 +258,7 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
                       title={guide.reviewerName}
                       loading="eager"
                       unoptimized
-                      src={getAuthorAvatarUrl(guide.reviewerName)}
+                      src={getAuthorAvatarUrl(guide.reviewerName, "REVIEWER", reviewerProfile.avatarUrl)}
                       alt={guide.reviewerName}
                       width={20}
                       height={20}
@@ -250,7 +266,7 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
                     />
                     <span>
                       ✓ Technical Review:{" "}
-                      <Link href={getAuthorUrl(guide.reviewerName)} className="font-bold hover:underline">
+                      <Link href={getReviewerUrl(guide.reviewerSlug || guide.reviewerName, undefined, guide.targetGeo)} className="font-bold hover:underline">
                         {guide.reviewerName}
                       </Link>{" "}
                       ({guide.reviewerCreds})

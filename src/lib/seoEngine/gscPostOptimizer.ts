@@ -2,6 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { loadGroundedCatalog, GroundedCatalogSummary } from "./catalogGrounder";
 import { countWords, scoreSeoPost } from "./complianceScorer";
 import { formatLocalizedCatalogInr, getGeoMarketProfile } from "./geoPricing";
+import { resolveProfileForGeoAsync } from "./authorProfileStore";
+import { resolveReviewerProfile } from "./authorsCatalog";
 import { syncPublishedGuideFileAndCache } from "./batchJobManager";
 import { mapDbPostToBundle } from "./guideReader";
 import {
@@ -370,6 +372,13 @@ Return valid JSON:
     avgWarrantyYears: catalog.avgWarrantyYears,
   });
 
+  const geoReviewer = await resolveProfileForGeoAsync(row.targetGeo, "REVIEWER");
+  const effectiveReviewerName = row.reviewerName || geoReviewer.name;
+  const effectiveReviewerCreds = row.reviewerCreds || geoReviewer.credentials;
+  const effectiveReviewerSlug = row.reviewerName
+    ? resolveReviewerProfile(row.reviewerName, row.targetGeo).slug
+    : geoReviewer.slug;
+
   const score = scoreSeoPost({
     title: compiled.title,
     slug: row.slug,
@@ -385,7 +394,7 @@ Return valid JSON:
     ymylDisclaimer: row.ymylDisclaimer,
     sponsorshipDisclosure: row.sponsorshipDisclosure,
     authorName: row.authorName,
-    reviewerName: row.reviewerName || "Dr. Priya Nair",
+    reviewerName: effectiveReviewerName,
   });
 
   const qualityAudit = auditSeoPostQuality({
@@ -405,8 +414,8 @@ Return valid JSON:
     sponsorshipDisclosure: row.sponsorshipDisclosure,
     priceVerifiedDate: row.priceVerifiedDate || new Date().toISOString().slice(0, 10),
     authorName: row.authorName,
-    reviewerName: row.reviewerName || "Dr. Priya Nair",
-    reviewerCreds: row.reviewerCreds || "Licensed Structural & Modular Reviewer (PE)",
+    reviewerName: effectiveReviewerName,
+    reviewerCreds: effectiveReviewerCreds,
     reviewedAt: (row.reviewedAt || new Date()).toISOString(),
   });
 
@@ -422,6 +431,7 @@ Return valid JSON:
       wordCount: score.wordCount,
       readingMinutes: Math.max(20, Math.round(score.wordCount / 220)),
       scoreJson: JSON.stringify(score),
+      ...(row.reviewerSlug ? {} : { reviewerSlug: effectiveReviewerSlug }),
     },
   });
 

@@ -9,14 +9,27 @@ import { ROOM_PRESETS } from "@/lib/roomPresets";
 import { listPublicMakers } from "@/lib/vendors/publicMakerReader";
 import { resolveValidPreviewImage } from "@/lib/previewImageResolver";
 import { AUTHOR_PROFILES } from "@/lib/seoEngine/authorsCatalog";
+import { listMergedAuthorReviewerProfiles } from "@/lib/seoEngine/authorProfileStore";
 
 export const dynamic = "force-dynamic";
 
 const SITE_REVISION_DATE = new Date("2026-12-05T00:00:00Z");
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const cfg = await getPublicSiteSeoConfig();
+  const [cfg, allProfiles] = await Promise.all([
+    getPublicSiteSeoConfig(),
+    listMergedAuthorReviewerProfiles().catch(() =>
+      AUTHOR_PROFILES.map((a) => ({ ...a, profileType: a.profileType || "AUTHOR" }))
+    ),
+  ]);
   const baseUrl = cfg.siteUrl;
+
+  const profileRoutes: MetadataRoute.Sitemap = allProfiles.map((p) => ({
+    url: `${baseUrl}/${p.profileType === "REVIEWER" ? "reviewers" : "authors"}/${encodeURIComponent(p.slug)}`,
+    lastModified: SITE_REVISION_DATE,
+    changeFrequency: "monthly" as const,
+    priority: 0.55,
+  }));
 
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: `${baseUrl}/`, lastModified: SITE_REVISION_DATE, changeFrequency: "weekly", priority: 1.0 },
@@ -31,13 +44,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/prefab-rooms`, lastModified: SITE_REVISION_DATE, changeFrequency: "weekly", priority: 0.9 },
     { url: `${baseUrl}/marketplace`, lastModified: SITE_REVISION_DATE, changeFrequency: "daily", priority: 0.9 },
     { url: `${baseUrl}/designs`, lastModified: SITE_REVISION_DATE, changeFrequency: "daily", priority: 0.85 },
-    { url: `${baseUrl}/authors`, lastModified: SITE_REVISION_DATE, changeFrequency: "monthly", priority: 0.6 },
-    ...AUTHOR_PROFILES.map((a) => ({
-      url: `${baseUrl}/authors/${a.slug}`,
-      lastModified: SITE_REVISION_DATE,
-      changeFrequency: "monthly" as const,
-      priority: 0.5,
-    })),
+    { url: `${baseUrl}/authors`, lastModified: SITE_REVISION_DATE, changeFrequency: "weekly", priority: 0.65 },
+    { url: `${baseUrl}/reviewers`, lastModified: SITE_REVISION_DATE, changeFrequency: "weekly", priority: 0.65 },
+    ...profileRoutes,
     { url: `${baseUrl}/vendor`, lastModified: SITE_REVISION_DATE, changeFrequency: "weekly", priority: 0.7 },
     { url: `${baseUrl}/about`, lastModified: SITE_REVISION_DATE, changeFrequency: "monthly", priority: 0.5 },
     { url: `${baseUrl}/privacy`, lastModified: new Date("2026-11-01T00:00:00Z"), changeFrequency: "yearly", priority: 0.3 },

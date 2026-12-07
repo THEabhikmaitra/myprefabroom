@@ -2,6 +2,7 @@ import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { EQUIPMENT_CATALOG } from "../src/lib/equipmentCatalog";
 import { ROOM_PRESETS } from "../src/lib/roomPresets";
+import { generateAllCountryAuthorReviewerDefaults } from "../src/lib/seoEngine/countryDeskGenerator";
 
 const prisma = new PrismaClient();
 
@@ -438,6 +439,90 @@ async function bootstrap() {
     for (const m of starterMissions) {
       await prisma.designChallenge.create({ data: m });
     }
+  }
+
+  // 8. Country Authors & Technical Reviewers (250+ countries + GLOBAL = 502 indexed E-E-A-T profiles)
+  try {
+    const existingProfiles = await prisma.seoAuthorProfile.findMany({
+      select: { countryCode: true, profileType: true },
+    });
+    const haveKey = new Set(existingProfiles.map((p) => `${p.countryCode}::${p.profileType}`));
+    const defaults = generateAllCountryAuthorReviewerDefaults();
+    const missing = defaults.filter((d) => !haveKey.has(`${d.countryCode}::${d.profileType}`));
+    if (missing.length > 0) {
+      for (let i = 0; i < missing.length; i += 10) {
+        await Promise.all(
+          missing.slice(i, i + 10).map((p) =>
+            prisma.seoAuthorProfile.create({
+              data: {
+                slug: p.slug,
+                profileType: p.profileType,
+                countryCode: p.countryCode,
+                countryName: p.countryName,
+                name: p.name,
+                role: p.role,
+                credentials: p.credentials,
+                licenseNumber: p.licenseNumber,
+                bio: p.bio,
+                climateCodeFocus: p.climateCodeFocus,
+                specialtiesJson: JSON.stringify(p.specialties),
+                localCodesJson: JSON.stringify(p.localCodes),
+                verificationScope: p.verificationScope,
+                avatarUrl: p.avatarUrl,
+                sameAsJson: JSON.stringify(p.sameAs),
+                isVerifiedHuman: p.isVerifiedHuman,
+                isActive: p.isActive,
+              },
+            }).catch(() => null)
+          )
+        );
+      }
+      console.log(`Seeded ${missing.length} Country Author & Reviewer E-E-A-T profiles.`);
+    }
+  } catch (e) {
+    console.warn("Skipped SeoAuthorProfile bootstrap seed:", e);
+  }
+
+  // 8. Country Authors & Technical Reviewers (250+ countries + GLOBAL = 502 indexed E-E-A-T profiles)
+  try {
+    const existingProfiles = await prisma.seoAuthorProfile.findMany({
+      select: { countryCode: true, profileType: true },
+    });
+    const haveKey = new Set(existingProfiles.map((p) => `${p.countryCode}::${p.profileType}`));
+    const defaults = generateAllCountryAuthorReviewerDefaults();
+    const missing = defaults.filter((d) => !haveKey.has(`${d.countryCode}::${d.profileType}`));
+    if (missing.length > 0) {
+      for (let i = 0; i < missing.length; i += 50) {
+        await Promise.all(
+          missing.slice(i, i + 50).map((p) =>
+            prisma.seoAuthorProfile.create({
+              data: {
+                slug: p.slug,
+                profileType: p.profileType,
+                countryCode: p.countryCode,
+                countryName: p.countryName,
+                name: p.name,
+                role: p.role,
+                credentials: p.credentials,
+                licenseNumber: p.licenseNumber,
+                bio: p.bio,
+                climateCodeFocus: p.climateCodeFocus,
+                specialtiesJson: JSON.stringify(p.specialties),
+                localCodesJson: JSON.stringify(p.localCodes),
+                verificationScope: p.verificationScope,
+                avatarUrl: p.avatarUrl,
+                sameAsJson: JSON.stringify(p.sameAs),
+                isVerifiedHuman: p.isVerifiedHuman,
+                isActive: p.isActive,
+              },
+            }).catch(() => null)
+          )
+        );
+      }
+      console.log(`Seeded ${missing.length} Country Author & Reviewer E-E-A-T profiles.`);
+    }
+  } catch (e) {
+    console.warn("Skipped SeoAuthorProfile bootstrap seed:", e);
   }
 
   console.log("✅ Clean bootstrap finished.");

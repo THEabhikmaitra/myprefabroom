@@ -154,7 +154,7 @@ describe("SEO & Structured Schema Helpers", () => {
 
     const article = graph.find((n) => Array.isArray(n["@type"]) && n["@type"].includes("TechArticle"));
     expect(article?.author?.url).toContain("/authors/arjun-mehta");
-    expect(article?.reviewedBy?.url).toContain("/authors/priya-nair");
+    expect(article?.reviewedBy?.url).toContain("/reviewers/priya-nair");
     // Only real DB vendor emits LocalBusiness (benchmark-* placeholder excluded)
     expect(article?.mentions).toHaveLength(1);
     expect(article?.mentions?.[0]?.["@type"]).toBe("LocalBusiness");

@@ -32,6 +32,7 @@ import {
   AdminPresetsAndRatesPanel,
 } from "@/components/admin/AdminCatalogPanels";
 import { AdminSeoEnginePanel } from "@/components/admin/AdminSeoEnginePanel";
+import { AdminAuthorReviewerManager } from "@/components/admin/AdminAuthorReviewerManager";
 import { AdminTechSeoPanel } from "@/components/admin/AdminTechSeoPanel";
 import { AdminPartnersPanel } from "@/components/admin/AdminPartnersPanel";
 import { AdminMarketplaceOpsPanel } from "@/components/admin/AdminMarketplaceOpsPanel";
@@ -39,7 +40,7 @@ import { CurrencySwitcher } from "@/components/ui/CurrencySwitcher";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { formatMoney, normalizeCurrencyCode } from "@/lib/currency/fxEngine";
 
-type AdminTab = "overview" | "vendors" | "partners" | "ops" | "ads" | "users" | "elements" | "attributes" | "presets" | "seo" | "tech_seo";
+type AdminTab = "overview" | "vendors" | "partners" | "ops" | "ads" | "users" | "elements" | "attributes" | "presets" | "seo" | "authors" | "tech_seo";
 
 export default function AdminPortalPage() {
   const { currency, formatFromInr, formatFromCurrency } = useCurrency();
@@ -368,6 +369,7 @@ export default function AdminPortalPage() {
               ["attributes", `Attributes + Shaders (${attributes.length})`, Layers],
               ["presets", "Presets, Missions & Rates", Sliders],
               ["seo", "SEO Content Engine (5k+ HITL)", FileText],
+              ["authors", "Authors & Reviewers (250+)", Users],
               ["tech_seo", "Tech SEO, Scripts & Indexing", TechSeoGlobeIcon],
             ] as const
           ).map(([id, label, Icon]) => (
@@ -942,6 +944,9 @@ export default function AdminPortalPage() {
 
         {/* TAB 8: LOCAL 5,000+ WORD SEO ENGINE + HITL + PUSH LIVE */}
         {activeTab === "seo" && <AdminSeoEnginePanel onNotify={setStatusMsg} />}
+
+        {/* TAB 8B: COUNTRY AUTHORS & REVIEWERS (250+ COUNTRIES) */}
+        {activeTab === "authors" && <AdminAuthorReviewerManager onNotify={setStatusMsg} />}
 
         {/* TAB 9: TECH SEO, CUSTOM SCRIPTS, AUDIT & FAST INDEXING */}
         {activeTab === "tech_seo" && <AdminTechSeoPanel onNotify={setStatusMsg} />}

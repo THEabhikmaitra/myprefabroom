@@ -39,6 +39,12 @@ export const SiteFooter: React.FC = () => {
             <Link href="/guides" prefetch={false} title="Read Prefab Cost & Permit Guides" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
               Guides
             </Link>
+            <Link href="/authors" prefetch={false} title="Country Prefab Authors & Cost Research Desk" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
+              Authors
+            </Link>
+            <Link href="/reviewers" prefetch={false} title="Country Structural & Code Reviewers" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
+              Reviewers
+            </Link>
             <Link href="/about" prefetch={false} title="About MyPrefabRoom" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
               About
             </Link>

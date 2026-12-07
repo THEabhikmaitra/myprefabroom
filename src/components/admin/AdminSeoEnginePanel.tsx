@@ -2907,21 +2907,56 @@ export const AdminSeoEnginePanel: React.FC<{
 
               {/* HITL Sign-off & Push to Live */}
               <div className="p-4 rounded-2xl bg-slate-50 border border-emerald-300 space-y-3">
-                <div className="flex items-center space-x-2 font-bold text-emerald-800">
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>HITL Engineering Review Sign-Off &amp; Push to Live (myprefabroom.com)</span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center space-x-2 font-bold text-emerald-800">
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>HITL Engineering Review Sign-Off &amp; Push to Live (myprefabroom.com)</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const res = await fetch("/api/admin/seo/profiles", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            action: "RESOLVE_COUNTRY_PAIR",
+                            targetGeo: selectedPost.targetGeo || "GLOBAL",
+                          }),
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.error || "Resolve failed");
+                        if (data.author?.name) setEditAuthor(data.author.name);
+                        if (data.reviewer?.name) setEditReviewer(data.reviewer.name);
+                        if (data.reviewer?.credentials) setEditReviewerCreds(data.reviewer.credentials);
+                        onNotify(`Applied ${data.countryCode} desk: ${data.author?.name} + Reviewer ${data.reviewer?.name}`);
+                      } catch (err: any) {
+                        onNotify(`Bind country desk error: ${err.message}`);
+                      }
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold text-[11px]"
+                  >
+                    Bind {selectedPost.targetGeo || "GLOBAL"} Author &amp; Reviewer
+                  </button>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <input
                     type="text"
-                    placeholder="Reviewer Full Name * (e.g. Er. Vikram Deshmukh)"
+                    placeholder="Country Author Name *"
+                    value={editAuthor}
+                    onChange={(e) => setEditAuthor(e.target.value)}
+                    className="px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder-slate-500"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Reviewer Full Name * (country desk)"
                     value={editReviewer}
                     onChange={(e) => setEditReviewer(e.target.value)}
                     className="px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder-slate-500"
                   />
                   <input
                     type="text"
-                    placeholder="Credentials (e.g. B.E. Civil, Modular Consultant)"
+                    placeholder="Reviewer Credentials (local code audit)"
                     value={editReviewerCreds}
                     onChange={(e) => setEditReviewerCreds(e.target.value)}
                     className="px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder-slate-500"

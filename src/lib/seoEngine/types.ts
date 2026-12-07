@@ -119,8 +119,10 @@ export interface GeneratedSeoBundle {
   priceVerifiedDate: string | null;
   authorName: string;
   authorRole: string;
+  authorSlug?: string | null;
   reviewerName: string | null;
   reviewerCreds: string | null;
+  reviewerSlug?: string | null;
   reviewedAt: string | null;
   linkedPresetCode: string | null;
   video?: SeoGuideVideo | null;
