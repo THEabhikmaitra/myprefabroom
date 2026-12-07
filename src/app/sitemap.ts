@@ -29,6 +29,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/makers`, lastModified: SITE_REVISION_DATE, changeFrequency: "weekly", priority: 0.85 },
     { url: `${baseUrl}/partners`, lastModified: SITE_REVISION_DATE, changeFrequency: "weekly", priority: 0.85 },
     { url: `${baseUrl}/prefab-rooms`, lastModified: SITE_REVISION_DATE, changeFrequency: "weekly", priority: 0.9 },
+    { url: `${baseUrl}/marketplace`, lastModified: SITE_REVISION_DATE, changeFrequency: "daily", priority: 0.9 },
     { url: `${baseUrl}/designs`, lastModified: SITE_REVISION_DATE, changeFrequency: "daily", priority: 0.85 },
     { url: `${baseUrl}/authors`, lastModified: SITE_REVISION_DATE, changeFrequency: "monthly", priority: 0.6 },
     ...AUTHOR_PROFILES.map((a) => ({

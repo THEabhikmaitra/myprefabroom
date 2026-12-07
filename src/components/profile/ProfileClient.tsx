@@ -14,8 +14,10 @@ import {
   Globe,
   Loader2,
   Lock,
+  MessageSquareQuote,
   Save,
   Share2,
+  Store,
   Trash2,
   User as UserIcon,
 } from "lucide-react";
@@ -23,6 +25,8 @@ import { copyTextToClipboard, trackDesignTelemetry } from "@/lib/browserShare";
 import { useCurrency } from "@/components/providers/CurrencyProvider";
 import { formatMoney, normalizeCurrencyCode } from "@/lib/currency/fxEngine";
 import { OrderMilestonesPanel } from "@/components/orders/OrderMilestonesPanel";
+import { SellerListingsManager } from "@/components/marketplace/SellerListingsManager";
+import { MarketplaceInquiriesPanel } from "@/components/marketplace/MarketplaceInquiriesPanel";
 
 interface DesignItem {
   id: string;
@@ -34,6 +38,7 @@ interface DesignItem {
   viewCount: number;
   shareCount: number;
   remixCount: number;
+  quoteCount?: number;
   updatedAt: string;
   versions: Array<{
     versionNumber: number;
@@ -156,6 +161,7 @@ export const ProfileClient: React.FC<{
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileMsg, setProfileMsg] = useState<string | null>(null);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+  const [listingDesignId, setListingDesignId] = useState<string | null>(null);
   const [quotesSent, setQuotesSent] = useState<any[]>([]);
   const [lockingQuoteId, setLockingQuoteId] = useState<string | null>(null);
   const { currency, countryCode, taxLabel, formatFromInr, formatFromCurrency } = useCurrency();
@@ -485,6 +491,10 @@ export const ProfileClient: React.FC<{
                           <GitFork className="w-3.5 h-3.5 text-amber-800" />
                           <span>{design.remixCount}</span>
                         </span>
+                        <span className="inline-flex items-center space-x-1" title="Quotes Requested">
+                          <MessageSquareQuote className="w-3.5 h-3.5 text-violet-700" />
+                          <span>{design.quoteCount || 0}</span>
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -522,6 +532,20 @@ export const ProfileClient: React.FC<{
                       >
                         {copiedSlug === design.slug ? <Check className="w-3 h-3 text-emerald-800" /> : <Copy className="w-3 h-3" />}
                         <span>{copiedSlug === design.slug ? "Copied" : "Share"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setListingDesignId(design.id);
+                          document
+                            .getElementById("profile-marketplace-section")
+                            ?.scrollIntoView({ behavior: "smooth" });
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 border border-violet-200 text-violet-800 font-bold inline-flex items-center space-x-1"
+                        title="List this 3D blueprint in Marketplace as a Pre-Design for vendor quotes"
+                      >
+                        <Store className="w-3 h-3" />
+                        <span>List Pre-Design</span>
                       </button>
                     </div>
                     <button
@@ -587,6 +611,21 @@ export const ProfileClient: React.FC<{
           </div>
         </section>
       )}
+
+      <div id="profile-marketplace-section" className="pt-2">
+        <SellerListingsManager
+          role={profile.role === "ADMIN" ? "ADMIN" : profile.role === "VENDOR" ? "VENDOR" : "BUYER"}
+          defaultCurrency={currency}
+          defaultCountry={countryCode}
+          preselectedDesignId={listingDesignId}
+          onNotify={(m) => setProfileMsg(m)}
+        />
+      </div>
+
+      <MarketplaceInquiriesPanel
+        currentUserId={profile.id}
+        onStatusMsg={(m) => setProfileMsg(m)}
+      />
 
       <OrderMilestonesPanel mode="BUYER" onStatusMsg={(m) => setProfileMsg(m)} />
     </div>

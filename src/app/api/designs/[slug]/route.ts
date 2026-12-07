@@ -37,6 +37,7 @@ const TELEMETRY_FIELD_MAP = {
   increment_view: "viewCount",
   increment_share: "shareCount",
   increment_remix: "remixCount",
+  increment_quote: "quoteCount",
 } as const;
 
 export async function PATCH(
@@ -70,7 +71,7 @@ export async function PATCH(
       const updated = await prisma.design.update({
         where: { id: target.id },
         data: { [telemetryField]: { increment: 1 } },
-        select: { id: true, slug: true, viewCount: true, shareCount: true, remixCount: true },
+        select: { id: true, slug: true, viewCount: true, shareCount: true, remixCount: true, quoteCount: true },
       });
       return NextResponse.json({ success: true, design: updated });
     }

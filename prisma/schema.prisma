@@ -24,9 +24,12 @@ model User {
 
   vendorProfile VendorProfile?
   designs       Design[]
-  quotesSent    QuoteRequest[]  @relation("BuyerQuotes")
-  auditLogs     AdminAuditLog[] @relation("AuditActor")
-  ordersBuyer   Order[]         @relation("BuyerOrders")
+  quotesSent                   QuoteRequest[]       @relation("BuyerQuotes")
+  auditLogs                    AdminAuditLog[]      @relation("AuditActor")
+  ordersBuyer                  Order[]              @relation("BuyerOrders")
+  marketplaceListings          MarketplaceListing[] @relation("SellerListings")
+  marketplaceInquiriesSent     MarketplaceInquiry[] @relation("MarketplaceBuyerInquiries")
+  marketplaceInquiriesReceived MarketplaceInquiry[] @relation("MarketplaceSellerInquiries")
 }
 
 model VendorProfile {
@@ -80,9 +83,10 @@ model VendorProfile {
   user             User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   rateCards        VendorRateCard[]
   quotesReceived   QuoteRequest[]      @relation("VendorQuotes")
-  serviceAreas     VendorServiceArea[]
-  partnerInquiries PartnerInquiry[]
-  ordersReceived   Order[]             @relation("VendorOrders")
+  serviceAreas        VendorServiceArea[]
+  partnerInquiries    PartnerInquiry[]
+  ordersReceived      Order[]              @relation("VendorOrders")
+  marketplaceListings MarketplaceListing[] @relation("VendorListings")
 
   @@index([approvalStatus, rating])
   @@index([countryCode, stateCode])
@@ -241,13 +245,15 @@ model Design {
   viewCount      Int             @default(0)
   shareCount     Int             @default(0)
   remixCount     Int             @default(0)
+  quoteCount     Int             @default(0)
   parentDesignId String?
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 
-  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  versions DesignVersion[]
-  quotes   QuoteRequest[]
+  user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  versions            DesignVersion[]
+  quotes              QuoteRequest[]
+  marketplaceListings MarketplaceListing[] @relation("DesignListings")
 
   @@index([isPublic, updatedAt])
 }
@@ -266,21 +272,86 @@ model DesignVersion {
 }
 
 model QuoteRequest {
-  id              String        @id @default(cuid())
+  id              String   @id @default(cuid())
   designId        String
   buyerId         String
   vendorId        String
-  status          String        @default("PENDING") // PENDING, NEGOTIATING, ACCEPTED, REJECTED
-  currency        String        @default("INR")
+  listingId       String?
+  rfqBatchId      String?
+  status          String   @default("PENDING") // PENDING, NEGOTIATING, ACCEPTED, REJECTED
+  currency        String   @default("INR")
   negotiatedTotal Float
-  messagesJson    String        @default("[]")
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  messagesJson    String   @default("[]")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
-  design Design        @relation(fields: [designId], references: [id], onDelete: Cascade)
-  buyer  User          @relation("BuyerQuotes", fields: [buyerId], references: [id], onDelete: Cascade)
-  vendor VendorProfile @relation("VendorQuotes", fields: [vendorId], references: [id], onDelete: Cascade)
-  order  Order?
+  design  Design              @relation(fields: [designId], references: [id], onDelete: Cascade)
+  buyer   User                @relation("BuyerQuotes", fields: [buyerId], references: [id], onDelete: Cascade)
+  vendor  VendorProfile       @relation("VendorQuotes", fields: [vendorId], references: [id], onDelete: Cascade)
+  listing MarketplaceListing? @relation("ListingQuotes", fields: [listingId], references: [id], onDelete: SetNull)
+  order   Order?
+
+  @@index([designId])
+  @@index([listingId])
+}
+
+model MarketplaceListing {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  sellerUserId String
+  vendorId     String?
+  designId     String?
+  listingType  String   // READYMADE, USED, PRE_DESIGN
+  condition    String   @default("NEW") // NEW, REFURB_READY, USED_WWT
+  cabinFormat  String   @default("PORTA_CABIN") // PORTA_CABIN, PREFAB_CONTAINER, MODULAR_OFFICE, KIOSK_GUARD_BOOTH, DUPLEX_CONTAINER, FLAT_PACK_KIT
+  dimensionsFt String   @default("20x8 ft")
+  title        String
+  description  String?
+  price        Float
+  currency     String   @default("INR")
+  isNegotiable Boolean  @default(true)
+  city         String   @default("")
+  stateCode    String?
+  countryCode  String   @default("IN")
+  photosJson   String   @default("[]")
+  specsJson    String   @default("{}")
+  status       String   @default("ACTIVE") // ACTIVE, PAUSED, SOLD, ARCHIVED
+  viewCount    Int      @default(0)
+  quoteCount   Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  seller    User                 @relation("SellerListings", fields: [sellerUserId], references: [id], onDelete: Cascade)
+  vendor    VendorProfile?       @relation("VendorListings", fields: [vendorId], references: [id], onDelete: SetNull)
+  design    Design?              @relation("DesignListings", fields: [designId], references: [id], onDelete: SetNull)
+  quotes    QuoteRequest[]       @relation("ListingQuotes")
+  inquiries MarketplaceInquiry[]
+
+  @@index([listingType, status, createdAt])
+  @@index([sellerUserId, status])
+  @@index([countryCode, status])
+}
+
+model MarketplaceInquiry {
+  id           String   @id @default(cuid())
+  listingId    String
+  buyerId      String
+  sellerUserId String
+  buyerPhone   String?
+  currency     String   @default("INR")
+  offerAmount  Float?
+  status       String   @default("PENDING") // PENDING, NEGOTIATING, ACCEPTED, DECLINED, CLOSED
+  messagesJson String   @default("[]")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  listing MarketplaceListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  buyer   User               @relation("MarketplaceBuyerInquiries", fields: [buyerId], references: [id], onDelete: Cascade)
+  seller  User               @relation("MarketplaceSellerInquiries", fields: [sellerUserId], references: [id], onDelete: Cascade)
+
+  @@index([listingId, status])
+  @@index([buyerId, status])
+  @@index([sellerUserId, status])
 }
 
 model SeoTopicQueue {
@@ -328,8 +399,10 @@ model SeoPost {
   priceVerifiedDate     String?
   authorName            String
   authorRole            String
+  authorSlug            String?
   reviewerName          String?
   reviewerCreds         String?
+  reviewerSlug          String?
   reviewedAt            DateTime?
   scoreJson             String    @default("{}")
   linkedPresetCode      String?
@@ -354,6 +427,33 @@ model SiteSeoConfig {
   googleOtherPolicy      String   @default("disallow") // allow | disallow
   llmsSummaryNote        String   @default("Interactive 3D modular prefab room configurator, real turnkey pricing engine, crane & flat-pack logistics calculator, and E-E-A-T buyer guides.")
   updatedAt              DateTime @updatedAt
+}
+
+model SeoAuthorProfile {
+  id                String   @id @default(cuid())
+  slug              String   @unique
+  profileType       String   // "AUTHOR" | "REVIEWER"
+  countryCode       String   // ISO-2 ("US","GB","IN",...) or "GLOBAL"
+  countryName       String
+  name              String
+  role              String
+  credentials       String
+  licenseNumber     String?
+  bio               String
+  climateCodeFocus  String   @default("")
+  specialtiesJson   String   @default("[]")
+  localCodesJson    String   @default("[]")
+  verificationScope String
+  avatarUrl         String
+  sameAsJson        String   @default("[]")
+  isVerifiedHuman   Boolean  @default(false)
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([countryCode, profileType])
+  @@index([profileType, countryCode])
+  @@index([isActive, profileType])
 }
 
 model SeoIndexingLog {

@@ -273,6 +273,12 @@ export const LiveBrandQuoteDrawer: React.FC = () => {
       if (!res.ok) throw new Error(data.error || "Failed to send request");
       setNeedsAuth(false);
 
+      if (data.designCounters && typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("myprefabroom:design-telemetry", { detail: data.designCounters })
+        );
+      }
+
       setActiveQuoteId(data.quote.id);
       setChatMessages([
         {

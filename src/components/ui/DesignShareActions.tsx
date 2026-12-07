@@ -7,6 +7,7 @@ import {
   Eye,
   GitFork,
   MessageCircle,
+  MessageSquareQuote,
   Share2,
 } from "lucide-react";
 import {
@@ -21,36 +22,45 @@ interface DesignLiveCountersProps {
   initialViews: number;
   initialShares: number;
   initialRemixes: number;
+  initialQuotes?: number;
   compact?: boolean;
 }
 
-/** Live counters pill strip that synchronizes view, share, and remix counts via browser telemetry events. */
+/** Live counters pill strip that synchronizes view, share, remix, and quoted counts via browser telemetry events. */
 export const DesignLiveCounters: React.FC<DesignLiveCountersProps> = ({
   slug,
   initialViews,
   initialShares,
   initialRemixes,
+  initialQuotes = 0,
   compact = false,
 }) => {
   const [counts, setCounts] = useState({
     views: initialViews,
     shares: initialShares,
     remixes: initialRemixes,
+    quotes: initialQuotes,
   });
 
   useEffect(() => {
-    setCounts({ views: initialViews, shares: initialShares, remixes: initialRemixes });
-  }, [initialViews, initialShares, initialRemixes]);
+    setCounts({
+      views: initialViews,
+      shares: initialShares,
+      remixes: initialRemixes,
+      quotes: initialQuotes,
+    });
+  }, [initialViews, initialShares, initialRemixes, initialQuotes]);
 
   useEffect(() => {
     const onTelemetry = (ev: Event) => {
       const detail = (ev as CustomEvent<DesignTelemetryResult>).detail;
       if (!detail || detail.slug !== slug) return;
-      setCounts({
-        views: detail.viewCount,
-        shares: detail.shareCount,
-        remixes: detail.remixCount,
-      });
+      setCounts((prev) => ({
+        views: detail.viewCount ?? prev.views,
+        shares: detail.shareCount ?? prev.shares,
+        remixes: detail.remixCount ?? prev.remixes,
+        quotes: detail.quoteCount ?? prev.quotes,
+      }));
     };
     window.addEventListener("myprefabroom:design-telemetry", onTelemetry);
     return () => window.removeEventListener("myprefabroom:design-telemetry", onTelemetry);
@@ -58,7 +68,7 @@ export const DesignLiveCounters: React.FC<DesignLiveCountersProps> = ({
 
   if (compact) {
     return (
-      <div className="flex items-center gap-3 font-mono text-[11px] text-slate-600">
+      <div className="flex items-center gap-2.5 font-mono text-[11px] text-slate-600">
         <span className="inline-flex items-center gap-1" title="Views">
           <Eye className="w-3 h-3 text-cyan-800" />
           {counts.views}
@@ -70,6 +80,10 @@ export const DesignLiveCounters: React.FC<DesignLiveCountersProps> = ({
         <span className="inline-flex items-center gap-1" title="Shares">
           <Share2 className="w-3 h-3 text-emerald-800" />
           {counts.shares}
+        </span>
+        <span className="inline-flex items-center gap-1" title="Quotes Requested">
+          <MessageSquareQuote className="w-3 h-3 text-violet-700" />
+          {counts.quotes}
         </span>
       </div>
     );
@@ -91,6 +105,11 @@ export const DesignLiveCounters: React.FC<DesignLiveCountersProps> = ({
       <div className="flex items-center space-x-1">
         <GitFork className="w-3.5 h-3.5 text-amber-800" />
         <span>{counts.remixes} forks / remixes</span>
+      </div>
+      <span>•</span>
+      <div className="flex items-center space-x-1">
+        <MessageSquareQuote className="w-3.5 h-3.5 text-violet-700" />
+        <span>{counts.quotes} quoted</span>
       </div>
     </>
   );

@@ -183,6 +183,7 @@ export async function POST(req: NextRequest) {
                 viewCount: Math.max(existing.viewCount, Number(d.viewCount) || 0),
                 shareCount: Math.max(existing.shareCount, Number(d.shareCount) || 0),
                 remixCount: Math.max(existing.remixCount, Number(d.remixCount) || 0),
+                quoteCount: Math.max(existing.quoteCount, Number(d.quoteCount) || 0),
               },
             })
           : await tx.design.create({
@@ -197,6 +198,7 @@ export async function POST(req: NextRequest) {
                 viewCount: Number(d.viewCount) || 0,
                 shareCount: Number(d.shareCount) || 0,
                 remixCount: Number(d.remixCount) || 0,
+                quoteCount: Number(d.quoteCount) || 0,
                 parentDesignId: d.parentDesignId ?? null,
               },
             });

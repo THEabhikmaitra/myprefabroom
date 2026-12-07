@@ -26,7 +26,9 @@ import {
   AlertTriangle,
   LogOut,
   Loader2,
+  Store,
 } from "lucide-react";
+import { SellerListingsManager } from "@/components/marketplace/SellerListingsManager";
 import { DEFAULT_VENDOR_LOGISTICS } from "@/lib/logisticsEngine";
 import { GlobalLocationSelect, type SelectedGlobalLocation } from "@/components/geo/GlobalLocationSelect";
 import { BrandLogoInput } from "@/components/vendor/BrandLogoInput";
@@ -44,7 +46,7 @@ import {
 import { currencySymbolFor } from "@/lib/geo/worldGeo";
 import { VendorLogisticsSettings } from "@/types";
 
-type VendorTab = "leads" | "rates" | "factory";
+type VendorTab = "leads" | "rates" | "factory" | "marketplace";
 
 export default function VendorPortalPage() {
   const { data: session, status: sessionStatus, update: updateSession } = useSession();
@@ -831,7 +833,19 @@ export default function VendorPortalPage() {
             }`}
           >
             <TrendingUp className="w-4 h-4" />
-            <span>Factory Profile & Ad Boost</span>
+            <span>Factory Profile &amp; Ad Boost</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab("marketplace")}
+            className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
+              activeTab === "marketplace"
+                ? "bg-emerald-500 text-slate-950 shadow-lg"
+                : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200"
+            }`}
+          >
+            <Store className="w-4 h-4" />
+            <span>Marketplace (All 3)</span>
           </button>
         </div>
 
@@ -1812,6 +1826,19 @@ export default function VendorPortalPage() {
               )}
             </div>
           </div>
+        )}
+
+        {/* TAB 4: MARKETPLACE INVENTORY (READYMADE, USED & PRE-DESIGN) */}
+        {activeTab === "marketplace" && (
+          <SellerListingsManager
+            role={profile ? "VENDOR" : "BUYER"}
+            vendorId={profile?.id || null}
+            vendorApprovalStatus={profile?.approvalStatus || null}
+            defaultCity={city}
+            defaultCountry={countryCode || "IN"}
+            defaultCurrency={vendorCurrency}
+            onNotify={(m) => setStatusMessage(m)}
+          />
         )}
       </main>
     </div>

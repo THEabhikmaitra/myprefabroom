@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/authGuard";
@@ -68,6 +69,8 @@ export async function POST(req: NextRequest) {
     let {
       designId,
       vendorId,
+      vendorIds,
+      vendorTotals,
       negotiatedTotal,
       messageText,
       offerAmount,
@@ -78,12 +81,23 @@ export async function POST(req: NextRequest) {
       logistics,
     } = body;
 
-    if (!vendorId) {
-      return NextResponse.json({ error: "Missing vendorId" }, { status: 400 });
+    const targetVendorIds: string[] = Array.isArray(vendorIds)
+      ? vendorIds.map((v: unknown) => String(v || "").trim()).filter(Boolean).slice(0, 10)
+      : vendorId
+      ? [String(vendorId).trim()]
+      : [];
+
+    if (targetVendorIds.length === 0) {
+      return NextResponse.json({ error: "Missing vendorId or vendorIds" }, { status: 400 });
     }
 
-    const vendor = await prisma.vendorProfile.findUnique({ where: { id: String(vendorId) } });
-    if (!vendor || vendor.approvalStatus !== "APPROVED") {
+    const approvedVendors = await prisma.vendorProfile.findMany({
+      where: {
+        id: { in: targetVendorIds },
+        approvalStatus: "APPROVED",
+      },
+    });
+    if (approvedVendors.length === 0) {
       return NextResponse.json({ error: "Selected vendor is not approved or unavailable" }, { status: 400 });
     }
 
@@ -139,28 +153,80 @@ export async function POST(req: NextRequest) {
           ]
         : [];
 
-    const quoteCurrency = normalizeCurrencyCode(
-      body.currency,
-      (vendor as any).currency || "INR"
-    );
+    const requestedListingId = body.listingId ? String(body.listingId).trim() : null;
+    const verifiedListing = requestedListingId
+      ? await prisma.marketplaceListing.findUnique({
+          where: { id: requestedListingId },
+          select: { id: true, status: true },
+        })
+      : null;
+    if (requestedListingId && (!verifiedListing || verifiedListing.status !== "ACTIVE")) {
+      return NextResponse.json(
+        { error: "Referenced marketplace listing not found or inactive" },
+        { status: 400 }
+      );
+    }
 
-    const quote = await prisma.quoteRequest.create({
-      data: {
-        designId,
-        buyerId: userId,
-        vendorId,
-        currency: quoteCurrency,
-        negotiatedTotal: Number(negotiatedTotal) || 350000,
-        messagesJson: JSON.stringify(initialMessages),
-        status: offerAmount ? "NEGOTIATING" : "PENDING",
-      },
-      include: {
-        vendor: true,
-        design: true,
-      },
+    const rfqBatchId =
+      body.rfqBatchId
+        ? String(body.rfqBatchId)
+        : approvedVendors.length > 1
+        ? `rfq-${crypto.randomUUID().slice(0, 8)}`
+        : null;
+    const perVendorTotals: Record<string, number> =
+      vendorTotals && typeof vendorTotals === "object" ? vendorTotals : {};
+
+    const { quotes, designCounters } = await prisma.$transaction(async (tx) => {
+      const createdList = [];
+      for (const v of approvedVendors) {
+        const quoteCurrency = normalizeCurrencyCode(
+          body.currency,
+          (v as any).currency || "INR"
+        );
+        const totalForVendor = Number(perVendorTotals[v.id]) || Number(negotiatedTotal) || 350000;
+        const created = await tx.quoteRequest.create({
+          data: {
+            designId,
+            buyerId: userId,
+            vendorId: v.id,
+            listingId: verifiedListing ? verifiedListing.id : null,
+            rfqBatchId,
+            currency: quoteCurrency,
+            negotiatedTotal: totalForVendor,
+            messagesJson: JSON.stringify(initialMessages),
+            status: offerAmount ? "NEGOTIATING" : "PENDING",
+          },
+          include: {
+            vendor: true,
+            design: true,
+          },
+        });
+        createdList.push(created);
+      }
+
+      const counters = await tx.design.update({
+        where: { id: designId },
+        data: { quoteCount: { increment: 1 } },
+        select: { id: true, slug: true, viewCount: true, shareCount: true, remixCount: true, quoteCount: true },
+      });
+
+      if (verifiedListing) {
+        await tx.marketplaceListing.update({
+          where: { id: verifiedListing.id },
+          data: { quoteCount: { increment: 1 } },
+        });
+      }
+
+      return { quotes: createdList, designCounters: counters };
     });
 
-    return NextResponse.json({ success: true, quote });
+    return NextResponse.json({
+      success: true,
+      quote: quotes[0],
+      quotes,
+      rfqBatchId,
+      designCounters,
+    });
   } catch (error: any) {
     console.error("POST /api/quotes error:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });

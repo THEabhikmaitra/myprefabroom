@@ -53,11 +53,12 @@ describe("Design View, Share & Remix Counters", () => {
     vi.clearAllMocks();
   });
 
-  it("increments viewCount, shareCount, and remixCount cleanly via PATCH telemetry", async () => {
+  it("increments viewCount, shareCount, remixCount, and quoteCount cleanly via PATCH telemetry", async () => {
     for (const [action, field] of [
       ["increment_view", "viewCount"],
       ["increment_share", "shareCount"],
       ["increment_remix", "remixCount"],
+      ["increment_quote", "quoteCount"],
     ] as const) {
       mockFindUnique.mockResolvedValueOnce({ id: "d-1" });
       mockUpdate.mockResolvedValueOnce({
@@ -66,6 +67,7 @@ describe("Design View, Share & Remix Counters", () => {
         viewCount: field === "viewCount" ? 1 : 0,
         shareCount: field === "shareCount" ? 1 : 0,
         remixCount: field === "remixCount" ? 1 : 0,
+        quoteCount: field === "quoteCount" ? 1 : 0,
       });
 
       const req = new NextRequest("http://localhost:3005/api/designs/sample-cabin", {
@@ -79,7 +81,14 @@ describe("Design View, Share & Remix Counters", () => {
       expect(mockUpdate).toHaveBeenLastCalledWith({
         where: { id: "d-1" },
         data: { [field]: { increment: 1 } },
-        select: { id: true, slug: true, viewCount: true, shareCount: true, remixCount: true },
+        select: {
+          id: true,
+          slug: true,
+          viewCount: true,
+          shareCount: true,
+          remixCount: true,
+          quoteCount: true,
+        },
       });
     }
   });

@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { RemixButton } from "./RemixButton";
 import { DesignViewportSwitcher } from "@/components/ar/DesignViewportSwitcher";
 import { DesignLiveCounters, DesignShareActions } from "@/components/ui/DesignShareActions";
+import { MarketplaceQuoteButton } from "@/components/marketplace/MarketplaceDetailActions";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { SiteFooter } from "@/components/ui/SiteFooter";
 import { ConvertedPrice } from "@/components/ui/ConvertedPrice";
@@ -95,6 +96,7 @@ export default async function PublicDesignPage({ params }: Props) {
     viewCount: design.viewCount,
     shareCount: design.shareCount,
     remixCount: design.remixCount,
+    quoteCount: design.quoteCount,
   };
   const ua = headers().get("user-agent") || "";
   if (!/bot|crawl|spider|slurp|mediapartners|facebookexternalhit|lighthouse/i.test(ua)) {
@@ -265,6 +267,7 @@ export default async function PublicDesignPage({ params }: Props) {
                   initialViews={refreshedDesign.viewCount}
                   initialShares={refreshedDesign.shareCount}
                   initialRemixes={refreshedDesign.remixCount}
+                  initialQuotes={refreshedDesign.quoteCount}
                 />
                 <span>•</span>
                 <div className="flex items-center space-x-1">
@@ -284,6 +287,19 @@ export default async function PublicDesignPage({ params }: Props) {
               </h2>
 
               <RemixButton originalSlug={design.slug} originalTitle={design.title} isFullWidth />
+
+              <MarketplaceQuoteButton
+                target={{
+                  mode: "DESIGN",
+                  title: design.title,
+                  price: Number(bomData.totalCost || 350000),
+                  currency: "INR",
+                  designId: design.id,
+                  designSlug: design.slug,
+                  sceneJson: latestVersion?.sceneJson || null,
+                  bomJson: latestVersion?.bomJson || null,
+                }}
+              />
 
               <Link
                 href={`/?load=${design.slug}`}

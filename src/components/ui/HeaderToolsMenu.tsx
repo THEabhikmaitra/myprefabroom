@@ -82,6 +82,19 @@ export const HeaderToolsMenu: React.FC = () => {
     <>
       <nav aria-label="Main navigation" className="hidden md:flex items-center space-x-5 text-xs font-semibold text-slate-700">
         <Link
+          href="/marketplace"
+          prefetch={false}
+          aria-current={pathname.startsWith("/marketplace") ? "page" : undefined}
+          title="Browse Readymade, Used & Pre-Designed Porta Cabins"
+          className={`transition whitespace-nowrap ${
+            pathname.startsWith("/marketplace")
+              ? "text-emerald-800 underline underline-offset-4"
+              : "hover:text-emerald-700"
+          }`}
+        >
+          Marketplace
+        </Link>
+        <Link
           href="/designs"
           prefetch={false}
           aria-current={pathname === "/designs" ? "page" : undefined}
@@ -210,6 +223,14 @@ export const HeaderToolsMenu: React.FC = () => {
               id={mobileDrawerId}
               className="fixed inset-x-3 top-[68px] z-50 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl bg-white border border-slate-200 shadow-2xl p-4 space-y-1.5 text-sm font-semibold text-slate-800"
             >
+              <Link
+                href="/marketplace"
+                prefetch={false}
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center min-h-[44px] px-3 py-2 rounded-xl text-emerald-800 hover:bg-emerald-50"
+              >
+                Marketplace (Readymade, Used &amp; Pre-Design)
+              </Link>
               <Link
                 href="/designs"
                 prefetch={false}

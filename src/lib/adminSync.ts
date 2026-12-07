@@ -69,6 +69,7 @@ export interface LiveAdminSnapshotPayload {
     viewCount: number;
     shareCount: number;
     remixCount: number;
+    quoteCount?: number;
     parentDesignId: string | null;
     createdAt: string;
     updatedAt: string;

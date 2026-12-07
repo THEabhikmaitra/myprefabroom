@@ -41,6 +41,8 @@ import {
   QrCode,
   Ruler,
   PackageOpen,
+  Store,
+  Plus,
 } from "lucide-react";
 
 interface StudioToolbarProps {
@@ -229,7 +231,78 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
           </div>
         </div>
 
-        {/* 2. Environment & Day/Night */}
+        {/* 2. Marketplace (Readymade, Used & Pre-Design) */}
+        <div
+          className="relative"
+          onPointerEnter={(e) => handleMenuPointerEnter("marketplace", e)}
+          onPointerLeave={(e) => handleMenuPointerLeave("marketplace", e)}
+        >
+          <a
+            href="/marketplace"
+            onClick={() => setOpenMenu(null)}
+            aria-expanded={openMenu === "marketplace"}
+            aria-label="Porta Cabin Marketplace — Readymade, Used & Pre-Design"
+            title="Porta Cabin Marketplace (Readymade, Used & Pre-Design)"
+            className={`w-10 h-10 flex items-center justify-center rounded-xl transition ${
+              openMenu === "marketplace"
+                ? "bg-violet-50 text-violet-700 ring-1 ring-violet-200"
+                : "text-violet-700 hover:bg-slate-100"
+            }`}
+          >
+            <Store className="w-4 h-4" />
+          </a>
+
+          <div className={flyoutClass("marketplace")} aria-hidden={openMenu !== "marketplace"}>
+            <div className="w-56 max-w-[calc(100vw-5.5rem)] max-h-[min(420px,calc(100dvh-2rem))] overflow-y-auto bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl p-1.5 space-y-0.5 text-xs text-slate-700">
+              <div className="px-3 py-1 text-[10px] font-bold text-slate-600 uppercase">
+                Porta Marketplace
+              </div>
+              <a
+                href="/marketplace"
+                onClick={() => setOpenMenu(null)}
+                className="w-full flex items-center space-x-2 px-3 py-2 rounded-xl text-violet-800 hover:bg-violet-50 transition font-bold"
+              >
+                <Store className="w-3.5 h-3.5" />
+                <span>All Marketplace Products</span>
+              </a>
+              <a
+                href="/marketplace?type=READYMADE"
+                onClick={() => setOpenMenu(null)}
+                className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-slate-100 transition"
+              >
+                <span>Readymade New</span>
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 font-bold">New</span>
+              </a>
+              <a
+                href="/marketplace?type=USED"
+                onClick={() => setOpenMenu(null)}
+                className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-slate-100 transition"
+              >
+                <span>Used / 2nd Hand</span>
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-bold">2nd Hand</span>
+              </a>
+              <a
+                href="/marketplace?type=PRE_DESIGN"
+                onClick={() => setOpenMenu(null)}
+                className="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-slate-100 transition"
+              >
+                <span>Pre-Design 3D (Get Quotes)</span>
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-cyan-50 text-cyan-800 font-bold">3D</span>
+              </a>
+              <div className="my-1 border-t border-slate-200" />
+              <a
+                href="/marketplace?post=1"
+                onClick={() => setOpenMenu(null)}
+                className="w-full flex items-center space-x-2 px-3 py-2 rounded-xl text-emerald-700 hover:bg-emerald-50 transition font-semibold"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Sell / Post Listing</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        {/* 3. Environment & Day/Night */}
         <div
           className="relative"
           onPointerEnter={(e) => handleMenuPointerEnter("env", e)}

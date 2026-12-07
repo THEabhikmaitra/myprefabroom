@@ -240,7 +240,11 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
   }
 }
 
-export type DesignTelemetryAction = "increment_view" | "increment_share" | "increment_remix";
+export type DesignTelemetryAction =
+  | "increment_view"
+  | "increment_share"
+  | "increment_remix"
+  | "increment_quote";
 
 export interface DesignTelemetryResult {
   id: string;
@@ -248,6 +252,7 @@ export interface DesignTelemetryResult {
   viewCount: number;
   shareCount: number;
   remixCount: number;
+  quoteCount?: number;
 }
 
 /** Increment view, share, or remix counter for a public design using keepalive fetch. */

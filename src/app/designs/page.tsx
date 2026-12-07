@@ -225,6 +225,7 @@ export default async function PublicDesignsGalleryPage({
                             initialViews={d.viewCount}
                             initialShares={d.shareCount}
                             initialRemixes={d.remixCount}
+                            initialQuotes={d.quoteCount}
                             compact
                           />
                         </div>
