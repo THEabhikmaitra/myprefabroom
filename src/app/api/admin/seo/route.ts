@@ -39,6 +39,10 @@ import {
   LocationGapEntry,
 } from "@/lib/seoEngine/locationBlogMatcher";
 import { discoverGoogleSearchTopics, isValidPrefabTopicKeyword } from "@/lib/seoEngine/googleTopicDiscovery";
+import {
+  applyGscIntentAiOptimization,
+  inspectPostGscForSingleBlog,
+} from "@/lib/seoEngine/gscPostOptimizer";
 import { auditSeoPostQuality, evaluatePublishQualityGate } from "@/lib/seoEngine/qualityAuditor";
 import { SeoGeoTarget, SeoIntentType, SeoSectionBlock } from "@/lib/seoEngine/types";
 
@@ -711,6 +715,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, qualityAudit });
     }
 
+    if (action === "INSPECT_POST_GSC_INTENTS") {
+      const postId = String(body.postId || "").trim();
+      if (!postId) return NextResponse.json({ error: "postId is required." }, { status: 400 });
+      const days = Math.min(365, Math.max(7, Number(body.days) || 28));
+      const report = await inspectPostGscForSingleBlog(postId, days);
+      return NextResponse.json({ success: true, ...report });
+    }
+
     if (!isLocalSeoEngineAllowed()) {
       return NextResponse.json(
         { error: "AI Content Engine is restricted to local workstation. Generate locally, review HITL, then Push to Live." },
@@ -745,6 +757,29 @@ export async function POST(req: NextRequest) {
         engineUsed: result.engineUsed,
         post: { id: result.updatedRow.id, ...result.updatedBundle, qualityAudit: result.qualityAudit },
       });
+    }
+
+    if (action === "APPLY_GSC_INTENT_AI") {
+      const postId = String(body.postId || "").trim();
+      if (!postId) return NextResponse.json({ error: "postId is required." }, { status: 400 });
+      const selectedQueries = Array.isArray(body.selectedQueries) ? body.selectedQueries : [];
+      const result = await applyGscIntentAiOptimization({
+        postId,
+        selectedQueries,
+        optimizeMeta: body.optimizeMeta !== false,
+        optimizeAeoFaqs: body.optimizeAeoFaqs !== false,
+        appendIntentSection: body.appendIntentSection !== false,
+        llmConfig: body.llmConfig,
+      });
+
+      await logAdminAction(auth.actor.id, "SEO_APPLY_GSC_INTENT_AI", "SeoPost", postId, {
+        engineUsed: result.engineUsed,
+        addedFaqsCount: result.addedFaqsCount,
+        appendedHeading: result.appendedHeading,
+        queryCount: selectedQueries.length,
+      });
+
+      return NextResponse.json(result);
     }
 
     if (action === "PAUSE_BATCH" || action === "STOP_BATCH") {

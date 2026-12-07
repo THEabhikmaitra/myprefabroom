@@ -26,6 +26,7 @@ import {
   MapPin,
 } from "lucide-react";
 import { AdminAssetUploader } from "./AdminAssetUploader";
+import { GscSinglePostOptimizerCard } from "./GscSinglePostOptimizerCard";
 import { LlmProviderType, SeoClusterRole, SeoGeoTarget, SeoGuideImage, SeoIntentType } from "@/lib/seoEngine/types";
 
 export const AdminSeoEnginePanel: React.FC<{
@@ -2718,6 +2719,24 @@ export const AdminSeoEnginePanel: React.FC<{
                   </div>
                 );
               })()}
+
+              <GscSinglePostOptimizerCard
+                postId={selectedPost.id}
+                postSlug={selectedPost.slug}
+                postKeyword={selectedPost.keyword}
+                targetGeo={selectedPost.targetGeo || "GLOBAL"}
+                llmConfig={llmConfigPayload}
+                disabled={autoPipelineRunning || humanizing || pushing}
+                onPostUpdated={(updatedPost) => {
+                  setPosts((prev) => prev.map((p) => (p.id === updatedPost.id ? updatedPost : p)));
+                  selectPostForHitl(updatedPost);
+                  if (updatedPost.qualityAudit) {
+                    setLiveQualityAudit({ postId: updatedPost.id, report: updatedPost.qualityAudit });
+                  }
+                }}
+                onQueueUpdated={loadData}
+                onNotify={onNotify}
+              />
 
               {/* Metadata & TL;DR Editor */}
               <div className="space-y-2">
