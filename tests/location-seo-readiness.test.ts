@@ -162,6 +162,35 @@ describe("Location SEO Readiness, 3-Blog Matcher & Canonical Hygiene", () => {
     expect(fast.cityOrStateMatchedCount).toBe(full.cityOrStateMatchedCount);
     expect(fast.countryMatchedCount).toBe(full.countryMatchedCount);
 
+    // Ensure US state-named towns in foreign countries (e.g. Brazil "California", Honduras "Florida", NY "Alabama")
+    // do not falsely match US statewide guides or pollute sitemap-locations.xml.
+    const foreignCollisions = [
+      {
+        countryCode: "BR",
+        countryName: "Brazil",
+        stateCode: "PR",
+        stateName: "Paraná",
+        stateSlug: "parana",
+        cityName: "Califórnia",
+        citySlug: "california",
+      },
+      {
+        countryCode: "US",
+        countryName: "United States",
+        stateCode: "NY",
+        stateName: "New York",
+        stateSlug: "new-york",
+        cityName: "Alabama",
+        citySlug: "alabama",
+      },
+    ];
+    for (const loc of foreignCollisions) {
+      const mFast = countLocationGuideMatches(loc, index);
+      const mFull = matchLocationGuides(loc, bulkGuides);
+      expect(mFast.cityMatchedCount).toBe(0);
+      expect(mFull.cityMatchedCount).toBe(0);
+    }
+
     const t0 = performance.now();
     for (let i = 0; i < 4000; i++) {
       countLocationGuideMatches(

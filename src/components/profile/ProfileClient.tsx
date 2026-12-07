@@ -304,6 +304,8 @@ export const ProfileClient: React.FC<{
         </p>
         <Link title="Sign In to Save & Manage Designs"
           href="/auth/signin?callbackUrl=/profile"
+          rel="nofollow"
+          prefetch={false}
           className="inline-flex items-center px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-bold text-xs"
         >
           Sign In

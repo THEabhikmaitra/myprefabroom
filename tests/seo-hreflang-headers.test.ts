@@ -1,3 +1,6 @@
+import fs from "fs";
+import path from "path";
+import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 import {
   cleanCountryIso,
@@ -5,6 +8,8 @@ import {
   buildHreflangLanguages,
   extractGeoFromHeaders,
 } from "@/lib/seoEngine/hreflang";
+import { middleware } from "@/middleware";
+import { metadata as vendorMetadata } from "@/app/vendor/layout";
 
 describe("Dynamic Geo Hreflang Engine", () => {
   it("normalizes country ISO codes and rejects placeholders", () => {
@@ -56,5 +61,39 @@ describe("Dynamic Geo Hreflang Engine", () => {
       detectedCountry: "IN",
       acceptLanguage: "en-IN,en;q=0.9",
     });
+  });
+
+  it("redirects http:// Cloudflare requests 301 to https:// without looping HTTPS or localhost", () => {
+    const httpReq = new NextRequest("http://myprefabroom.com/guides?geo=US", {
+      headers: {
+        host: "myprefabroom.com",
+        "cf-visitor": '{"scheme":"http"}',
+      },
+    });
+    const httpRes = middleware(httpReq);
+    expect(httpRes.status).toBe(301);
+    expect(httpRes.headers.get("location")).toBe("https://myprefabroom.com/guides?geo=US");
+
+    const httpsReq = new NextRequest("https://myprefabroom.com/guides", {
+      headers: {
+        host: "myprefabroom.com",
+        "cf-visitor": '{"scheme":"https"}',
+      },
+    });
+    const httpsRes = middleware(httpsReq);
+    expect(httpsRes.status).toBe(200);
+    expect(httpsRes.headers.get("x-robots-tag")).toContain("index, follow");
+  });
+
+  it("enforces /vendor canonical, followable guides pagination, and clean sitemap hygiene", () => {
+    expect(vendorMetadata.alternates?.canonical).toBe("/vendor");
+    const guidesPage = fs.readFileSync(path.join(process.cwd(), "src/app/guides/page.tsx"), "utf8");
+    expect(guidesPage).toContain('aria-label="Guides archive pagination"');
+    const paginationSection = guidesPage.slice(guidesPage.indexOf('aria-label="Guides archive pagination"'));
+    expect(paginationSection).not.toContain('rel="nofollow"');
+
+    const sitemapSrc = fs.readFileSync(path.join(process.cwd(), "src/app/sitemap.ts"), "utf8");
+    expect(sitemapSrc).not.toContain("/feed.xml");
+    expect(sitemapSrc).not.toContain("...cityRoutes");
   });
 });

@@ -254,6 +254,8 @@ export default function AdminPortalPage() {
           <div className="flex justify-center gap-2 pt-2">
             <Link title="Sign In or Initialize Admin Access"
               href="/auth/signin?callbackUrl=/admin"
+              rel="nofollow"
+              prefetch={false}
               className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 font-bold text-xs"
             >
               Sign In / Initialize Admin

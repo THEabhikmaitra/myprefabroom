@@ -52,7 +52,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/privacy`, lastModified: new Date("2026-11-01T00:00:00Z"), changeFrequency: "yearly", priority: 0.3 },
     { url: `${baseUrl}/terms`, lastModified: SITE_REVISION_DATE, changeFrequency: "yearly", priority: 0.3 },
     { url: `${baseUrl}/contact`, lastModified: new Date("2026-11-01T00:00:00Z"), changeFrequency: "monthly", priority: 0.4 },
-    { url: `${baseUrl}/feed.xml`, lastModified: SITE_REVISION_DATE, changeFrequency: "daily", priority: 0.5 },
   ];
 
   const guideRegionRoutes: MetadataRoute.Sitemap = ["global", "us", "uk", "au", "in"].map((geo) => ({
@@ -116,13 +115,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.75,
     }));
 
-  const cityRoutes: MetadataRoute.Sitemap = GLOBAL_CITY_HUBS.map((hub) => ({
-    url: `${baseUrl}/prefab-rooms/${hub.slug}`,
-    lastModified: SITE_REVISION_DATE,
-    changeFrequency: "weekly",
-    priority: 0.8,
-  }));
-
   const guideRoutes: MetadataRoute.Sitemap = guides.map((g) => ({
     url: `${baseUrl}/guides/${g.slug}`,
     lastModified: new Date(g.pushedLiveAt || g.reviewedAt || SITE_REVISION_DATE),
@@ -162,7 +154,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...floorplanRoutes,
     ...makerRoutes,
     ...countryRoutes,
-    ...cityRoutes,
     ...guideRoutes,
     ...designRoutes,
   ];

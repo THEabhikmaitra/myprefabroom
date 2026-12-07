@@ -331,31 +331,44 @@ export default async function GuidesIndexPage({
             </div>
 
             {totalPages > 1 && (
-              <div className="flex items-center justify-center gap-2 pt-4">
+              <nav aria-label="Guides archive pagination" className="flex flex-wrap items-center justify-center gap-1.5 pt-4">
                 {currentPage > 1 && (
-                  <Link title="Previous Guides Page"
+                  <Link
+                    title="Previous Guides Page"
                     href={buildFilterHref(activeGeo, activeIntent, searchQuery, currentPage - 1)}
-                    rel="nofollow"
                     prefetch={false}
-                    className="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:border-emerald-500/50 text-xs font-bold text-slate-900"
+                    className="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-emerald-500/50 text-xs font-bold text-slate-900"
                   >
                     Previous
                   </Link>
                 )}
-                <span className="px-3 py-2 text-xs font-mono text-slate-600">
-                  {currentPage} / {totalPages}
-                </span>
-                {currentPage < totalPages && (
-                  <Link title="Next Guides Page"
-                    href={buildFilterHref(activeGeo, activeIntent, searchQuery, currentPage + 1)}
-                    rel="nofollow"
+                {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => (
+                  <Link
+                    key={pageNum}
+                    title={`Guides Page ${pageNum}`}
+                    href={buildFilterHref(activeGeo, activeIntent, searchQuery, pageNum)}
                     prefetch={false}
-                    className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold"
+                    aria-current={pageNum === currentPage ? "page" : undefined}
+                    className={`min-w-[32px] px-2.5 py-1.5 rounded-lg text-center font-mono text-xs font-semibold border transition ${
+                      pageNum === currentPage
+                        ? "bg-emerald-600 border-emerald-600 text-white"
+                        : "bg-white border-slate-200 text-slate-700 hover:border-emerald-500/50 hover:text-emerald-800"
+                    }`}
+                  >
+                    {pageNum}
+                  </Link>
+                ))}
+                {currentPage < totalPages && (
+                  <Link
+                    title="Next Guides Page"
+                    href={buildFilterHref(activeGeo, activeIntent, searchQuery, currentPage + 1)}
+                    prefetch={false}
+                    className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold"
                   >
                     Next Page
                   </Link>
                 )}
-              </div>
+              </nav>
             )}
           </div>
         )}

@@ -207,6 +207,87 @@ function guideMentionsCountryPadded(paddedCombined: string, countryNeedles: stri
   return false;
 }
 
+const AMBIGUOUS_STATE_AS_CITY_NAMES = new Set([
+  "alabama",
+  "alaska",
+  "arizona",
+  "arkansas",
+  "california",
+  "colorado",
+  "delaware",
+  "florida",
+  "georgia",
+  "hawaii",
+  "idaho",
+  "illinois",
+  "indiana",
+  "iowa",
+  "kansas",
+  "kentucky",
+  "louisiana",
+  "maine",
+  "maryland",
+  "massachusetts",
+  "michigan",
+  "minnesota",
+  "mississippi",
+  "missouri",
+  "montana",
+  "nebraska",
+  "nevada",
+  "new york",
+  "ohio",
+  "oklahoma",
+  "oregon",
+  "pennsylvania",
+  "tennessee",
+  "texas",
+  "utah",
+  "vermont",
+  "virginia",
+  "washington",
+  "wisconsin",
+  "wyoming",
+  "ontario",
+  "quebec",
+  "alberta",
+  "victoria",
+  "queensland",
+  "tasmania",
+]);
+
+function isGeoCompatibleForCity(
+  gGeo: string,
+  locCountryCode: string,
+  expectedTargetGeo: SeoGeoTarget,
+  aliasNorm: string,
+  stateNorm: string,
+  stateSlugNorm: string,
+  paddedCombined: string,
+  countryNeedles: string[]
+): boolean {
+  const mentionsCountry = guideMentionsCountryPadded(paddedCombined, countryNeedles);
+  const countryCompatible =
+    gGeo === locCountryCode ||
+    (expectedTargetGeo !== "GLOBAL" && (gGeo === expectedTargetGeo || gGeo === "GLOBAL")) ||
+    (expectedTargetGeo === "GLOBAL" && (gGeo === "GLOBAL" || mentionsCountry));
+
+  if (!countryCompatible) return false;
+
+  if (AMBIGUOUS_STATE_AS_CITY_NAMES.has(aliasNorm)) {
+    // Prevent US/CA/AU state-named towns (e.g. "California" in Brazil, "Florida" in Honduras, "Alabama" in NY)
+    // from hijacking foreign or other-state guides unless the guide explicitly names the actual state or country.
+    if (aliasNorm !== stateNorm && aliasNorm !== stateSlugNorm) {
+      const mentionsOwnState =
+        containsWholePhrasePadded(paddedCombined, stateNorm) ||
+        containsWholePhrasePadded(paddedCombined, stateSlugNorm);
+      if (!mentionsOwnState && !mentionsCountry) return false;
+    }
+  }
+
+  return true;
+}
+
 function isGeoCompatibleForState(
   gGeo: string,
   expectedTargetGeo: SeoGeoTarget,
@@ -235,7 +316,21 @@ export function countLocationGuideMatches<T extends GuideMatchCandidate>(
     const candidates = index.byToken.get(pickAnchorToken(alias));
     if (!candidates) continue;
     for (const idx of candidates) {
-      if (!cityMatchedIndices.has(idx) && containsWholePhrasePadded(index.entries[idx].paddedCombined, alias)) {
+      if (cityMatchedIndices.has(idx)) continue;
+      const entry = index.entries[idx];
+      if (
+        containsWholePhrasePadded(entry.paddedCombined, alias) &&
+        isGeoCompatibleForCity(
+          entry.gGeo,
+          n.cc,
+          n.expectedTargetGeo,
+          alias,
+          n.stateNorm,
+          n.stateSlugNorm,
+          entry.paddedCombined,
+          n.countryNeedles
+        )
+      ) {
         cityMatchedIndices.add(idx);
       }
     }
@@ -310,7 +405,19 @@ export function matchLocationGuides<T extends GuideMatchCandidate>(
 
       let cityMatches = false;
       for (const alias of n.cityAliases) {
-        if (containsWholePhrasePadded(paddedCombined, alias)) {
+        if (
+          containsWholePhrasePadded(paddedCombined, alias) &&
+          isGeoCompatibleForCity(
+            gGeo,
+            n.cc,
+            n.expectedTargetGeo,
+            alias,
+            n.stateNorm,
+            n.stateSlugNorm,
+            paddedCombined,
+            n.countryNeedles
+          )
+        ) {
           cityMatches = true;
           break;
         }

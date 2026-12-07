@@ -5,6 +5,18 @@ const NOINDEX_PREFIXES = ["/admin", "/api", "/profile", "/auth", "/offline"];
 const AGENT_MARKDOWN_PREFIXES = ["/guides", "/prefab-rooms", "/designs", "/about"];
 
 export function middleware(req: NextRequest) {
+  const cfVisitor = req.headers.get("cf-visitor") || "";
+  const hostHeader = (req.headers.get("host") || "").split(":")[0].toLowerCase();
+  if (
+    (hostHeader === "myprefabroom.com" || hostHeader === "www.myprefabroom.com") &&
+    /"scheme"\s*:\s*"http"/i.test(cfVisitor)
+  ) {
+    const httpsTarget = new URL(
+      `https://myprefabroom.com${req.nextUrl.pathname}${req.nextUrl.search}`
+    );
+    return NextResponse.redirect(httpsTarget, 301);
+  }
+
   const { pathname } = req.nextUrl;
   const isNoIndex = NOINDEX_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)

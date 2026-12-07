@@ -100,7 +100,7 @@ export default function ContactPage() {
           <section className="p-5 rounded-2xl bg-white border border-slate-200 space-y-1.5">
             <h2 className="text-sm font-bold text-slate-900">Verified Maker Onboarding</h2>
             <p className="text-xs text-slate-600">Apply as a prefab manufacturer or update factory rate cards.</p>
-            <Link title="Open Maker Registration" href="/auth/signin?tab=vendor" className="text-xs font-mono text-cyan-800 hover:underline block pt-1">
+            <Link title="Open Maker Registration" href="/auth/signin?tab=vendor" rel="nofollow" prefetch={false} className="text-xs font-mono text-cyan-800 hover:underline block pt-1">
               Open Maker Registration →
             </Link>
           </section>
