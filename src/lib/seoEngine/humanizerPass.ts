@@ -479,10 +479,15 @@ export function compileHumanizedPostFields(input: {
   keyStats: SeoKeyStat[];
   contentMarkdown: string;
 } {
-  const sections = input.sections.map((s) => ({
-    ...s,
-    heading: humanizeTextPlain(s.heading),
-  }));
+  const sections = input.sections.map((s) => {
+    const cleanMd = humanizeMarkdownDeterministic(s.markdown || "");
+    return {
+      ...s,
+      heading: humanizeTextPlain(s.heading),
+      markdown: cleanMd,
+      wordCount: countWords(cleanMd),
+    };
+  });
   const title = humanizeTextPlain(input.title);
   const metaTitle = humanizeTextPlain(input.metaTitle);
   const metaDesc = clampMetaDesc(input.metaDesc);

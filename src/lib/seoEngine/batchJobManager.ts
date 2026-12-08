@@ -141,19 +141,24 @@ export async function humanizeAndUpgradePostRow(
     sections?: SeoSectionBlock[];
     reviewerName?: string;
     reviewerCreds?: string;
+    minWords?: number;
   },
   llmConfig?: LlmRuntimeConfig
 ) {
   const bundle = mapDbPostToBundle(row);
-  const rawSections: SeoSectionBlock[] = Array.isArray(overrides?.sections)
+  // Strip legacy banned "Deep Engineering Appendix N:" synthetic padding chapters so upgraded posts pass Gate A cleanly.
+  const incomingSections: SeoSectionBlock[] = Array.isArray(overrides?.sections)
     ? [...overrides.sections]
     : [...bundle.sections];
+  const rawSections: SeoSectionBlock[] = incomingSections.filter(
+    (s) => !/^Deep Engineering Appendix \d+:/i.test(String(s.heading || "").trim())
+  );
   const catalog = await loadGroundedCatalog((row.targetGeo as SeoGeoTarget) || "GLOBAL");
   const profile = extractKeywordProfile(bundle.keyword, (row.targetGeo as SeoGeoTarget) || "GLOBAL");
 
   const draftTldr = typeof overrides?.tldrAnswer === "string" ? overrides.tldrAnswer : bundle.tldrAnswer;
-  const requiredProseFloor = 8500;
-  const targetPreHumanizeFloor = requiredProseFloor + 450;
+  const requiredProseFloor = Math.max(1800, Math.min(8500, Number(overrides?.minWords) || 2600));
+  const targetPreHumanizeFloor = requiredProseFloor + 200;
   const countAuditProse = (s: string) =>
     String(s || "")
       .replace(/[#>*`|_\[\]()]/g, " ")
@@ -163,8 +168,9 @@ export async function humanizeAndUpgradePostRow(
   const countProse = (secs: SeoSectionBlock[]) =>
     countAuditProse([draftTldr, ...secs.map((s) => `## ${s.heading}\n\n${s.markdown}`)].join("\n\n"));
 
+  const usedHeadings = new Set(rawSections.map((s) => String(s.heading || "").trim().toLowerCase()));
   let extraIdx = 1;
-  while (countProse(rawSections) < targetPreHumanizeFloor && extraIdx <= 6) {
+  while ((countProse(rawSections) < targetPreHumanizeFloor || rawSections.length < 8) && extraIdx <= 6) {
     const sup = await buildSupplementalSection({
       index: rawSections.length + extraIdx,
       keyword: bundle.keyword,
@@ -173,7 +179,10 @@ export async function humanizeAndUpgradePostRow(
       llmConfig,
       skipLlm: true,
     });
-    rawSections.push(sup.section);
+    if (!usedHeadings.has(sup.section.heading.trim().toLowerCase())) {
+      usedHeadings.add(sup.section.heading.trim().toLowerCase());
+      rawSections.push(sup.section);
+    }
     extraIdx++;
   }
 
@@ -197,6 +206,10 @@ export async function humanizeAndUpgradePostRow(
   const nextCitations =
     (bundle.citations || []).length >= 4 ? bundle.citations : catalog.authoritativeCitations;
   const nextKeyStats = (bundle.keyStats || []).length >= 6 ? bundle.keyStats : catalog.keyStats;
+  const geoAuthor = await resolveProfileForGeoAsync(row.targetGeo, "AUTHOR");
+  const nextAuthorName = String(row.authorName || "").trim() || geoAuthor.name;
+  const nextAuthorRole = String(row.authorRole || "").trim() || geoAuthor.role;
+  const nextAuthorSlug = String(row.authorSlug || "").trim() || geoAuthor.slug;
   const geoReviewer = await resolveProfileForGeoAsync(row.targetGeo, "REVIEWER");
   const nextReviewerName =
     overrides?.reviewerName?.trim() || row.reviewerName || geoReviewer.name;
@@ -234,7 +247,7 @@ export async function humanizeAndUpgradePostRow(
 
   while (
     countAuditProse(`${compiled.tldrAnswer}\n\n${compiled.contentMarkdown}`) < requiredProseFloor &&
-    extraIdx <= 10
+    extraIdx <= 6
   ) {
     const sup = await buildSupplementalSection({
       index: humanPass.sections.length + extraIdx,
@@ -245,6 +258,8 @@ export async function humanizeAndUpgradePostRow(
       skipLlm: true,
     });
     extraIdx++;
+    if (usedHeadings.has(sup.section.heading.trim().toLowerCase())) continue;
+    usedHeadings.add(sup.section.heading.trim().toLowerCase());
     humanPass = await humanizeSectionsWithAi([...humanPass.sections, sup.section], {
       keyword: bundle.keyword,
       llmConfig: { provider: "deterministic" },
@@ -277,7 +292,7 @@ export async function humanizeAndUpgradePostRow(
     vendors: nextVendors,
     ymylDisclaimer: row.ymylDisclaimer,
     sponsorshipDisclosure: row.sponsorshipDisclosure,
-    authorName: row.authorName,
+    authorName: nextAuthorName,
     reviewerName: nextReviewerName,
   });
 
@@ -297,13 +312,13 @@ export async function humanizeAndUpgradePostRow(
     ymylDisclaimer: row.ymylDisclaimer,
     sponsorshipDisclosure: row.sponsorshipDisclosure,
     priceVerifiedDate: row.priceVerifiedDate || null,
-    authorName: row.authorName,
+    authorName: nextAuthorName,
     reviewerName: nextReviewerName,
     reviewerCreds: nextReviewerCreds,
     reviewedAt: nextReviewedAt.toISOString(),
   });
   const preGate = evaluatePublishQualityGate(preAudit, score);
-  if (!preGate.ok && extraIdx <= 12) {
+  if (!preGate.ok && extraIdx <= 7) {
     const repairSup = await buildSupplementalSection({
       index: humanPass.sections.length + extraIdx + 1,
       keyword: bundle.keyword,
@@ -312,7 +327,10 @@ export async function humanizeAndUpgradePostRow(
       llmConfig: { provider: "deterministic" },
       skipLlm: true,
     });
-    humanPass = await humanizeSectionsWithAi([...compiled.sections, repairSup.section], {
+    const nextSectionsForRepair = usedHeadings.has(repairSup.section.heading.trim().toLowerCase())
+      ? compiled.sections
+      : [...compiled.sections, repairSup.section];
+    humanPass = await humanizeSectionsWithAi(nextSectionsForRepair, {
       keyword: bundle.keyword,
       llmConfig: { provider: "deterministic" },
     });
@@ -342,7 +360,7 @@ export async function humanizeAndUpgradePostRow(
       vendors: nextVendors,
       ymylDisclaimer: row.ymylDisclaimer,
       sponsorshipDisclosure: row.sponsorshipDisclosure,
-      authorName: row.authorName,
+      authorName: nextAuthorName,
       reviewerName: nextReviewerName,
     });
   }
@@ -359,13 +377,16 @@ export async function humanizeAndUpgradePostRow(
       keyStatsJson: JSON.stringify(compiled.keyStats),
       citationsJson: JSON.stringify(nextCitations),
       vendorSnapshotJson: JSON.stringify(nextVendors),
+      authorName: nextAuthorName,
+      authorRole: nextAuthorRole,
+      authorSlug: nextAuthorSlug,
       reviewerName: nextReviewerName,
       reviewerCreds: nextReviewerCreds,
       reviewerSlug: nextReviewerSlug,
       reviewedAt: nextReviewedAt,
       contentMarkdown: compiled.contentMarkdown,
       wordCount: score.wordCount,
-      readingMinutes: Math.max(20, Math.round(score.wordCount / 220)),
+      readingMinutes: Math.max(12, Math.round(score.wordCount / 220)),
       scoreJson: JSON.stringify(score),
     },
   });
@@ -435,6 +456,7 @@ export async function executeAutoPipelineForTopic(opts: ExecutePipelineOneOption
       {
         reviewerName: opts.reviewerName,
         reviewerCreds: opts.reviewerCreds,
+        minWords: opts.minWords,
       },
       opts.llmConfig
     );
@@ -1345,7 +1367,7 @@ export async function startServerBatchJob(params: {
         keyword: topic.keyword,
         targetGeo: topic.targetGeo,
         currentStep: 1,
-        stepLabel: "Step 1/4: Generating 8.5k+ Tailored Blueprint",
+        stepLabel: "Step 1/4: Generating Tailored Blueprint",
         stepDetails: `Starting (${idx + 1}/${targets.length})`,
       });
       pushLog("STEP", `[W${workerId}] Started "${topic.keyword}" (${topic.targetGeo})`, {

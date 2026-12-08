@@ -175,7 +175,7 @@ async function callOllama(
         stream: false,
         keep_alive: "10m",
         ...(jsonMode ? { format: "json" } : {}),
-        options: { temperature: 0.55, num_ctx: 2048, num_predict: jsonMode ? 220 : 380 },
+        options: { temperature: 0.55, num_ctx: 4096, num_predict: jsonMode ? 450 : 850 },
         messages: [
           { role: "system", content: system },
           { role: "user", content: user },

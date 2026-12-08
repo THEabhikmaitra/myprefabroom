@@ -45,6 +45,8 @@ import {
   inspectPostGscForSingleBlog,
 } from "@/lib/seoEngine/gscPostOptimizer";
 import { auditSeoPostQuality, evaluatePublishQualityGate } from "@/lib/seoEngine/qualityAuditor";
+import { compileHumanizedPostFields } from "@/lib/seoEngine/humanizerPass";
+import { resolveProfileForGeoAsync } from "@/lib/seoEngine/authorProfileStore";
 import { SeoGeoTarget, SeoIntentType, SeoSectionBlock } from "@/lib/seoEngine/types";
 
 export const dynamic = "force-dynamic";
@@ -276,7 +278,7 @@ export async function GET(req: NextRequest) {
     ]);
 
     const posts = postRows.map((row) => {
-      let score: any = { total: 0, wordCount: row.wordCount, wordFloorOk: row.wordCount >= 5000 };
+      let score: any = { total: 0, wordCount: row.wordCount, wordFloorOk: row.wordCount >= 1500 };
       try {
         score = JSON.parse(row.scoreJson || "{}");
       } catch {
@@ -743,6 +745,7 @@ export async function POST(req: NextRequest) {
           metaDesc: typeof body.metaDesc === "string" ? body.metaDesc : undefined,
           tldrAnswer: typeof body.tldrAnswer === "string" ? body.tldrAnswer : undefined,
           sections: Array.isArray(body.sections) ? body.sections : undefined,
+          minWords: typeof body.minWords === "number" ? body.minWords : undefined,
         },
         body.llmConfig
       );
@@ -928,24 +931,36 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const compiledMarkdown = [
-        `> **Quick Direct Answer (${row.targetGeo}):** ${row.tldrAnswer}\n\nExplore layouts interactively in the [MyPrefabRoom 3D Configurator](/) or browse regional planning guides in our [Prefab Guides Library](/guides).`,
-        ...sections.map((s) => `## ${s.heading}\n\n${s.markdown}`),
-        `## Methodology & Verified Engineering Data Sources\n\nAll base equipment pricing, freight formulas, crane mobilization tiers, insulation thermal deltas, and warranty benchmarks in this guide are audited against MyPrefabRoom's live partner rate database (${catalog.vendorCount} active fabricators, ${catalog.avgWarrantyYears}-year avg warranty).`,
-      ].join("\n\n");
+      const faqs = JSON.parse(row.faqJson || "[]");
+      const keyStats = JSON.parse(row.keyStatsJson || "[]");
+      const citations = JSON.parse(row.citationsJson || "[]");
+      const vendors = JSON.parse(row.vendorSnapshotJson || "[]");
 
-      const score = scoreSeoPost({
+      const compiled = compileHumanizedPostFields({
         title: row.title,
-        slug: row.slug,
         metaTitle: row.metaTitle,
         metaDesc: row.metaDesc,
-        keyword: row.keyword,
         tldrAnswer: row.tldrAnswer,
-        contentMarkdown: compiledMarkdown,
-        faqs: JSON.parse(row.faqJson || "[]"),
-        keyStats: JSON.parse(row.keyStatsJson || "[]"),
-        citations: JSON.parse(row.citationsJson || "[]"),
-        vendors: JSON.parse(row.vendorSnapshotJson || "[]"),
+        sections,
+        faqs,
+        keyStats,
+        targetGeo: row.targetGeo,
+        vendorCount: Array.isArray(vendors) ? vendors.length : catalog.vendorCount,
+        avgWarrantyYears: catalog.avgWarrantyYears,
+      });
+
+      const score = scoreSeoPost({
+        title: compiled.title,
+        slug: row.slug,
+        metaTitle: compiled.metaTitle,
+        metaDesc: compiled.metaDesc,
+        keyword: row.keyword,
+        tldrAnswer: compiled.tldrAnswer,
+        contentMarkdown: compiled.contentMarkdown,
+        faqs: compiled.faqs,
+        keyStats: compiled.keyStats,
+        citations,
+        vendors,
         ymylDisclaimer: row.ymylDisclaimer,
         sponsorshipDisclosure: row.sponsorshipDisclosure,
         authorName: row.authorName,
@@ -955,10 +970,10 @@ export async function POST(req: NextRequest) {
       const updatedRow = await prisma.seoPost.update({
         where: { id: row.id },
         data: {
-          sectionsJson: JSON.stringify(sections),
-          contentMarkdown: compiledMarkdown,
+          sectionsJson: JSON.stringify(compiled.sections),
+          contentMarkdown: compiled.contentMarkdown,
           wordCount: score.wordCount,
-          readingMinutes: Math.max(20, Math.round(score.wordCount / 220)),
+          readingMinutes: Math.max(12, Math.round(score.wordCount / 220)),
           scoreJson: JSON.stringify(score),
         },
       });
@@ -994,6 +1009,7 @@ export async function POST(req: NextRequest) {
 
     try {
       const noteMeta = parseTopicNotesMetadata(topicRow?.notes);
+      const requestedMinWords = Math.max(1500, Math.min(8500, Number(body.minWords) || 3000));
       const result = await generateFullSeoArticle({
         keyword,
         slug: topicRow?.slug || body.slug,
@@ -1003,12 +1019,25 @@ export async function POST(req: NextRequest) {
         parentPillarSlug: topicRow?.parentPillarSlug || body.parentPillarSlug || null,
         linkedPresetCode: noteMeta.preset || body.linkedPresetCode || "terrace-room",
         secondaryKeywords: noteMeta.secondaryKeywords,
-        minWords: Number(body.minWords) || 2400,
+        minWords: requestedMinWords,
         authorName: body.authorName,
         authorRole: body.authorRole,
         llmConfig: body.llmConfig,
-        skipLlmHumanize: false,
+        skipLlmHumanize: true,
       });
+
+      const createdRow = await prisma.seoPost.findUnique({ where: { id: result.postId } });
+      const upgraded = createdRow
+        ? await humanizeAndUpgradePostRow(
+            createdRow,
+            {
+              reviewerName: body.reviewerName ? String(body.reviewerName) : undefined,
+              reviewerCreds: body.reviewerCreds ? String(body.reviewerCreds) : undefined,
+              minWords: requestedMinWords,
+            },
+            body.llmConfig
+          )
+        : null;
 
       if (topicRow) {
         await prisma.seoTopicQueue.update({
@@ -1030,13 +1059,23 @@ export async function POST(req: NextRequest) {
           })
         : null;
 
-      await logAdminAction(auth.actor.id, "SEO_GENERATE_5K", "SeoPost", result.postId, {
+      const finalWordCount = upgraded ? upgraded.score.wordCount : result.wordCount;
+      const finalScoreTotal = upgraded ? upgraded.score.total : result.scoreTotal;
+
+      await logAdminAction(auth.actor.id, "SEO_GENERATE_GUIDE", "SeoPost", result.postId, {
         ...result,
+        wordCount: finalWordCount,
+        scoreTotal: finalScoreTotal,
+        grade: upgraded?.qualityAudit.grade,
+        pct: upgraded?.qualityAudit.pct,
         autoPublished: Boolean(promotedRes && promotedRes.promoted.length > 0),
       });
       return NextResponse.json({
         success: true,
         ...result,
+        wordCount: finalWordCount,
+        scoreTotal: finalScoreTotal,
+        ...(upgraded ? { grade: upgraded.qualityAudit.grade, pct: upgraded.qualityAudit.pct } : {}),
         ...(promotedRes ? { autoPromote: promotedRes } : {}),
       });
     } catch (genErr: any) {
@@ -1102,22 +1141,41 @@ export async function PATCH(req: NextRequest) {
     const parentPillarSlug =
       updates.parentPillarSlug !== undefined ? String(updates.parentPillarSlug).trim() || null : existing.parentPillarSlug;
 
-    const compiledMarkdown = [
-      `> **Direct Answer (${existing.targetGeo}):** ${tldrAnswer}\n\nExplore layouts interactively in the [MyPrefabRoom 3D Configurator](/) or browse regional planning guides in our [Prefab Guides Library](/guides).`,
-      ...updatedSections.map((s) => `## ${s.heading}\n\n${s.markdown}`),
-      `## Methodology & Verified Citations\n\nAll base equipment pricing, freight formulas, crane mobilization tiers, insulation thermal deltas, and warranty benchmarks in this guide are audited against MyPrefabRoom's live partner rate database.`,
-    ].join("\n\n");
-
-    const score = scoreSeoPost({
+    const compiled = compileHumanizedPostFields({
       title,
-      slug: existing.slug,
       metaTitle,
       metaDesc,
-      keyword: existing.keyword,
       tldrAnswer,
-      contentMarkdown: compiledMarkdown,
+      sections: updatedSections,
       faqs,
       keyStats,
+      targetGeo: existing.targetGeo,
+      vendorCount: Array.isArray(vendors) ? vendors.length : 12,
+      avgWarrantyYears: 10,
+    });
+
+    const resolvedAuthor =
+      updates.authorSlug !== undefined
+        ? String(updates.authorSlug || "") || null
+        : (await resolveProfileForGeoAsync(existing.targetGeo, "AUTHOR").catch(() => null))?.slug ||
+          resolveAuthorProfile(authorName, existing.targetGeo).slug;
+    const resolvedReviewer = reviewerName
+      ? updates.reviewerSlug !== undefined
+        ? String(updates.reviewerSlug || "") || null
+        : (await resolveProfileForGeoAsync(existing.targetGeo, "REVIEWER").catch(() => null))?.slug ||
+          resolveReviewerProfile(reviewerName, existing.targetGeo).slug
+      : null;
+
+    const score = scoreSeoPost({
+      title: compiled.title,
+      slug: existing.slug,
+      metaTitle: compiled.metaTitle,
+      metaDesc: compiled.metaDesc,
+      keyword: existing.keyword,
+      tldrAnswer: compiled.tldrAnswer,
+      contentMarkdown: compiled.contentMarkdown,
+      faqs: compiled.faqs,
+      keyStats: compiled.keyStats,
       citations,
       vendors,
       ymylDisclaimer,
@@ -1127,16 +1185,16 @@ export async function PATCH(req: NextRequest) {
     });
 
     const candidateAudit = auditSeoPostQuality({
-      title,
-      metaTitle,
-      metaDesc,
+      title: compiled.title,
+      metaTitle: compiled.metaTitle,
+      metaDesc: compiled.metaDesc,
       targetGeo: existing.targetGeo,
       keyword: existing.keyword,
-      tldrAnswer,
-      contentMarkdown: compiledMarkdown,
-      sections: updatedSections,
-      faqs,
-      keyStats,
+      tldrAnswer: compiled.tldrAnswer,
+      contentMarkdown: compiled.contentMarkdown,
+      sections: compiled.sections,
+      faqs: compiled.faqs,
+      keyStats: compiled.keyStats,
       citations,
       vendors,
       ymylDisclaimer,
@@ -1170,19 +1228,19 @@ export async function PATCH(req: NextRequest) {
     const updated = await prisma.seoPost.update({
       where: { id: existing.id },
       data: {
-        title,
-        metaTitle,
-        metaDesc,
+        title: compiled.title,
+        metaTitle: compiled.metaTitle,
+        metaDesc: compiled.metaDesc,
         clusterRole,
         parentPillarSlug,
-        tldrAnswer,
-        sectionsJson: JSON.stringify(updatedSections),
-        contentMarkdown: compiledMarkdown,
+        tldrAnswer: compiled.tldrAnswer,
+        sectionsJson: JSON.stringify(compiled.sections),
+        contentMarkdown: compiled.contentMarkdown,
         wordCount: score.wordCount,
-        readingMinutes: Math.max(20, Math.round(score.wordCount / 220)),
-        faqJson: JSON.stringify(faqs),
+        readingMinutes: Math.max(12, Math.round(score.wordCount / 220)),
+        faqJson: JSON.stringify(compiled.faqs),
         ...(updates.keyStats !== undefined || updates.keyStatsJson !== undefined
-          ? { keyStatsJson: JSON.stringify(keyStats) }
+          ? { keyStatsJson: JSON.stringify(compiled.keyStats) }
           : {}),
         ...(updates.citations !== undefined || updates.citationsJson !== undefined
           ? { citationsJson: JSON.stringify(citations) }
@@ -1195,17 +1253,10 @@ export async function PATCH(req: NextRequest) {
         sponsorshipDisclosure,
         authorName,
         authorRole,
-        authorSlug:
-          updates.authorSlug !== undefined
-            ? String(updates.authorSlug || "") || null
-            : resolveAuthorProfile(authorName, existing.targetGeo).slug,
+        authorSlug: resolvedAuthor,
         reviewerName,
         reviewerCreds,
-        reviewerSlug: reviewerName
-          ? updates.reviewerSlug !== undefined
-            ? String(updates.reviewerSlug || "") || null
-            : resolveReviewerProfile(reviewerName, existing.targetGeo).slug
-          : null,
+        reviewerSlug: resolvedReviewer,
         reviewedAt: reviewerName ? existing.reviewedAt || new Date() : null,
         scoreJson: JSON.stringify(score),
         status: nextStatus,

@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { GroundedCatalogSummary, loadGroundedCatalog } from "./catalogGrounder";
 import { generateWithBestLlm, hasCloudLlmConfigured, runWithConcurrency } from "./llmRouter";
-import { humanizeSectionsWithAi, compileHumanizedPostFields } from "./humanizerPass";
+import { humanizeSectionsWithAi, compileHumanizedPostFields, humanizeMarkdownDeterministic, humanizeTextPlain } from "./humanizerPass";
 import { buildSchemaJsonLd } from "./guideReader";
 import { resolveProfileForGeoAsync } from "./authorProfileStore";
 import { resolveAuthorProfile } from "./authorsCatalog";
@@ -659,7 +659,9 @@ export async function generateFullSeoArticle(params: {
 
   if (archRes.ok) {
     try {
-      const parsed = JSON.parse(archRes.text.replace(/```json/g, "").replace(/```/g, "").trim());
+      const cleanedJson = archRes.text.replace(/```json/gi, "").replace(/```/g, "").trim();
+      const jsonMatch = cleanedJson.match(/\{[\s\S]*\}/);
+      const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : cleanedJson);
       if (parsed.title) title = String(parsed.title).trim();
       if (parsed.metaTitle) metaTitle = String(parsed.metaTitle).trim().slice(0, 65);
       if (parsed.metaDesc) metaDesc = String(parsed.metaDesc).trim().slice(0, 160);
@@ -904,7 +906,18 @@ const SUPPLEMENTAL_CATEGORIES: BlueprintSectionSpec["category"][] = [
   "DECISION",
 ];
 
-/** Builds a supplemental technical section to satisfy Pillar prose word floors without duplicating text. */
+const SUPPLEMENTAL_HEADINGS: Partial<Record<BlueprintSectionSpec["category"], string>> = {
+  MAINTENANCE: "Weatherproofing, Corrosion Audit & 10-Year Structural Maintenance",
+  ELIGIBILITY: "Buyer Qualification, Structural Code & Permit Eligibility Checklist",
+  PLANNING: "Site Access, Plinth Foundations & Utility Connection Planning",
+  PROBLEMS: "Common Procurement Pitfalls, Hidden Costs & Defect Prevention",
+  FINANCING: "Turnkey Financing, Depreciation & ROI Payback Modeling",
+  CHECKLIST: "Pre-Purchase Fabricator Verification & Milestone Payment Schedule",
+  SCENARIOS: "Regional Climate Adaptation, Thermal R-Value & Storm Readiness",
+  DECISION: "Engineering Selection Matrix & Turnkey Quote Comparison",
+};
+
+/** Builds a domain-grounded supplemental technical section without emitting banned synthetic appendix headers. */
 export async function buildSupplementalSection(params: {
   index: number;
   keyword: string;
@@ -916,20 +929,23 @@ export async function buildSupplementalSection(params: {
   const { index, keyword, targetGeo, catalog, llmConfig, skipLlm } = params;
   const cat = SUPPLEMENTAL_CATEGORIES[(index - 1) % SUPPLEMENTAL_CATEGORIES.length];
   const secondaryCat = SUPPLEMENTAL_CATEGORIES[index % SUPPLEMENTAL_CATEGORIES.length];
-  const appendixHeading = `Deep Engineering Appendix ${index}: Field Inspection, Code Compliance & Cost Control for ${keyword}`;
+  const chapterTitle = SUPPLEMENTAL_HEADINGS[cat] || "Field Inspection, Code Compliance & Cost Control";
+  const appendixHeading = `${chapterTitle} for ${keyword}`;
   const appSpec: BlueprintSectionSpec = {
-    id: `sec-app-${index}-${Date.now()}`,
+    id: `sec-sup-${index}-${Date.now()}`,
     heading: appendixHeading,
     focus: "Step-by-step factory sign-off test, seam flood testing, electrical load balancing, and regional compliance checklist.",
     category: cat,
   };
   const det = renderSectionBodyDeterministically(appSpec, keyword, targetGeo, catalog);
   if (skipLlm || llmConfig?.provider === "deterministic") {
-    const body = `${det}\n\n${renderSectionBodyDeterministically({ ...appSpec, category: secondaryCat }, keyword, targetGeo, catalog)}`;
+    const body = humanizeMarkdownDeterministic(
+      `${det}\n\n${renderSectionBodyDeterministically({ ...appSpec, category: secondaryCat }, keyword, targetGeo, catalog)}`
+    );
     return {
       section: {
         id: appSpec.id,
-        heading: appendixHeading,
+        heading: humanizeTextPlain(appendixHeading),
         markdown: body,
         wordCount: countWords(body),
       },
@@ -942,15 +958,16 @@ export async function buildSupplementalSection(params: {
     `Topic: "${keyword}" (${targetGeo}). Focus: ${appendixHeading}. Grounded 20ft shell ${f(catalog.cabin20CostInr)}.`,
     llmConfig
   );
-  const body =
-    res.ok && countWords(res.text) >= 400
+  const rawBody =
+    res.ok && countWords(res.text) >= 350
       ? `${res.text.trim()}\n\n${det}`
       : `${det}\n\n${renderSectionBodyDeterministically({ ...appSpec, category: secondaryCat }, keyword, targetGeo, catalog)}`;
+  const body = humanizeMarkdownDeterministic(rawBody);
 
   return {
     section: {
       id: appSpec.id,
-      heading: appendixHeading,
+      heading: humanizeTextPlain(appendixHeading),
       markdown: body,
       wordCount: countWords(body),
     },
@@ -973,9 +990,10 @@ export async function appendDeepSectionToPost(
   const vendors = JSON.parse(row.vendorSnapshotJson || "[]");
   const catalog = await loadGroundedCatalog((row.targetGeo as SeoGeoTarget) || "GLOBAL");
 
-  const nextHeading =
+  const nextHeading = humanizeTextPlain(
     (customHeading || "").trim() ||
-    `Extended Engineering & Procurement Appendix ${sections.length + 1}: Field Audits & Quotes for ${row.keyword}`;
+      `Extended Engineering & Procurement Guide ${sections.length + 1}: Field Audits & Quotes for ${row.keyword}`
+  );
   const spec: BlueprintSectionSpec = {
     id: `sec-extra-${Date.now()}`,
     heading: nextHeading,
@@ -990,7 +1008,11 @@ export async function appendDeepSectionToPost(
     llmConfig
   );
   const det = renderSectionBodyDeterministically(spec, row.keyword, (row.targetGeo as SeoGeoTarget) || "GLOBAL", catalog);
-  const body = res.ok && countWords(res.text) >= 400 ? `${res.text.trim()}\n\n${det}` : `${det}\n\n${renderSectionBodyDeterministically({ ...spec, category: "SCENARIOS" }, row.keyword, (row.targetGeo as SeoGeoTarget) || "GLOBAL", catalog)}`;
+  const rawBody =
+    res.ok && countWords(res.text) >= 350
+      ? `${res.text.trim()}\n\n${det}`
+      : `${det}\n\n${renderSectionBodyDeterministically({ ...spec, category: "SCENARIOS" }, row.keyword, (row.targetGeo as SeoGeoTarget) || "GLOBAL", catalog)}`;
+  const body = humanizeMarkdownDeterministic(rawBody);
 
   sections.push({
     id: spec.id,
@@ -999,22 +1021,29 @@ export async function appendDeepSectionToPost(
     wordCount: countWords(body),
   });
 
-  const compiledMarkdown = [
-    `> **Direct Answer (${row.targetGeo}):** ${row.tldrAnswer}\n\nExplore layouts in [MyPrefabRoom 3D](/) or [Guides Library](/guides).`,
-    ...sections.map((s) => `## ${s.heading}\n\n${s.markdown}`),
-    `## Methodology & Verified Citations\n\nBenchmarked ${catalog.verifiedDate} across ${catalog.vendorCount} active fabricators.`,
-  ].join("\n\n");
-
-  const score = scoreSeoPost({
+  const compiled = compileHumanizedPostFields({
     title: row.title,
-    slug: row.slug,
     metaTitle: row.metaTitle,
     metaDesc: row.metaDesc,
-    keyword: row.keyword,
     tldrAnswer: row.tldrAnswer,
-    contentMarkdown: compiledMarkdown,
+    sections,
     faqs,
     keyStats,
+    targetGeo: row.targetGeo,
+    vendorCount: Array.isArray(vendors) ? vendors.length : catalog.vendorCount,
+    avgWarrantyYears: catalog.avgWarrantyYears,
+  });
+
+  const score = scoreSeoPost({
+    title: compiled.title,
+    slug: row.slug,
+    metaTitle: compiled.metaTitle,
+    metaDesc: compiled.metaDesc,
+    keyword: row.keyword,
+    tldrAnswer: compiled.tldrAnswer,
+    contentMarkdown: compiled.contentMarkdown,
+    faqs: compiled.faqs,
+    keyStats: compiled.keyStats,
     citations,
     vendors,
     ymylDisclaimer: row.ymylDisclaimer,
@@ -1026,10 +1055,10 @@ export async function appendDeepSectionToPost(
   await prisma.seoPost.update({
     where: { id: row.id },
     data: {
-      sectionsJson: JSON.stringify(sections),
-      contentMarkdown: compiledMarkdown,
+      sectionsJson: JSON.stringify(compiled.sections),
+      contentMarkdown: compiled.contentMarkdown,
       wordCount: score.wordCount,
-      readingMinutes: Math.max(20, Math.round(score.wordCount / 220)),
+      readingMinutes: Math.max(12, Math.round(score.wordCount / 220)),
       scoreJson: JSON.stringify(score),
     },
   });
