@@ -311,10 +311,26 @@ function sanitizeLegacyBundleContent(
   citations: SeoCitation[];
   contentMarkdown: string;
 } {
-  const cleanedSections = sections.filter(
-    (s) => !/^Deep Engineering Appendix \d+:/i.test(String(s?.heading || ""))
-  );
-  const effectiveSections = cleanedSections.length >= 6 ? cleanedSections : sections;
+  const cleanHeaderLinePeriods = (md: string): string => {
+    const lines = String(md || "").replace(/\r\n/g, "\n").split("\n");
+    return lines
+      .map((line, idx) => {
+        const next = idx + 1 < lines.length ? lines[idx + 1].trim() : "";
+        if (line.includes("|") && /^\|\s*:?-{2,}:?/.test(next)) {
+          return line.replace(/([A-Za-z0-9)%\]])\.(\s*\|)/g, "$1$2");
+        }
+        return line;
+      })
+      .join("\n");
+  };
+
+  const cleanedSections = sections
+    .filter((s) => !/^Deep Engineering Appendix \d+:/i.test(String(s?.heading || "")))
+    .map((s) => ({ ...s, markdown: cleanHeaderLinePeriods(s.markdown || "") }));
+  const effectiveSections = cleanedSections.length >= 6 ? cleanedSections : sections.map((s) => ({
+    ...s,
+    markdown: cleanHeaderLinePeriods(s.markdown || ""),
+  }));
 
   const seenRefs = new Set<string>();
   const dedupedCitations = citations.filter((c) => {
@@ -324,15 +340,20 @@ function sanitizeLegacyBundleContent(
     return true;
   });
 
-  const finalMarkdown =
+  // Preserve Direct Answer intro & Methodology footer (with internal links) when stripping appendices
+  const strippedMarkdown = cleanHeaderLinePeriods(
     effectiveSections.length !== sections.length
-      ? effectiveSections.map((s) => `## ${s.heading}\n\n${s.markdown}`).join("\n\n")
-      : contentMarkdown;
+      ? String(contentMarkdown || "").replace(
+          /\n+## Deep Engineering Appendix \d+:[\s\S]*?(?=\n+## (?!Deep Engineering Appendix \d+:)|$)/gi,
+          ""
+        )
+      : contentMarkdown
+  );
 
   return {
     sections: effectiveSections,
     citations: dedupedCitations,
-    contentMarkdown: finalMarkdown,
+    contentMarkdown: strippedMarkdown,
   };
 }
 

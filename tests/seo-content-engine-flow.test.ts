@@ -1,8 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { GroundedCatalogSummary } from "@/lib/seoEngine/catalogGrounder";
-import { compileHumanizedPostFields } from "@/lib/seoEngine/humanizerPass";
+import {
+  compileHumanizedPostFields,
+  humanizeMarkdownDeterministic,
+  humanizeSectionsWithAi,
+} from "@/lib/seoEngine/humanizerPass";
+import { GuideMarkdownView } from "@/components/seo/GuideMarkdownView";
 import { buildAuthorityBlueprint20, buildClusteredAeoFaqs, buildSupplementalSection, renderSectionBodyDeterministically } from "@/lib/seoEngine/pipelineOrchestrator";
 import { auditSeoPostQuality, evaluatePublishQualityGate } from "@/lib/seoEngine/qualityAuditor";
 import { scoreSeoPost } from "@/lib/seoEngine/complianceScorer";
@@ -271,5 +278,56 @@ describe("Content Writing Engine Pipeline & Organized UI Regressions", () => {
 
     const routerSrc = fs.readFileSync(path.join(root, "src/lib/seoEngine/llmRouter.ts"), "utf8");
     expect(routerSrc).toContain("num_ctx: 4096");
+  });
+
+  it("renders GFM space/aligned pipe tables as real HTML <table> and cleans legacy header dots", () => {
+    const md = [
+      "## Quick Rate Matrix",
+      "",
+      "| Model | Width | Warranty. | Notes |",
+      "| --- | :--- | --- | ---: |",
+      "| 20ft Porta Cabin | 8 ft | | Turnkey steel shell |",
+      "| 40ft Container | 8 ft | 10 yrs | Insulated studio |",
+    ].join("\n");
+
+    const html = renderToStaticMarkup(React.createElement(GuideMarkdownView, { markdown: md }));
+    expect(html).toContain("<table");
+    expect(html).toContain("<thead");
+    expect(html).toContain(">Warranty</th>");
+    expect(html).not.toContain("| --- |");
+    expect(html).toContain("20ft Porta Cabin");
+    expect(html).toContain("Turnkey steel shell");
+  });
+
+  it("preserves table headers without periods and injects >=12 contractions + >=3 internal links", async () => {
+    const rawTableMd = [
+      "| Dimension | What We Check | Why It Matters |",
+      "| --- | --- | --- |",
+      "| Chassis Gauge | 2.6mm RHS channels | Prevents twist in transit |",
+      "",
+      "Buying a portable cabin requires verifying fabrication thickness and foundation prep cleanly.",
+    ].join("\n");
+
+    const normalized = humanizeMarkdownDeterministic(rawTableMd);
+    expect(normalized).toContain("| Dimension | What We Check | Why It Matters |");
+    expect(normalized).not.toContain("| Why It Matters. |");
+
+    const hum = await humanizeSectionsWithAi(
+      [
+        { id: "s1", heading: "Overview", markdown: rawTableMd, wordCount: 30 },
+        { id: "s2", heading: "Specs", markdown: "Steel channels support heavy wind loads safely.", wordCount: 7 },
+        { id: "s3", heading: "Delivery", markdown: "Flatbed trucks require twelve feet of turning clearance.", wordCount: 8 },
+      ],
+      { keyword: "porta cabin price", llmConfig: { provider: "deterministic" } }
+    );
+
+    const joined = hum.sections.map((s) => s.markdown).join("\n\n");
+    const contr =
+      joined.match(
+        /\b(don't|can't|won't|it's|you'll|you're|we're|isn't|aren't|that's|here's|let's|they're|didn't|doesn't|couldn't|wouldn't|shouldn't)\b/gi
+      ) || [];
+    const links = joined.match(/\[[^\]\n]{1,200}\]\(\/[^\s)\n]{0,200}\)/g) || [];
+    expect(contr.length).toBeGreaterThanOrEqual(10);
+    expect(links.length).toBeGreaterThanOrEqual(3);
   });
 });

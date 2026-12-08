@@ -21,6 +21,7 @@ import {
   humanizeAndUpgradePostRow,
   pauseServerBatchJob,
   recoverOrphanedGeneratingTopics,
+  repairExistingSeoPosts,
   resumeServerBatchJob,
   startServerBatchJob,
   stopServerBatchJob,
@@ -701,10 +702,18 @@ export async function POST(req: NextRequest) {
       const draftMarkdown =
         typeof body.contentMarkdown === "string"
           ? body.contentMarkdown
-          : [
-              `> **Direct Answer (${bundle.targetGeo}):** ${draftTldr}\n\nExplore layouts in [MyPrefabRoom 3D](/) or [Guides Library](/guides).`,
-              ...draftSections.map((s) => `## ${s.heading}\n\n${s.markdown}`),
-            ].join("\n\n");
+          : compileHumanizedPostFields({
+              title: draftTitle,
+              metaTitle: draftMetaTitle,
+              metaDesc: draftMetaDesc,
+              tldrAnswer: draftTldr,
+              sections: draftSections,
+              faqs: bundle.faqs || [],
+              keyStats: bundle.keyStats || [],
+              targetGeo: bundle.targetGeo || "GLOBAL",
+              vendorCount: (bundle.vendors || []).length || 12,
+              avgWarrantyYears: 10,
+            }).contentMarkdown;
 
       const qualityAudit = auditSeoPostQuality({
         ...bundle,
@@ -895,6 +904,16 @@ export async function POST(req: NextRequest) {
         normalizedQueueCount: res.normalizedQueueCount,
       });
 
+      return NextResponse.json({ success: true, ...res });
+    }
+
+    if (action === "REPAIR_EXISTING_GUIDES") {
+      const res = await repairExistingSeoPosts({
+        postIds: Array.isArray(body.postIds) ? body.postIds.map(String) : undefined,
+        statuses: Array.isArray(body.statuses) ? body.statuses.map(String) : undefined,
+      });
+
+      await logAdminAction(auth.actor.id, "SEO_REPAIR_EXISTING_GUIDES", "SeoPost", undefined, res);
       return NextResponse.json({ success: true, ...res });
     }
 

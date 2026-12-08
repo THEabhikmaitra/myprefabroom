@@ -46,6 +46,27 @@ function renderInlineFormatting(text: string, allowStrong = true): React.ReactNo
   return parts;
 }
 
+function isTableSeparatorRow(line: string): boolean {
+  const t = line.trim();
+  if (!t.includes("|") || !t.includes("-")) return false;
+  return (
+    /^\|\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)+\|?$/.test(t) ||
+    /^:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)+$/.test(t)
+  );
+}
+
+function parseTableCells(line: string): string[] {
+  const inner = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+  return inner.split("|").map((c) => c.trim());
+}
+
+function cleanTableHeaderLabel(cell: string): string {
+  return cell
+    .replace(/\*\*/g, "")
+    .replace(/([A-Za-z0-9)%\]])\.$/, "$1")
+    .trim();
+}
+
 export const GuideMarkdownView: React.FC<{ markdown: string }> = ({ markdown }) => {
   const lines = String(markdown || "").replace(/\r\n/g, "\n").split("\n");
   const blocks: React.ReactNode[] = [];
@@ -61,13 +82,19 @@ export const GuideMarkdownView: React.FC<{ markdown: string }> = ({ markdown }) 
       continue;
     }
 
-    // Markdown Table block
-    if (line.startsWith("|") && i + 1 < lines.length && lines[i + 1].trim().startsWith("|---")) {
-      const headerCells = line.split("|").map((c) => c.trim()).filter(Boolean);
+    // Markdown Table block (supports | --- |, |---|, |:---|, with or without outer pipes)
+    if (line.includes("|") && i + 1 < lines.length && isTableSeparatorRow(lines[i + 1])) {
+      const headerCells = parseTableCells(line);
       i += 2;
       const rows: string[][] = [];
-      while (i < lines.length && lines[i].trim().startsWith("|")) {
-        rows.push(lines[i].trim().split("|").map((c) => c.trim()).filter(Boolean));
+      while (i < lines.length) {
+        const rowLine = lines[i].trim();
+        if (!rowLine || !rowLine.includes("|") || rowLine.startsWith("#") || rowLine.startsWith("> ")) break;
+        if (isTableSeparatorRow(rowLine)) {
+          i++;
+          continue;
+        }
+        rows.push(parseTableCells(rowLine));
         i++;
       }
       blocks.push(
@@ -77,7 +104,7 @@ export const GuideMarkdownView: React.FC<{ markdown: string }> = ({ markdown }) 
               <tr>
                 {headerCells.map((h, hIdx) => (
                   <th key={hIdx} className="px-4 py-3 font-bold border-b border-slate-300 whitespace-nowrap">
-                    {h.replace(/\*\*/g, "")}
+                    {cleanTableHeaderLabel(h)}
                   </th>
                 ))}
               </tr>

@@ -111,7 +111,9 @@ export function scoreSeoPost(input: ScoreInput): SeoScoreBreakdown {
     geo += Math.min(4, input.keyStats.length);
     flags.push("GEO: Needs >= 6 verifiable key statistics for AI citation.");
   }
-  const tableCount = (input.contentMarkdown.match(/^\|[^\n]+\|\s*\n\|[\s:-]+\|/gm) || []).length;
+  const tableCount = (
+    input.contentMarkdown.match(/^\|[^\n]+\|\s*\r?\n\|(?:\s*:?-{2,}:?\s*\|)+/gm) || []
+  ).length;
   if (tableCount >= 3) geo += 8;
   else if (tableCount >= 2) geo += 6;
   else {

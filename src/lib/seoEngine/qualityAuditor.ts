@@ -66,7 +66,17 @@ function words(s: string): string[] {
 }
 
 function sentences(s: string): string[] {
-  return String(s || "")
+  const normalized = String(s || "")
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .filter((line) => !/^\|\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)+\|?$/.test(line.trim()))
+    .map((line) => {
+      const t = line.trim();
+      if (t.startsWith("|") && !/[.!?]$/.test(t)) return `${t}.`;
+      return line;
+    })
+    .join("\n");
+  return normalized
     .split(/(?<=[.!?])\s+/)
     .filter((b) => b.trim().length > 10);
 }
@@ -109,12 +119,12 @@ export function auditSeoPostQuality(input: QualityAuditInput): ContentQualityAud
   add("Structure", "Sections >=12 (full blueprint)", sections.length >= 12, `${sections.length} sections`, 5, 5);
   const h2count = count(md, /^## /gm);
   add("Structure", "H2 headings >=8", h2count >= 8, `${h2count} H2 headings`, 6, 6);
-  const tableCount = count(md, /^\|[^\n]+\|\s*\n\|[\s:-]+\|/gm);
+  const tableCount = count(md, /^\|[^\n]+\|\s*\r?\n\|(?:\s*:?-{2,}:?\s*\|)+/gm);
   add("Structure", "Comparison tables >=3", tableCount >= 3, `${tableCount} tables`, 6, 6);
   const hasIntro = /what is|introduction|overview/i.test(md);
   const hasVerdict = /verdict|bottom line|worth it|choosing/i.test(md);
   add("Structure", "Intro + verdict sections", hasIntro && hasVerdict, `Intro: ${hasIntro}, Verdict: ${hasVerdict}`, 4, 4);
-  const internalLinks = count(md, /\[[^\]\n]{1,200}\]\(\/[^\s)\n]{1,200}\)/g);
+  const internalLinks = count(md, /\[[^\]\n]{1,200}\]\(\/[^\s)\n]{0,200}\)/g);
   add("Structure", "Internal links >=3", internalLinks >= 3, `${internalLinks} internal links`, 5, 5);
   const paddingAppendices = count(md, /^## Deep Engineering Appendix \d+:/gm);
   add("Structure", "Zero deterministic padding appendices", paddingAppendices === 0, `${paddingAppendices} padding appendices`, 6, 6);
@@ -165,7 +175,9 @@ export function auditSeoPostQuality(input: QualityAuditInput): ContentQualityAud
   );
 
   // 3. AI Detection Risk & Typography Tells
-  const sectionsWithTable = sections.filter((s) => (s.markdown || "").includes("|---")).length;
+  const sectionsWithTable = sections.filter((s) =>
+    /^\|[^\n]+\|\s*\r?\n\|(?:\s*:?-{2,}:?\s*\|)+/m.test(s.markdown || "")
+  ).length;
   const tableUniformPct = sections.length ? Math.round((sectionsWithTable / sections.length) * 100) : 0;
   add(
     "AI Risk",

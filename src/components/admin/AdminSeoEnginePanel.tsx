@@ -92,6 +92,7 @@ export const AdminSeoEnginePanel: React.FC<{
   const [selectedGoogleSlugs, setSelectedGoogleSlugs] = useState<Record<string, boolean>>({});
   const [liveQualityAudit, setLiveQualityAudit] = useState<{ postId: string; report: any } | null>(null);
   const [promotingHitl, setPromotingHitl] = useState(false);
+  const [repairingExisting, setRepairingExisting] = useState(false);
   const [locationGaps, setLocationGaps] = useState<any[]>([]);
   const [locationGapSummary, setLocationGapSummary] = useState<{
     totalTracked: number;
@@ -783,6 +784,28 @@ export const AdminSeoEnginePanel: React.FC<{
       onNotify(`Auto-HITL Error: ${err.message}`);
     } finally {
       setPromotingHitl(false);
+    }
+  };
+
+  const handleRepairExistingGuides = async () => {
+    setRepairingExisting(true);
+    try {
+      const res = await fetch("/api/admin/seo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "REPAIR_EXISTING_GUIDES" }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Repair failed");
+      onNotify(
+        `Repaired ${data.repairedCount || 0}/${data.checked || 0} guides (${data.alreadyCleanCount || 0} already clean).`
+      );
+      selectedPostIdRef.current = null;
+      await loadData();
+    } catch (err: any) {
+      onNotify(`Repair Error: ${err.message}`);
+    } finally {
+      setRepairingExisting(false);
     }
   };
 
@@ -1560,6 +1583,8 @@ export const AdminSeoEnginePanel: React.FC<{
           loadingPostBody={loadingPostBody}
           promotingHitl={promotingHitl}
           onAutoPromoteHitl={handleAutoPromoteHitl}
+          repairingExisting={repairingExisting}
+          onRepairExisting={handleRepairExistingGuides}
           selectedPostId={selectedPostId}
           selectedPost={selectedPost}
           onSelectPost={selectPostForHitl}

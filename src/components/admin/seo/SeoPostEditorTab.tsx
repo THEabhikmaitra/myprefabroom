@@ -37,6 +37,8 @@ interface SeoPostEditorTabProps {
   loadingPostBody: boolean;
   promotingHitl: boolean;
   onAutoPromoteHitl: () => void;
+  repairingExisting?: boolean;
+  onRepairExisting?: () => void;
   selectedPostId: string | null;
   selectedPost: any;
   onSelectPost: (post: any) => void;
@@ -111,6 +113,8 @@ export const SeoPostEditorTab: React.FC<SeoPostEditorTabProps> = ({
   loadingPostBody,
   promotingHitl,
   onAutoPromoteHitl,
+  repairingExisting = false,
+  onRepairExisting,
   selectedPostId,
   selectedPost,
   onSelectPost,
@@ -250,6 +254,20 @@ export const SeoPostEditorTab: React.FC<SeoPostEditorTabProps> = ({
             {promotingHitl
               ? "Upgrading & Publishing HITL..."
               : `Auto-Publish ${hitlPendingCount} HITL Guide(s) → Live`}
+          </button>
+        )}
+
+        {onRepairExisting && posts.length > 0 && (
+          <button
+            type="button"
+            disabled={repairingExisting || promotingHitl || pushing}
+            onClick={onRepairExisting}
+            className="w-full py-1.5 px-3 rounded-xl font-bold text-[11px] bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 disabled:opacity-50"
+            title="Fix legacy tables, contractions (>=12), internal links (>=3), and remove synthetic appendices across existing guides"
+          >
+            {repairingExisting
+              ? "Repairing Existing Guides..."
+              : "Repair Tables & Priority Fixes (All Existing)"}
           </button>
         )}
 

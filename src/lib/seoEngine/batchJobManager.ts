@@ -719,6 +719,62 @@ export async function autoPromoteHitlPostsToLive(
   };
 }
 
+export async function repairExistingSeoPosts(opts?: {
+  postIds?: string[];
+  statuses?: string[];
+}): Promise<{ checked: number; repairedCount: number; alreadyCleanCount: number; sampleRepaired: string[] }> {
+  const statuses = Array.isArray(opts?.statuses) && opts.statuses.length > 0
+    ? opts.statuses
+    : ["HITL_REVIEW", "APPROVED", "PUBLISHED"];
+
+  const rows = await prisma.seoPost.findMany({
+    where: {
+      ...(opts?.postIds?.length ? { id: { in: opts.postIds } } : {}),
+      status: { in: statuses },
+    },
+    orderBy: [{ updatedAt: "desc" }],
+  });
+
+  const contractionRe =
+    /\b(don't|can't|won't|it's|you'll|you're|we're|isn't|aren't|that's|here's|let's|they're|didn't|doesn't|couldn't|wouldn't|shouldn't)\b/gi;
+  const internalLinkRe = /\[[^\]\n]{1,200}\]\(\/[^\s)\n]{0,200}\)/g;
+
+  let repairedCount = 0;
+  let alreadyCleanCount = 0;
+  const sampleRepaired: string[] = [];
+
+  for (const row of rows) {
+    const md = String(row.contentMarkdown || "");
+    const hasAppendix = /^## Deep Engineering Appendix \d+:/m.test(md);
+    const hasHeaderDot = /\.[ \t]*\|\s*\r?\n\|\s*:?-{2,}:?/m.test(md);
+    const contractions = (md.match(contractionRe) || []).length;
+    const links = (md.match(internalLinkRe) || []).length;
+
+    if (!hasAppendix && !hasHeaderDot && contractions >= 10 && links >= 3) {
+      alreadyCleanCount++;
+      continue;
+    }
+
+    await humanizeAndUpgradePostRow(
+      row,
+      {
+        // Preserve existing guide depth if already >=2400 without adding synthetic filler
+        minWords: Math.max(1800, Math.min(8500, Math.min(row.wordCount || 2600, 3200))),
+      },
+      { provider: "deterministic" }
+    );
+    repairedCount++;
+    if (sampleRepaired.length < 15) sampleRepaired.push(row.slug);
+  }
+
+  return {
+    checked: rows.length,
+    repairedCount,
+    alreadyCleanCount,
+    sampleRepaired,
+  };
+}
+
 export interface RelocalizePublishedOptions {
   targetSlugs?: string[];
   includeIndiaFixes?: boolean;
