@@ -122,10 +122,12 @@ export default function VendorPortalPage() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    const rawHash = window.location.hash.startsWith("#") ? window.location.hash.slice(1) : "";
+    const hp = new URLSearchParams(rawHash);
     const sp = new URLSearchParams(window.location.search);
-    const cName = sp.get("cityName") || sp.get("city") || "";
-    const cCode = sp.get("country") || "";
-    const sCode = sp.get("state") || "";
+    const cName = hp.get("cityName") || hp.get("city") || sp.get("cityName") || sp.get("city") || "";
+    const cCode = hp.get("country") || sp.get("country") || "";
+    const sCode = hp.get("state") || sp.get("state") || "";
     if (cName && !regCity) {
       const label = [cName, sCode, cCode].filter(Boolean).join(", ");
       setRegCity(label);

@@ -352,21 +352,30 @@ export function GlobalLocationExplorer({
                   className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2"
                 >
                   <Link title={`Explore Prefab Options in ${z.name}`}
-                    href={`${cityHubHref}?neighborhood=${encodeURIComponent(z.slug)}`}
+                    href={`${cityHubHref}/${encodeURIComponent(z.slug)}`}
                     className="block text-xs font-extrabold text-slate-900 hover:text-emerald-700 transition"
                   >
                     {z.name}
                   </Link>
                   <div className="flex flex-wrap gap-1.5">
-                    {z.localities.map((loc) => (
-                      <Link title={`Prefab Quotes in ${loc}`}
-                        key={loc}
-                        href={`${cityHubHref}?neighborhood=${encodeURIComponent(z.slug)}&locality=${encodeURIComponent(loc)}`}
-                        className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-white border border-slate-300 text-slate-800 hover:border-emerald-600 hover:text-emerald-800 transition"
-                      >
-                        {loc}
-                      </Link>
-                    ))}
+                    {z.localities.map((loc) => {
+                      const locSlug = loc
+                        .normalize("NFD")
+                        .replace(/[\u0300-\u036f]/g, "")
+                        .toLowerCase()
+                        .trim()
+                        .replace(/[^a-z0-9]+/g, "-")
+                        .replace(/^-+|-+$/g, "");
+                      return (
+                        <Link title={`Prefab Quotes in ${loc}`}
+                          key={loc}
+                          href={`${cityHubHref}/${encodeURIComponent(z.slug)}/${encodeURIComponent(locSlug)}`}
+                          className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-white border border-slate-300 text-slate-800 hover:border-emerald-600 hover:text-emerald-800 transition"
+                        >
+                          {loc}
+                        </Link>
+                      );
+                    })}
                   </div>
                 </div>
               ))}

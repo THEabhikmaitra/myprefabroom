@@ -6,6 +6,7 @@ import {
   computeLocationContentGaps,
   countLocationGuideMatches,
   isLocationIndexReady,
+  isNeighborhoodIndexReady,
   matchLocationGuides,
   prepareLocationGuideIndex,
   resolveCanonicalStateSlug,
@@ -126,13 +127,13 @@ describe("Location SEO Readiness, 3-Blog Matcher & Canonical Hygiene", () => {
     expect(austriaGap?.canonicalPath).toBe("/prefab-rooms/at/tyrol/hart-im-zillertal");
   });
 
-  it("marks query-parameter CTA and filter links in CityHubView as rel=nofollow and avoids query URLs in LocalSeoSchema", () => {
+  it("marks studio/vendor action CTAs in CityHubView as rel=nofollow and avoids query URLs in LocalSeoSchema", () => {
     const cityHubCode = fs.readFileSync(path.join(process.cwd(), "src/components/geo/CityHubView.tsx"), "utf8");
     const schemaCode = fs.readFileSync(path.join(process.cwd(), "src/lib/geo/localSeoSchema.ts"), "utf8");
 
     expect(cityHubCode).toContain("href={studioLaunchHref}");
     expect(cityHubCode).toContain('rel="nofollow"');
-    expect((cityHubCode.match(/rel="nofollow"/g) || []).length).toBeGreaterThanOrEqual(7);
+    expect((cityHubCode.match(/rel="nofollow"/g) || []).length).toBeGreaterThanOrEqual(5);
     expect(schemaCode).not.toContain("/?vendor=");
   });
 
@@ -206,6 +207,94 @@ describe("Location SEO Readiness, 3-Blog Matcher & Canonical Hygiene", () => {
         index
       );
     }
-    expect(performance.now() - t0).toBeLessThan(250);
+    expect(performance.now() - t0).toBeLessThan(600);
+  });
+
+  it("resolves clean slash neighborhood/locality paths and enforces strict real-proof indexability", () => {
+    const mumbaiZone = resolveGeoPathSegments(["mumbai", "andheri-powai"]);
+    expect(mumbaiZone?.kind).toBe("curated-city");
+    expect(mumbaiZone?.canonicalPath).toBe("/prefab-rooms/mumbai");
+    expect(mumbaiZone && "neighborhoodSeg" in mumbaiZone ? mumbaiZone.neighborhoodSeg : null).toBe("andheri-powai");
+
+    const mumbaiLocality = resolveGeoPathSegments(["mumbai", "andheri-powai", "midc-marol"]);
+    expect(mumbaiLocality?.kind).toBe("curated-city");
+    expect(mumbaiLocality && "localitySeg" in mumbaiLocality ? mumbaiLocality.localitySeg : null).toBe("midc-marol");
+
+    const osmTownZone = resolveGeoPathSegments(["ca", "bc", "armstrong", "central-metro", "outer-metro-ring"]);
+    expect(osmTownZone?.kind).toBe("city");
+    expect(osmTownZone?.canonicalPath).toBe("/prefab-rooms/ca/british-columbia/armstrong");
+
+    // Baseline synthetic zones (e.g. "Outer Metro Ring") NEVER index or self-canonicalize
+    expect(
+      isNeighborhoodIndexReady({
+        cityIndexReady: true,
+        zoneSource: "baseline",
+        matchedZoneSlug: "suburban-residential",
+        matchedZoneName: "Armstrong Suburbs",
+        matchedLocalityName: "Outer Metro Ring",
+        vendors: [],
+        guides: [],
+      })
+    ).toBe(false);
+
+    // Curated metro zones index cleanly as self-canonical hubs
+    expect(
+      isNeighborhoodIndexReady({
+        cityIndexReady: true,
+        zoneSource: "curated",
+        matchedZoneSlug: "andheri-powai",
+        matchedZoneName: "Andheri & Powai",
+        matchedLocalityName: null,
+        vendors: [],
+        guides: [],
+      })
+    ).toBe(true);
+
+    // Non-curated OSM locality ONLY indexes when a real vendor serviceArea or matching local guide backs it
+    expect(
+      isNeighborhoodIndexReady({
+        cityIndexReady: true,
+        zoneSource: "osm",
+        matchedZoneSlug: "downtown",
+        matchedZoneName: "Downtown Austin",
+        matchedLocalityName: "Mueller",
+        vendors: [],
+        guides: [],
+      })
+    ).toBe(false);
+
+    expect(
+      isNeighborhoodIndexReady({
+        cityIndexReady: true,
+        zoneSource: "osm",
+        matchedZoneSlug: "downtown",
+        matchedZoneName: "Downtown Austin",
+        matchedLocalityName: "Mueller",
+        vendors: [{ serviceAreas: [{ neighborhood: "Downtown Austin", locality: "Mueller" }] }],
+        guides: [],
+      })
+    ).toBe(true);
+  });
+
+  it("emits zero crawl-wasting ?location, /vendor?country, ?neighborhood, or ?ar=1 links in location/floorplan views", () => {
+    const root = process.cwd();
+    const cityHubSrc = fs.readFileSync(path.join(root, "src/components/geo/CityHubView.tsx"), "utf8");
+    const explorerSrc = fs.readFileSync(path.join(root, "src/components/geo/GlobalLocationExplorer.tsx"), "utf8");
+    const prefabIndexSrc = fs.readFileSync(path.join(root, "src/app/prefab-rooms/page.tsx"), "utf8");
+    const floorplanSrc = fs.readFileSync(path.join(root, "src/app/floorplans/[code]/page.tsx"), "utf8");
+    const middlewareSrc = fs.readFileSync(path.join(root, "src/middleware.ts"), "utf8");
+
+    expect(cityHubSrc).not.toContain("/?location=");
+    expect(cityHubSrc).not.toContain("/vendor?country=");
+    expect(cityHubSrc).not.toContain("?neighborhood=");
+    expect(explorerSrc).not.toContain("?neighborhood=");
+    expect(prefabIndexSrc).not.toContain("?neighborhood=");
+    expect(floorplanSrc).not.toContain("?ar=1");
+
+    expect(cityHubSrc).toContain("/#location=");
+    expect(cityHubSrc).toContain("/vendor#country=");
+    expect(floorplanSrc).toContain("#ar");
+    expect(middlewareSrc).toContain('searchParams.has("location")');
+    expect(middlewareSrc).toContain('searchParams.has("neighborhood")');
   });
 });

@@ -180,7 +180,7 @@ export default function GlobalPrefabLocationsPage() {
                                 <Link
                                   title={`Prefab Builders in ${z.name}, ${hub.city}`}
                                   key={z.slug}
-                                  href={`/prefab-rooms/${hub.slug}?neighborhood=${encodeURIComponent(z.slug)}`}
+                                  href={`/prefab-rooms/${hub.slug}/${encodeURIComponent(z.slug)}`}
                                   prefetch={false}
                                   className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-300 text-slate-800 hover:border-emerald-700 hover:text-emerald-800 transition"
                                 >

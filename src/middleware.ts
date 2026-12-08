@@ -4,6 +4,16 @@ import { cleanCountryIso, resolveHreflangCodeForLocation } from "@/lib/seoEngine
 const NOINDEX_PREFIXES = ["/admin", "/api", "/profile", "/auth", "/offline"];
 const AGENT_MARKDOWN_PREFIXES = ["/guides", "/prefab-rooms", "/designs", "/about"];
 
+function edgeSlugify(raw: string): string {
+  return decodeURIComponent(raw || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
 export function middleware(req: NextRequest) {
   const cfVisitor = req.headers.get("cf-visitor") || "";
   const hostHeader = (req.headers.get("host") || "").split(":")[0].toLowerCase();
@@ -17,7 +27,59 @@ export function middleware(req: NextRequest) {
     return NextResponse.redirect(httpsTarget, 301);
   }
 
-  const { pathname } = req.nextUrl;
+  const { pathname, searchParams } = req.nextUrl;
+
+  // 301 canonicalization of legacy crawl-wasting query-param URLs into clean paths / hash state
+  if (pathname === "/" && searchParams.has("location")) {
+    const redir = req.nextUrl.clone();
+    const locVal = (searchParams.get("location") || "").trim();
+    redir.searchParams.delete("location");
+    if (locVal) redir.hash = `location=${encodeURIComponent(locVal)}`;
+    return NextResponse.redirect(redir, 301);
+  }
+
+  if (
+    pathname === "/vendor" &&
+    (searchParams.has("country") || searchParams.has("state") || searchParams.has("city") || searchParams.has("cityName"))
+  ) {
+    const redir = req.nextUrl.clone();
+    const hashParams = new URLSearchParams();
+    for (const k of ["country", "state", "city", "cityName"] as const) {
+      const val = searchParams.get(k);
+      if (val) hashParams.set(k, val);
+      redir.searchParams.delete(k);
+    }
+    const qs = hashParams.toString();
+    if (qs) redir.hash = qs;
+    return NextResponse.redirect(redir, 301);
+  }
+
+  if (
+    (pathname.startsWith("/floorplans/") || pathname.startsWith("/design/")) &&
+    searchParams.get("ar") === "1"
+  ) {
+    const redir = req.nextUrl.clone();
+    redir.searchParams.delete("ar");
+    redir.hash = "ar";
+    return NextResponse.redirect(redir, 301);
+  }
+
+  if (
+    pathname.startsWith("/prefab-rooms/") &&
+    (searchParams.has("neighborhood") || searchParams.has("locality"))
+  ) {
+    const nSlug = edgeSlugify(searchParams.get("neighborhood") || "");
+    const lSlug = edgeSlugify(searchParams.get("locality") || "");
+    const redir = req.nextUrl.clone();
+    redir.searchParams.delete("neighborhood");
+    redir.searchParams.delete("locality");
+    const segs = pathname.replace(/\/+$/, "").split("/").filter(Boolean);
+    const appendSegs = [nSlug, lSlug].filter((seg) => seg && !segs.includes(seg));
+    if (appendSegs.length > 0 && segs.length <= 4) {
+      redir.pathname = `/${[...segs, ...appendSegs].join("/")}`;
+    }
+    return NextResponse.redirect(redir, 301);
+  }
   const isNoIndex = NOINDEX_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
   );

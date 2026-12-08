@@ -255,7 +255,7 @@ export default async function FloorplanDetailPage({ params }: Props) {
               slug={params.code}
               title={title}
               scene={sceneData}
-              arPath={`/floorplans/${encodeURIComponent(params.code)}?ar=1`}
+              arPath={`/floorplans/${encodeURIComponent(params.code)}#ar`}
             />
 
             <div className="p-6 rounded-3xl bg-white border border-slate-200 space-y-2">

@@ -482,6 +482,62 @@ export function isLocationIndexReady(input: {
   return Boolean(input.isCuratedHub || input.directVendorCount > 0 || input.cityBlogCount >= 3);
 }
 
+/**
+ * Determine whether a neighborhood or locality slash URL merits self-canonicalization + search indexing.
+ * Synthetic baseline zones (e.g. "Outer Metro Ring") remain noindex + canonical-to-city to prevent thin doorway bloat.
+ */
+export function isNeighborhoodIndexReady(input: {
+  cityIndexReady: boolean;
+  zoneSource: string;
+  matchedZoneSlug?: string | null;
+  matchedZoneName?: string | null;
+  matchedLocalityName?: string | null;
+  vendors: Array<{
+    serviceAreas?: Array<{
+      neighborhood?: string | null;
+      locality?: string | null;
+    }>;
+  }>;
+  guides: Array<{
+    slug: string;
+    title: string;
+    keyword: string;
+    metaDesc?: string;
+  }>;
+}): boolean {
+  if (!input.cityIndexReady || !input.matchedZoneSlug) return false;
+  if (input.zoneSource === "baseline") return false;
+
+  // Curated metro zone hubs (/prefab-rooms/mumbai/andheri-powai) represent flagship demand corridors
+  if (input.zoneSource === "curated" && !input.matchedLocalityName) {
+    return true;
+  }
+
+  const needles = [input.matchedLocalityName, !input.matchedLocalityName ? input.matchedZoneName : null]
+    .map((v) => normalizeText(String(v || "")))
+    .filter((v) => v.length >= 3 && !GENERIC_GEO_TOKENS.has(v));
+  if (needles.length === 0) return false;
+
+  const hasVendorAreaMatch = (input.vendors || []).some((v) =>
+    (v.serviceAreas || []).some((sa) => {
+      const nNorm = normalizeText(String(sa.neighborhood || ""));
+      const lNorm = normalizeText(String(sa.locality || ""));
+      return needles.some(
+        (needle) =>
+          (nNorm && (nNorm === needle || nNorm.includes(needle))) ||
+          (lNorm && (lNorm === needle || lNorm.includes(needle)))
+      );
+    })
+  );
+  if (hasVendorAreaMatch) return true;
+
+  const hasGuideMention = (input.guides || []).some((g) => {
+    const hay = ` ${normalizeText(`${g.title} ${g.keyword} ${g.slug} ${g.metaDesc || ""}`)} `;
+    return needles.some((needle) => containsWholePhrasePadded(hay, needle));
+  });
+  return hasGuideMention;
+}
+
 /** Build 3 localized blog topic briefs guaranteed to pass topic validation and match back to this city. */
 export function buildRecommendedTopicsForLocation(loc: {
   countryCode: string;

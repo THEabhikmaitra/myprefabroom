@@ -24,6 +24,8 @@ export type ResolvedGeoPath =
       highPrice: number;
       lat: number;
       lng: number;
+      neighborhoodSeg?: string;
+      localitySeg?: string;
       canonicalPath: string;
     }
   | {
@@ -91,44 +93,54 @@ export function resolveGeoPathSegments(rawSegments: string[]): ResolvedGeoPath |
   const segs = (rawSegments || []).map((s) => decodeURIComponent(s).toLowerCase()).filter(Boolean);
   if (segs.length === 0) return null;
 
+  const buildCuratedCityResult = (
+    curated: (typeof GLOBAL_CITY_HUBS)[number],
+    neighborhoodSeg?: string,
+    localitySeg?: string
+  ): ResolvedGeoPath => {
+    const country = findCountry(curated.country) || {
+      code: curated.country,
+      slug: toGeoSlug(curated.countryName),
+      name: curated.countryName,
+      flag: "",
+      currency: curated.currency,
+      phonecode: "1",
+      lat: 0,
+      lng: 0,
+    };
+    const state = findState(curated.country, curated.region) || {
+      code: curated.regionCode,
+      slug: toGeoSlug(curated.region),
+      name: curated.region,
+      countryCode: curated.country,
+      lat: country.lat,
+      lng: country.lng,
+    };
+    const coords = resolveCuratedCoords(curated.country, curated.region, curated.city);
+    return {
+      kind: "curated-city",
+      country,
+      state,
+      cityName: curated.city,
+      citySlug: curated.slug,
+      postalCode: curated.postalCode,
+      streetAddress: curated.streetAddress,
+      telephone: curated.telephone,
+      currency: curated.currency,
+      lowPrice: curated.lowPrice,
+      highPrice: curated.highPrice,
+      lat: coords.lat,
+      lng: coords.lng,
+      neighborhoodSeg,
+      localitySeg,
+      canonicalPath: `/prefab-rooms/${curated.slug}`,
+    };
+  };
+
   if (segs.length === 1) {
     const curated = GLOBAL_CITY_HUBS.find((h) => h.slug === segs[0]);
     if (curated) {
-      const country = findCountry(curated.country) || {
-        code: curated.country,
-        slug: toGeoSlug(curated.countryName),
-        name: curated.countryName,
-        flag: "",
-        currency: curated.currency,
-        phonecode: "1",
-        lat: 0,
-        lng: 0,
-      };
-      const state = findState(curated.country, curated.region) || {
-        code: curated.regionCode,
-        slug: toGeoSlug(curated.region),
-        name: curated.region,
-        countryCode: curated.country,
-        lat: country.lat,
-        lng: country.lng,
-      };
-      const coords = resolveCuratedCoords(curated.country, curated.region, curated.city);
-      return {
-        kind: "curated-city",
-        country,
-        state,
-        cityName: curated.city,
-        citySlug: curated.slug,
-        postalCode: curated.postalCode,
-        streetAddress: curated.streetAddress,
-        telephone: curated.telephone,
-        currency: curated.currency,
-        lowPrice: curated.lowPrice,
-        highPrice: curated.highPrice,
-        lat: coords.lat,
-        lng: coords.lng,
-        canonicalPath: `/prefab-rooms/${curated.slug}`,
-      };
+      return buildCuratedCityResult(curated);
     }
 
     const country = findCountry(segs[0]);
@@ -142,7 +154,16 @@ export function resolveGeoPathSegments(rawSegments: string[]): ResolvedGeoPath |
 
   const country = findCountry(segs[0]);
   const state = country ? findState(country.code, segs[1]) : null;
-  if (!country || !state) return null;
+  if (!country || !state) {
+    // Support /prefab-rooms/<curated-city>/<neighborhood> and /<curated-city>/<neighborhood>/<locality>
+    if (segs.length >= 2 && segs.length <= 3) {
+      const curated = GLOBAL_CITY_HUBS.find((h) => h.slug === segs[0]);
+      if (curated && !state) {
+        return buildCuratedCityResult(curated, segs[1], segs[2]);
+      }
+    }
+    return null;
+  }
 
   if (segs.length === 2) {
     return {

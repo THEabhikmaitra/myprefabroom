@@ -289,7 +289,7 @@ export const SaveDesignModal: React.FC<SaveDesignModalProps> = ({ isOpen, onClos
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
               <a title="Open Tabletop AR & Phone QR"
-                href={`/design/${savedSlug}?ar=1`}
+                href={`/design/${savedSlug}#ar`}
                 target="_blank"
                 rel="noreferrer"
                 className="flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 text-cyan-800 text-xs font-bold transition"

@@ -13,6 +13,7 @@ import {
   CORE_SEO_COUNTRIES,
   doesVendorServeCityDirectly,
   isLocationIndexReady,
+  isNeighborhoodIndexReady,
   matchLocationGuides,
 } from "@/lib/seoEngine/locationBlogMatcher";
 import { CityHubView, type CityVendorListing } from "@/components/geo/CityHubView";
@@ -245,14 +246,52 @@ export async function generateMetadata({
 
   const pathKey = (params.slug || []).map((s) => decodeURIComponent(s).toLowerCase()).filter(Boolean).join("/");
   const cityCtx = await evaluateCitySeoContext(pathKey);
-  const hasSubfilter = Boolean(
-    searchParams?.neighborhood ||
-      searchParams?.locality ||
-      (resolved.kind === "city" && (resolved.neighborhoodSeg || resolved.localitySeg))
-  );
-  const cityIndexReady = !hasSubfilter && Boolean(cityCtx?.indexReady);
+  const zones = cityCtx?.zoneRes.zones || [];
 
-  const focusPlace = resolved.cityName;
+  const rawNeighborhood =
+    ((resolved.kind === "city" || resolved.kind === "curated-city") ? resolved.neighborhoodSeg : undefined) ||
+    searchParams?.neighborhood;
+  const rawLocality =
+    ((resolved.kind === "city" || resolved.kind === "curated-city") ? resolved.localitySeg : undefined) ||
+    searchParams?.locality;
+
+  const matchedZone = rawNeighborhood
+    ? zones.find((z) => toGeoSlug(z.slug) === toGeoSlug(rawNeighborhood)) || null
+    : null;
+  const matchedLocality = rawLocality
+    ? (matchedZone?.localities || zones.flatMap((z) => z.localities)).find(
+        (l) => toGeoSlug(l) === toGeoSlug(rawLocality)
+      ) || null
+    : null;
+
+  const hasQuerySubfilter = Boolean(searchParams?.neighborhood || searchParams?.locality);
+  const isSubView = Boolean(matchedZone || matchedLocality || rawNeighborhood || rawLocality);
+  const subSlashPath =
+    matchedZone && matchedLocality
+      ? `${resolved.canonicalPath}/${encodeURIComponent(matchedZone.slug)}/${encodeURIComponent(toGeoSlug(matchedLocality))}`
+      : matchedZone
+      ? `${resolved.canonicalPath}/${encodeURIComponent(matchedZone.slug)}`
+      : resolved.canonicalPath;
+
+  const subReady =
+    !hasQuerySubfilter &&
+    Boolean(
+      isNeighborhoodIndexReady({
+        cityIndexReady: Boolean(cityCtx?.indexReady),
+        zoneSource: cityCtx?.zoneRes.source || "baseline",
+        matchedZoneSlug: matchedZone?.slug || null,
+        matchedZoneName: matchedZone?.name || null,
+        matchedLocalityName: matchedLocality,
+        vendors: cityCtx?.directVendors || [],
+        guides: (cityCtx?.matchedGuides.ranked || []).map((r) => r.guide),
+      })
+    );
+
+  const cityIndexReady = isSubView ? subReady : Boolean(cityCtx?.indexReady);
+  const effectiveCanonical = isSubView && subReady ? subSlashPath : resolved.canonicalPath;
+
+  const focusPlace = matchedLocality || matchedZone?.name || resolved.cityName;
+  const placeHeadline = isSubView ? `${focusPlace}, ${resolved.cityName}` : resolved.cityName;
   const otherMeta: Record<string, string> = {
     "geo.region": `${resolved.country.code}-${resolved.state.code}`,
     "geo.placename": `${focusPlace}, ${resolved.state.name}, ${resolved.country.name}`,
@@ -265,26 +304,26 @@ export async function generateMetadata({
     otherMeta["ICBM"] = `${resolved.lat.toFixed(4)}, ${resolved.lng.toFixed(4)}`;
   }
 
-  const conciseCityTitle = `Prefab Rooms in ${focusPlace}, ${resolved.state.code || resolved.country.code} | MyPrefabRoom`;
+  const conciseCityTitle = `Prefab Rooms in ${placeHeadline}, ${resolved.state.code || resolved.country.code} | MyPrefabRoom`;
   const finalCityTitle: Metadata["title"] =
     conciseCityTitle.length <= 64
       ? { absolute: conciseCityTitle }
-      : { absolute: `Prefab Rooms in ${focusPlace} | MyPrefabRoom`.slice(0, 64) };
+      : { absolute: `Prefab Rooms in ${placeHeadline} | MyPrefabRoom`.slice(0, 64) };
 
   return {
     title: finalCityTitle,
-    description: `Real local pricing, delivery street advice, weather care & verified builders for prefab rooms in ${focusPlace}, ${resolved.state.name} (${resolved.country.name}).`,
+    description: `Real local pricing, delivery street advice, weather care & verified builders for prefab rooms in ${placeHeadline}, ${resolved.state.name} (${resolved.country.name}).`,
     robots: { index: cityIndexReady, follow: true },
     alternates: {
-      canonical: resolved.canonicalPath,
-      languages: buildHreflangLanguages(resolved.canonicalPath, { detectedCountry: resolved.country.code }),
+      canonical: effectiveCanonical,
+      languages: buildHreflangLanguages(effectiveCanonical, { detectedCountry: resolved.country.code }),
     },
     openGraph: {
-      title: `Prefab Rooms & Local Builders in ${focusPlace} | MyPrefabRoom`,
-      description: `Compare costs, crane vs walk-in kits & local makers serving ${focusPlace}, ${resolved.country.name}.`,
+      title: `Prefab Rooms & Local Builders in ${placeHeadline} | MyPrefabRoom`,
+      description: `Compare costs, crane vs walk-in kits & local makers serving ${placeHeadline}, ${resolved.country.name}.`,
       type: "website",
-      url: resolved.canonicalPath,
-      images: [{ url: ogImg, width: 1200, height: 630, alt: `Prefab Rooms in ${focusPlace}` }],
+      url: effectiveCanonical,
+      images: [{ url: ogImg, width: 1200, height: 630, alt: `Prefab Rooms in ${placeHeadline}` }],
     },
     other: otherMeta,
   };
@@ -521,15 +560,41 @@ export default async function GlobalGeoCatchAllPage({
 
   // City / Neighborhood / Locality Hub
   const activeNeighborhoodSlug =
-    (resolved.kind === "city" ? resolved.neighborhoodSeg : undefined) || searchParams?.neighborhood;
+    ((resolved.kind === "city" || resolved.kind === "curated-city") ? resolved.neighborhoodSeg : undefined) ||
+    searchParams?.neighborhood;
   const activeLocality =
-    (resolved.kind === "city" ? resolved.localitySeg : undefined) || searchParams?.locality;
+    ((resolved.kind === "city" || resolved.kind === "curated-city") ? resolved.localitySeg : undefined) ||
+    searchParams?.locality;
 
   const pathKey = (params.slug || []).map((s) => decodeURIComponent(s).toLowerCase()).filter(Boolean).join("/");
   const cityCtx = await evaluateCitySeoContext(pathKey);
   if (!cityCtx) notFound();
 
-  const { zoneRes, directVendors, matchedGuides } = cityCtx;
+  const { zoneRes, directVendors, matchedGuides, indexReady } = cityCtx;
+  const matchedZone = activeNeighborhoodSlug
+    ? zoneRes.zones.find((z) => toGeoSlug(z.slug) === toGeoSlug(activeNeighborhoodSlug)) || null
+    : null;
+  const matchedLocality = activeLocality
+    ? (matchedZone?.localities || zoneRes.zones.flatMap((z) => z.localities)).find(
+        (l) => toGeoSlug(l) === toGeoSlug(activeLocality)
+      ) || null
+    : null;
+  const subSlashPath =
+    matchedZone && matchedLocality
+      ? `${resolved.canonicalPath}/${encodeURIComponent(matchedZone.slug)}/${encodeURIComponent(toGeoSlug(matchedLocality))}`
+      : matchedZone
+      ? `${resolved.canonicalPath}/${encodeURIComponent(matchedZone.slug)}`
+      : resolved.canonicalPath;
+  const subReady = isNeighborhoodIndexReady({
+    cityIndexReady: indexReady,
+    zoneSource: zoneRes.source,
+    matchedZoneSlug: matchedZone?.slug || null,
+    matchedZoneName: matchedZone?.name || null,
+    matchedLocalityName: matchedLocality,
+    vendors: directVendors,
+    guides: matchedGuides.ranked.map((r) => r.guide),
+  });
+  const pageCanonicalPath = matchedZone && subReady ? subSlashPath : resolved.canonicalPath;
   const displayGuides = matchedGuides.ranked.slice(0, 6).map((r) => ({
     slug: r.guide.slug,
     title: r.guide.title,
@@ -585,9 +650,10 @@ export default async function GlobalGeoCatchAllPage({
         lng: resolved.lng,
         zones: zoneRes.zones,
         zoneSource: zoneRes.source,
-        activeNeighborhoodSlug,
-        activeLocality,
+        activeNeighborhoodSlug: matchedZone?.slug || activeNeighborhoodSlug,
+        activeLocality: matchedLocality || activeLocality,
         canonicalPath: resolved.canonicalPath,
+        pageCanonicalPath,
         vendors: displayVendors,
         nearbyCities,
         guides: displayGuides,

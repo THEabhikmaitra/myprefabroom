@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { DEFAULT_LOGISTICS_CONFIG } from "@/lib/logisticsEngine";
 import { GLOBAL_CITY_HUBS, type NeighborhoodZone } from "@/lib/seoEngine/regionalHubs";
-import { currencySymbolFor } from "@/lib/geo/worldGeo";
+import { currencySymbolFor, toGeoSlug } from "@/lib/geo/worldGeo";
 import { buildHumanizedLocalContent } from "@/lib/geo/localContentEngine";
 import { buildLocationSeoGraph } from "@/lib/geo/localSeoSchema";
 import { SiteHeader } from "@/components/ui/SiteHeader";
@@ -66,6 +66,7 @@ export interface CityHubRenderModel {
   activeNeighborhoodSlug?: string;
   activeLocality?: string;
   canonicalPath: string;
+  pageCanonicalPath?: string;
   vendors: CityVendorListing[];
   nearbyCities: Array<{ name: string; slug: string }>;
   guides: Array<{ slug: string; title: string; scope?: "city" | "state" | "country" | "global"; metaDesc?: string }>;
@@ -77,10 +78,10 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
   const fmt = (n: number) => `${sym}${n.toLocaleString(localeTag)}`;
 
   const activeZone =
-    model.zones.find((z) => z.slug === (model.activeNeighborhoodSlug || "").toLowerCase()) || null;
+    model.zones.find((z) => toGeoSlug(z.slug) === toGeoSlug(model.activeNeighborhoodSlug || "")) || null;
   const activeLocality =
     (activeZone?.localities || model.zones.flatMap((z) => z.localities)).find(
-      (l) => l.toLowerCase() === (model.activeLocality || "").toLowerCase()
+      (l) => toGeoSlug(l) === toGeoSlug(model.activeLocality || "")
     ) ||
     model.activeLocality ||
     null;
@@ -104,7 +105,7 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
   });
 
   const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://myprefabroom.com").replace(/\/$/, "");
-  const pageUrl = `${siteUrl}${model.canonicalPath}`;
+  const pageUrl = `${siteUrl}${model.pageCanonicalPath || model.canonicalPath}`;
 
   const { productReview, jsonLd } = buildLocationSeoGraph({
     siteUrl,
@@ -129,11 +130,11 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
     activeLocality,
   });
 
-  const vendorEnrollHref = `/vendor?country=${encodeURIComponent(model.countryCode)}&state=${encodeURIComponent(
+  const vendorEnrollHref = `/vendor#country=${encodeURIComponent(model.countryCode)}&state=${encodeURIComponent(
     model.stateCode
   )}&city=${encodeURIComponent(model.citySlug)}&cityName=${encodeURIComponent(model.cityName)}`;
 
-  const studioLaunchHref = `/?location=${encodeURIComponent(
+  const studioLaunchHref = `/#location=${encodeURIComponent(
     `${activeLocality ? `${activeLocality}, ` : ""}${model.cityName}, ${model.stateName}, ${model.countryName}`
   )}`;
 
@@ -163,11 +164,31 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
             {model.stateName}
           </Link>
           <span>/</span>
-          <span className="text-slate-900 font-bold">{model.cityName}</span>
+          {activeZone ? (
+            <Link
+              title={`Prefab Rooms in ${model.cityName}`}
+              href={model.canonicalPath}
+              className="hover:text-emerald-700 font-semibold"
+            >
+              {model.cityName}
+            </Link>
+          ) : (
+            <span className="text-slate-900 font-bold">{model.cityName}</span>
+          )}
           {activeZone && (
             <>
               <span>/</span>
-              <span className="text-cyan-800 font-bold">{activeZone.name}</span>
+              {activeLocality ? (
+                <Link
+                  title={`Prefab Rooms in ${activeZone.name}, ${model.cityName}`}
+                  href={`${model.canonicalPath}/${encodeURIComponent(activeZone.slug)}`}
+                  className="hover:text-emerald-700 font-semibold text-cyan-800"
+                >
+                  {activeZone.name}
+                </Link>
+              ) : (
+                <span className="text-cyan-800 font-bold">{activeZone.name}</span>
+              )}
             </>
           )}
           {activeLocality && (
@@ -555,20 +576,20 @@ export function CityHubView({ model }: { model: CityHubRenderModel }) {
                   }`}
                 >
                   <Link title={`Prefab Pricing & Builders in ${z.name}, ${model.cityName}`}
-                    href={`${model.canonicalPath}?neighborhood=${encodeURIComponent(z.slug)}`}
-                    rel="nofollow"
+                    href={`${model.canonicalPath}/${encodeURIComponent(z.slug)}`}
                     className="font-extrabold text-sm text-slate-900 hover:text-emerald-700 block"
                   >
                     {z.name}
                   </Link>
                   <div className="flex flex-wrap gap-1.5">
                     {z.localities.map((loc) => {
-                      const isLocActive = activeLocality?.toLowerCase() === loc.toLowerCase();
+                      const isLocActive = activeLocality
+                        ? toGeoSlug(activeLocality) === toGeoSlug(loc)
+                        : false;
                       return (
                         <Link title={`Prefab Room Quotes in ${loc}, ${model.cityName}`}
                           key={loc}
-                          href={`${model.canonicalPath}?neighborhood=${encodeURIComponent(z.slug)}&locality=${encodeURIComponent(loc)}`}
-                          rel="nofollow"
+                          href={`${model.canonicalPath}/${encodeURIComponent(z.slug)}/${encodeURIComponent(toGeoSlug(loc))}`}
                           className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition ${
                             isLocActive
                               ? "bg-cyan-700 border-cyan-700 text-white font-bold"

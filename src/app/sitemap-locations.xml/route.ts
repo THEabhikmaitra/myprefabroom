@@ -68,6 +68,11 @@ async function buildLocationsSitemapXml(): Promise<string> {
     curatedCityKeys.add(`${hcc}:${hub.slug}`);
     curatedCityKeys.add(`${hcc}:${toGeoSlug(hub.city)}`);
     urlSet.add(`${baseUrl}/prefab-rooms/${hub.slug}`);
+    for (const z of hub.zones || []) {
+      if (z.slug) {
+        urlSet.add(`${baseUrl}/prefab-rooms/${hub.slug}/${z.slug}`);
+      }
+    }
   }
 
   const vendorStateKeys = new Set<string>();

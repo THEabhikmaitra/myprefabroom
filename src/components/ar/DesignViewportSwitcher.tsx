@@ -28,12 +28,13 @@ export const DesignViewportSwitcher: React.FC<DesignViewportSwitcherProps> = ({
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [showQrBox, setShowQrBox] = useState(false);
 
-  const resolvedArPath = arPath ?? `/design/${encodeURIComponent(slug)}?ar=1`;
+  const resolvedArPath = arPath ?? `/design/${encodeURIComponent(slug)}#ar`;
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
-    if (params.get("ar") === "1") {
+    const hash = window.location.hash.toLowerCase();
+    if (params.get("ar") === "1" || hash === "#ar" || hash.startsWith("#ar=")) {
       setMode("ar");
     }
   }, []);
