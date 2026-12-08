@@ -93,4 +93,21 @@ describe("250+ Country Author & Reviewer Profiles", () => {
     expect(article.reviewedBy?.url).toBe(getReviewerUrl(usRev.slug, "https://myprefabroom.com", "US"));
     expect(article.reviewedBy?.url).toContain(`/reviewers/${usRev.slug}`);
   });
+
+  it("includes /authors, /reviewers, and all author/reviewer profile URLs in sitemap.ts", async () => {
+    const sitemapMod = await import("@/app/sitemap");
+    const entries = await sitemapMod.default();
+    const urls = new Set(entries.map((e) => e.url));
+
+    expect(Array.from(urls).some((u) => u.endsWith("/authors"))).toBe(true);
+    expect(Array.from(urls).some((u) => u.endsWith("/reviewers"))).toBe(true);
+    expect(Array.from(urls).some((u) => u.endsWith("/authors/arjun-mehta"))).toBe(true);
+    expect(Array.from(urls).some((u) => u.endsWith("/authors/myprefabroom-editorial"))).toBe(true);
+    expect(Array.from(urls).some((u) => u.endsWith("/reviewers/priya-nair"))).toBe(true);
+
+    const usAuth = resolveProfileForGeoSync("US", "AUTHOR");
+    const usRev = resolveProfileForGeoSync("US", "REVIEWER");
+    expect(Array.from(urls).some((u) => u.endsWith(`/authors/${usAuth.slug}`))).toBe(true);
+    expect(Array.from(urls).some((u) => u.endsWith(`/reviewers/${usRev.slug}`))).toBe(true);
+  });
 });

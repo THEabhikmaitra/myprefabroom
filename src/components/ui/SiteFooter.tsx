@@ -57,6 +57,9 @@ export const SiteFooter: React.FC = () => {
             <Link href="/terms" prefetch={false} title="MyPrefabRoom Terms & Conditions" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
               Terms
             </Link>
+            <a href="/sitemap.xml" title="MyPrefabRoom XML Sitemap" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
+              Sitemap
+            </a>
           </div>
         </div>
         <div className="text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200">

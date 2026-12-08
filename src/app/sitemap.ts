@@ -24,12 +24,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ]);
   const baseUrl = cfg.siteUrl;
 
-  const profileRoutes: MetadataRoute.Sitemap = allProfiles.map((p) => ({
-    url: `${baseUrl}/${p.profileType === "REVIEWER" ? "reviewers" : "authors"}/${encodeURIComponent(p.slug)}`,
-    lastModified: SITE_REVISION_DATE,
-    changeFrequency: "monthly" as const,
-    priority: 0.55,
-  }));
+  const profileUrlSet = new Set<string>();
+  const profileRoutes: MetadataRoute.Sitemap = [];
+  for (const p of [
+    ...allProfiles,
+    ...AUTHOR_PROFILES.map((a) => ({ ...a, profileType: a.profileType || ("AUTHOR" as const) })),
+  ]) {
+    const url = `${baseUrl}/${p.profileType === "REVIEWER" ? "reviewers" : "authors"}/${encodeURIComponent(p.slug)}`;
+    if (profileUrlSet.has(url)) continue;
+    profileUrlSet.add(url);
+    profileRoutes.push({
+      url,
+      lastModified: SITE_REVISION_DATE,
+      changeFrequency: "monthly" as const,
+      priority: 0.55,
+    });
+  }
 
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: `${baseUrl}/`, lastModified: SITE_REVISION_DATE, changeFrequency: "weekly", priority: 1.0 },

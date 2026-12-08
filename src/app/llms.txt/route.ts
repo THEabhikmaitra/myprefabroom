@@ -34,8 +34,10 @@ export async function GET() {
     `- [Prefab & Porta Partners B2B Growth Plans](${base}/partners): Marketing (SEO, Local SEO, Ads, Video), Hiring, and 3D Tech plans exclusively for prefab manufacturers & yards.`,
     `- [Prefab Cost, Permit & Engineering Guides](${base}/guides): Comprehensive E-E-A-T & YMYL buyer guides covering US ADUs, UK Class E garden rooms, Australian NCC pods & Indian rooftop portacabins.`,
     `- [Methodology & Verification](${base}/about): Data grounding and engineer review disclosures.`,
-    `- [RSS Feed](${base}/feed.xml)`,
+    `- [Country Prefab Authors](${base}/authors): Regional modular engineering & cost research desk.`,
+    `- [Structural & Code Reviewers](${base}/reviewers): Licensed engineers auditing guide formulas & compliance.`,
     `- [Sitemap XML](${base}/sitemap.xml)`,
+    `- [Locations Sitemap XML](${base}/sitemap-locations.xml)`,
     ``,
     `## Pillar & Supporting Buyer Guides (${guides.length})`,
     ...guides.map(
