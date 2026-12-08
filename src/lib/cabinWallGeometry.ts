@@ -1,5 +1,11 @@
 import * as THREE from "three";
 import { CabinConfig } from "@/types";
+import {
+  packCabinWallsTransferable,
+  unpackCabinWallsTransferable,
+  encodeWallLayoutBinary,
+  decodeWallLayoutBinary,
+} from "./binary/wallGeometryBuffer";
 
 export type CabinWallSide = "front" | "back" | "left" | "right";
 
@@ -515,6 +521,21 @@ export function computeCabinWallsWithOpenings(
 
   return out;
 }
+
+export function computeCabinWallsTransferable(
+  cabin: CabinConfig,
+  allCabins: CabinConfig[],
+  dimLookup?: DimensionLookup
+): ArrayBuffer {
+  return packCabinWallsTransferable(computeCabinWallsWithOpenings(cabin, allCabins, dimLookup));
+}
+
+export {
+  packCabinWallsTransferable,
+  unpackCabinWallsTransferable,
+  encodeWallLayoutBinary,
+  decodeWallLayoutBinary,
+};
 
 /**
  * Builds a BoxGeometry whose UV coordinates preserve world-proportional texture

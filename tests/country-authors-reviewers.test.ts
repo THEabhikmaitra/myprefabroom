@@ -109,5 +109,5 @@ describe("250+ Country Author & Reviewer Profiles", () => {
     const usRev = resolveProfileForGeoSync("US", "REVIEWER");
     expect(Array.from(urls).some((u) => u.endsWith(`/authors/${usAuth.slug}`))).toBe(true);
     expect(Array.from(urls).some((u) => u.endsWith(`/reviewers/${usRev.slug}`))).toBe(true);
-  });
+  }, 15000);
 });

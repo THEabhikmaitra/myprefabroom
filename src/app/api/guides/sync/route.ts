@@ -5,20 +5,36 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { verifyHmacSignature } from "@/lib/adminSync";
 import { countWords, scoreSeoPost } from "@/lib/seoEngine/complianceScorer";
-import { getGuidesStorageDir } from "@/lib/seoEngine/guideReader";
+import { clearGuideReaderCache, getGuidesStorageDir } from "@/lib/seoEngine/guideReader";
 import { auditSeoPostQuality, evaluatePublishQualityGate } from "@/lib/seoEngine/qualityAuditor";
 import { resolveConsolidatedGuideTarget } from "@/lib/seoEngine/guideConsolidation";
+import { decodeCbor } from "@/lib/binary/cborCodec";
+import { decodeGuideSyncProto } from "@/lib/binary/protoWireCodec";
+import { inflateRawBytes } from "@/lib/binary/compressionCodec";
 
 export async function POST(req: NextRequest) {
   try {
-    const rawBody = await req.text();
+    const rawBuf = Buffer.from(await req.arrayBuffer());
     const sig = req.headers.get("x-seo-signature") || "";
-    const authCheck = verifyHmacSignature(rawBody, sig);
+    const authCheck = verifyHmacSignature(rawBuf, sig);
     if (!authCheck.ok) {
       return NextResponse.json({ error: authCheck.error }, { status: authCheck.status });
     }
 
-    const bundle = JSON.parse(rawBody);
+    const contentEncoding = (req.headers.get("content-encoding") || "").toLowerCase();
+    const payloadBytes: Uint8Array = contentEncoding.includes("deflate-raw")
+      ? await inflateRawBytes(rawBuf)
+      : rawBuf;
+
+    const contentType = (req.headers.get("content-type") || "").toLowerCase();
+    let bundle: Record<string, any>;
+    if (contentType.includes("application/x-protobuf") || contentType.includes("application/protobuf")) {
+      bundle = decodeGuideSyncProto(payloadBytes);
+    } else if (contentType.includes("application/cbor")) {
+      bundle = decodeCbor<Record<string, any>>(payloadBytes);
+    } else {
+      bundle = JSON.parse(Buffer.from(payloadBytes).toString("utf8"));
+    }
     const rawSlug = String(bundle.slug || "").trim().toLowerCase();
     const cleanSlug = rawSlug.replace(/[^a-z0-9-]/g, "");
     if (!cleanSlug || cleanSlug !== rawSlug) {
@@ -156,6 +172,7 @@ export async function POST(req: NextRequest) {
         JSON.stringify({ ...bundle, slug: cleanSlug, wordCount: serverWordCount }, null, 2),
         "utf8"
       );
+      clearGuideReaderCache();
     } catch {
       // Read-only filesystem safe ignore
     }

@@ -199,7 +199,7 @@ export function getAdminSyncSecret(): string {
   return (process.env.SEO_SYNC_SECRET || process.env.NEXTAUTH_SECRET || "").trim();
 }
 
-export function verifyHmacSignature(rawBody: string, sigHeader: string): {
+export function verifyHmacSignature(rawBody: string | Buffer | Uint8Array, sigHeader: string): {
   ok: boolean;
   status: number;
   error?: string;

@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/authGuard";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { encodeCbor } from "@/lib/binary/cborCodec";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: { slug: string } }
 ) {
   try {
@@ -25,6 +26,17 @@ export async function GET(
 
     if (!design) {
       return NextResponse.json({ error: "Design not found" }, { status: 404 });
+    }
+
+    const fmt = new URL(req.url).searchParams.get("format");
+    if (fmt === "cbor" || (req.headers.get("accept") || "").includes("application/cbor")) {
+      const bin = encodeCbor({ design });
+      return new NextResponse(Buffer.from(bin), {
+        headers: {
+          "Content-Type": "application/cbor",
+          "Cache-Control": "no-store",
+        },
+      });
     }
 
     return NextResponse.json({ design });

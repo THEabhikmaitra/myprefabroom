@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import v8 from "node:v8";
 import { prisma } from "@/lib/prisma";
 import {
   GeneratedSeoBundle,
@@ -549,12 +550,85 @@ const _summaryInFlight = new Map<string, Promise<PublishedGuideSummary[]>>();
 const _fullMemCache = new Map<string, { expiresAt: number; items: GeneratedSeoBundle[] }>();
 const _fullInFlight = new Map<string, Promise<GeneratedSeoBundle[]>>();
 
+const GUIDE_V8_CACHE_FILE = path.join(process.cwd(), "storage", ".cache", "guide-summaries.v8bin");
+
 export function clearGuideReaderCache(): void {
   _summaryMemCache.clear();
   _guideBySlugMemCache.clear();
   _fullMemCache.clear();
   _summaryInFlight.clear();
   _fullInFlight.clear();
+  try {
+    if (fs.existsSync(GUIDE_V8_CACHE_FILE)) {
+      fs.unlinkSync(GUIDE_V8_CACHE_FILE);
+    }
+  } catch {
+    // Ignore cache unlink errors on read-only FS or mocks
+  }
+}
+
+async function readGuideDirectorySummariesFast(): Promise<PublishedGuideSummary[]> {
+  const dir = getGuidesStorageDir();
+  const [dirStat, allFiles] = await Promise.all([
+    fs.promises.stat(dir).catch(() => null),
+    fs.promises.readdir(dir),
+  ]);
+  const jsonFiles = allFiles.filter((f) => f.endsWith(".json"));
+  const dirMtimeMs = dirStat ? Math.round(dirStat.mtimeMs) : 0;
+
+  try {
+    if (dirMtimeMs > 0 && fs.existsSync(GUIDE_V8_CACHE_FILE)) {
+      const bin = await fs.promises.readFile(GUIDE_V8_CACHE_FILE);
+      const cached = v8.deserialize(bin) as {
+        dirMtimeMs?: number;
+        fileCount?: number;
+        items?: PublishedGuideSummary[];
+      };
+      if (
+        cached &&
+        cached.dirMtimeMs === dirMtimeMs &&
+        cached.fileCount === jsonFiles.length &&
+        Array.isArray(cached.items)
+      ) {
+        return cached.items;
+      }
+    }
+  } catch {
+    // Corrupted or missing v8bin cache — fall through cleanly to rebuild
+  }
+
+  const results: PublishedGuideSummary[] = [];
+  const CHUNK_SIZE = 32;
+  for (let i = 0; i < jsonFiles.length; i += CHUNK_SIZE) {
+    const batch = jsonFiles.slice(i, i + CHUNK_SIZE);
+    const parsedBatch = await Promise.all(
+      batch.map(async (file) => {
+        try {
+          const raw = await fs.promises.readFile(path.join(dir, file), "utf8");
+          return safeParse<Record<string, any> | null>(raw, null);
+        } catch {
+          return null;
+        }
+      })
+    );
+    for (const item of parsedBatch) {
+      if (item && item.slug && item.status === "PUBLISHED") {
+        results.push(toSummary(item));
+      }
+    }
+  }
+
+  try {
+    await fs.promises.mkdir(path.dirname(GUIDE_V8_CACHE_FILE), { recursive: true });
+    await fs.promises.writeFile(
+      GUIDE_V8_CACHE_FILE,
+      v8.serialize({ dirMtimeMs, fileCount: jsonFiles.length, items: results })
+    );
+  } catch {
+    // Non-fatal if cache dir is read-only
+  }
+
+  return results;
 }
 
 async function readGuideDirectoryJsonFiles(): Promise<Array<Record<string, any>>> {
@@ -596,9 +670,9 @@ export async function listPublishedGuideSummaries(geoFilter?: string): Promise<P
     const map = new Map<string, PublishedGuideSummary>();
 
     try {
-      const fsItems = await readGuideDirectoryJsonFiles();
-      for (const parsed of fsItems) {
-        map.set(String(parsed.slug), toSummary(parsed));
+      const fsSummaries = await readGuideDirectorySummariesFast();
+      for (const summary of fsSummaries) {
+        map.set(summary.slug, summary);
       }
     } catch {
       // Graceful skip if directory unavailable

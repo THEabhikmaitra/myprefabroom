@@ -1,0 +1,60 @@
+syntax = "proto3";
+package myprefabroom.v1;
+
+message FxRateEntry {
+  string currency = 1;
+  double rate_per_inr = 2;
+}
+
+message QuoteItem {
+  string vendor_id = 1;
+  string company_name = 2;
+  string logo_url = 3;
+  string city = 4;
+  string country_code = 5;
+  string currency = 6;
+  string phone = 7;
+  double rating = 8;
+  int32 lead_days = 9;
+  int32 transit_days = 10;
+  int32 total_eta_days = 11;
+  int32 warranty_years = 12;
+  bool is_sponsored = 13;
+  bool is_partner_featured = 14;
+  double sponsored_bid_amt = 15;
+  string ad_headline = 16;
+  double subtotal = 17;
+  double tax = 18;
+  double tax_rate_pct = 19;
+  double transport_cost = 20;
+  double crane_or_assembly_cost = 21;
+  double total_cost = 22;
+  double normalized_price_inr = 23;
+  double distance_km = 24;
+  string distance_unit = 25;
+  bool in_service_area = 26;
+  bool is_local_country = 27;
+  string fulfillment_type = 28;
+  string incoterm_hint = 29;
+  bool kyc_verified = 30;
+  bool supports_milestones = 31;
+  bool ships_internationally = 32;
+  bool knock_down_supported = 33;
+  bool sells_refurbished = 34;
+  int32 refurb_stock_count = 35;
+  repeated string features = 36;
+}
+
+message QuoteCompareBatch {
+  repeated QuoteItem quotes = 1;
+  repeated FxRateEntry rates_per_inr = 2;
+}
+
+message GuideSyncEnvelope {
+  string slug = 1;
+  string status = 2;
+  string target_geo = 3;
+  int32 word_count = 4;
+  string reviewer_name = 5;
+  bytes bundle_cbor = 6;
+}

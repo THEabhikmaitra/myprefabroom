@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/authGuard";
 import fs from "fs";
 import path from "path";
+import { encodeCbor } from "@/lib/binary/cborCodec";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +59,19 @@ export async function GET(req: NextRequest) {
           (d.description || "").toLowerCase().includes(queryText) ||
           (d.user?.name || "").toLowerCase().includes(queryText)
       );
+    }
+
+    if (
+      searchParams.get("format") === "cbor" ||
+      (req.headers.get("accept") || "").includes("application/cbor")
+    ) {
+      const bin = encodeCbor({ designs });
+      return new NextResponse(Buffer.from(bin), {
+        headers: {
+          "Content-Type": "application/cbor",
+          "Cache-Control": "no-store",
+        },
+      });
     }
 
     return NextResponse.json({ designs });

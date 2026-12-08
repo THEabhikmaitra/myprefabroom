@@ -4,7 +4,7 @@ import crypto from "crypto";
 import { execFile } from "child_process";
 import { promisify } from "util";
 import { prisma } from "@/lib/prisma";
-import { getGuidesStorageDir, mapDbPostToBundle } from "./guideReader";
+import { clearGuideReaderCache, getGuidesStorageDir, mapDbPostToBundle } from "./guideReader";
 import { scoreSeoPost } from "./complianceScorer";
 import { auditSeoPostQuality, evaluatePublishQualityGate } from "./qualityAuditor";
 import { getPublicSiteSeoConfig } from "./siteConfigReader";
@@ -163,6 +163,7 @@ export async function pushApprovedPostToLive(opts: PushLiveOptions): Promise<{
   const dir = getGuidesStorageDir();
   const filePath = path.join(dir, `${publishedBundle.slug}.json`);
   fs.writeFileSync(filePath, JSON.stringify(publishedBundle, null, 2), "utf8");
+  clearGuideReaderCache();
 
   let gitPushed = false;
   if (opts.gitPush) {

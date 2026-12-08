@@ -15,6 +15,9 @@ import {
 import { getDistanceUnitForCountry } from "@/lib/currency/fxEngine";
 import { computeVendorDistanceKm, estimateTransitDays } from "@/lib/vendors/vendorRanking";
 import { LogisticsConfig, VendorLogisticsSettings, ElementOptionsConfig } from "@/types";
+import { encodeCbor } from "@/lib/binary/cborCodec";
+import { encodeQuoteCompareProto } from "@/lib/binary/protoWireCodec";
+import { encodeQuotesSbe } from "@/lib/binary/quoteSbeCodec";
 
 export async function POST(req: NextRequest) {
   try {
@@ -348,7 +351,27 @@ export async function POST(req: NextRequest) {
         .catch(() => {});
     }
 
-    return NextResponse.json({ quotes, ratesPerInr: fx.ratesPerInr });
+    const formatParam = new URL(req.url).searchParams.get("format")?.toLowerCase() || "";
+    const acceptHeader = (req.headers.get("accept") || "").toLowerCase();
+    const payload = { quotes, ratesPerInr: fx.ratesPerInr };
+
+    if (formatParam === "sbe" || acceptHeader.includes("application/x-sbe")) {
+      return new NextResponse(Buffer.from(encodeQuotesSbe(payload)), {
+        headers: { "Content-Type": "application/x-sbe", "Cache-Control": "no-store" },
+      });
+    }
+    if (formatParam === "proto" || formatParam === "protobuf" || acceptHeader.includes("application/x-protobuf")) {
+      return new NextResponse(Buffer.from(encodeQuoteCompareProto(payload)), {
+        headers: { "Content-Type": "application/x-protobuf", "Cache-Control": "no-store" },
+      });
+    }
+    if (formatParam === "cbor" || acceptHeader.includes("application/cbor")) {
+      return new NextResponse(Buffer.from(encodeCbor(payload)), {
+        headers: { "Content-Type": "application/cbor", "Cache-Control": "no-store" },
+      });
+    }
+
+    return NextResponse.json(payload);
   } catch (error: any) {
     console.error("POST /api/quotes/compare error:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
