@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPublishedGuideBySlug, listPublishedGuideSummaries } from "@/lib/seoEngine/guideReader";
 import { getPublicSiteSeoConfig } from "@/lib/seoEngine/siteConfigReader";
+import { getContentYear } from "@/lib/seoEngine/humanizerPass";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +47,7 @@ export async function GET(req: NextRequest) {
           ``,
           `- **Canonical URL**: ${canonical}`,
           `- **Target Market**: ${guide.targetGeo}`,
-          `- **Prices Verified**: ${guide.priceVerifiedDate || "2026"}`,
+          `- **Prices Verified**: ${guide.priceVerifiedDate || String(getContentYear())}`,
           `- **Author**: ${guide.authorName} (${guide.authorRole})`,
           ...(guide.reviewerName ? [`- **Reviewed By**: ${guide.reviewerName} (${guide.reviewerCreds || "PE"})`] : []),
           ``,

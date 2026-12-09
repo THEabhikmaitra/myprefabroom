@@ -204,8 +204,19 @@ export async function humanizeAndUpgradePostRow(
     }
   }
   const nextVendors = (bundle.vendors || []).length >= 3 ? bundle.vendors : catalog.vendors;
-  const nextCitations =
+  const rawCitations =
     (bundle.citations || []).length >= 4 ? bundle.citations : catalog.authoritativeCitations;
+  const nextCitations = rawCitations.map((c) => ({
+    ...c,
+    title: upgradeLegacyContentYear(c.title),
+    publisher: upgradeLegacyContentYear(c.publisher),
+    year: upgradeLegacyContentYear(c.year),
+  }));
+  const nextGuideImages = (bundle.guideImages || []).map((img) => ({
+    ...img,
+    alt: upgradeLegacyContentYear(img.alt),
+    ...(img.caption ? { caption: upgradeLegacyContentYear(img.caption) } : {}),
+  }));
   const nextKeyStats = (bundle.keyStats || []).length >= 6 ? bundle.keyStats : catalog.keyStats;
   const geoAuthor = await resolveProfileForGeoAsync(row.targetGeo, "AUTHOR");
   const nextAuthorName = String(row.authorName || "").trim() || geoAuthor.name;
@@ -367,6 +378,9 @@ export async function humanizeAndUpgradePostRow(
   }
 
   const nextKeyword = upgradeLegacyContentYear(bundle.keyword || row.keyword || "");
+  const nextPriceVerifiedDate = row.priceVerifiedDate
+    ? upgradeLegacyContentYear(row.priceVerifiedDate)
+    : null;
   const updatedRow = await prisma.seoPost.update({
     where: { id: row.id },
     data: {
@@ -379,7 +393,9 @@ export async function humanizeAndUpgradePostRow(
       faqJson: JSON.stringify(compiled.faqs),
       keyStatsJson: JSON.stringify(compiled.keyStats),
       citationsJson: JSON.stringify(nextCitations),
+      guideImagesJson: JSON.stringify(nextGuideImages),
       vendorSnapshotJson: JSON.stringify(nextVendors),
+      priceVerifiedDate: nextPriceVerifiedDate,
       authorName: nextAuthorName,
       authorRole: nextAuthorRole,
       authorSlug: nextAuthorSlug,
@@ -752,7 +768,18 @@ export async function repairExistingSeoPosts(opts?: {
     const hasHeaderDot = /\.[ \t]*\|\s*\r?\n\|\s*:?-{2,}:?/m.test(md);
     const contractions = (md.match(contractionRe) || []).length;
     const links = (md.match(internalLinkRe) || []).length;
-    const blobForYear = [row.title, row.metaTitle, row.metaDesc, row.tldrAnswer, md, row.faqJson].join("\n");
+    const blobForYear = [
+      row.title,
+      row.metaTitle,
+      row.metaDesc,
+      row.tldrAnswer,
+      md,
+      row.faqJson,
+      row.guideImagesJson,
+      row.keyStatsJson,
+      row.citationsJson,
+      row.priceVerifiedDate,
+    ].join("\n");
     const hasLegacy2026 = /(?<![\d-])2026(?![-\d])/.test(blobForYear);
 
     if (!hasAppendix && !hasHeaderDot && !hasLegacy2026 && contractions >= 10 && links >= 3) {

@@ -16,6 +16,7 @@ import { buildAuthorityBlueprint20, buildClusteredAeoFaqs, buildSupplementalSect
 import { auditSeoPostQuality, evaluatePublishQualityGate } from "@/lib/seoEngine/qualityAuditor";
 import { scoreSeoPost } from "@/lib/seoEngine/complianceScorer";
 import { extractKeywordProfile } from "@/lib/seoEngine/keywordProfile";
+import { mapDbPostToBundle } from "@/lib/seoEngine/guideReader";
 
 const mockCatalog: GroundedCatalogSummary = {
   cabin20CostInr: 225000,
@@ -362,5 +363,41 @@ describe("Content Writing Engine Pipeline & Organized UI Regressions", () => {
     const headingsJoined = bp.map((b) => b.heading).join(" | ");
     expect(headingsJoined).toContain("2027");
     expect(headingsJoined).not.toContain("2026");
+
+    const mapped = mapDbPostToBundle({
+      slug: "sample-2026-guide",
+      title: "Sample Prefab (2026 Authority Guide)",
+      metaTitle: "Sample Prefab 2026 Guide",
+      metaDesc: "Compare 2026 pricing across vendors.",
+      targetGeo: "US",
+      keyword: "sample prefab 2026",
+      intent: "COST",
+      clusterRole: "PILLAR",
+      status: "PUBLISHED",
+      tldrAnswer: "Sample 2026 answer.",
+      sectionsJson: JSON.stringify([{ id: "s1", heading: "Costs 2026", markdown: "Rates in 2026 start at $20k.", wordCount: 6 }]),
+      faqJson: JSON.stringify([{ question: "What is 2026 price?", answer: "Around $20k in 2026." }]),
+      keyStatsJson: JSON.stringify([{ label: "Rate 2026", value: "$20k", context: "2026 US avg" }]),
+      citationsJson: JSON.stringify([{ title: "Index 2026", publisher: "MPR", reference: "R1", year: "2026" }]),
+      vendorSnapshotJson: "[]",
+      guideImagesJson: JSON.stringify([
+        { url: "/img/a.webp", alt: "Sample (2026 Authority Guide) — 3D spec", caption: "Sample (2026 Authority Guide)" },
+      ]),
+      ymylDisclaimer: "2026 estimates.",
+      sponsorshipDisclosure: "2026 disclosure.",
+      priceVerifiedDate: "Dec 2026",
+      authorName: "Arjun Mehta",
+      authorRole: "Editor",
+      contentMarkdown: "## Costs 2026\n\nRates in 2026 start at $20k.",
+      wordCount: 100,
+      readingMinutes: 2,
+      scoreJson: "{}",
+    });
+    expect(mapped.guideImages[0].alt).toContain("2027 Authority Guide");
+    expect(mapped.guideImages[0].caption).toContain("2027 Authority Guide");
+    expect(mapped.keyStats[0].label).toContain("2027");
+    expect(mapped.citations[0].year).toBe("2027");
+    expect(mapped.priceVerifiedDate).toBe("Dec 2027");
+    expect(JSON.stringify(mapped.schemaJsonLd)).not.toMatch(/(?<![\d-])2026(?![-\d])/);
   });
 });

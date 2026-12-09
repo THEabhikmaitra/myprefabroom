@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { GLOBAL_CITY_HUBS, groupHubsByCountry } from "@/lib/seoEngine/regionalHubs";
+import { getContentYear } from "@/lib/seoEngine/humanizerPass";
 
 export const SiteFooter: React.FC = () => {
   const countries = groupHubsByCountry(GLOBAL_CITY_HUBS);
@@ -10,7 +11,7 @@ export const SiteFooter: React.FC = () => {
     <footer className="border-t border-slate-200 bg-white py-8 mt-10 text-xs text-slate-700">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <span className="font-medium text-slate-700">© {new Date().getFullYear()} MyPrefabRoom.</span>
+          <span className="font-medium text-slate-700">© {getContentYear()} MyPrefabRoom.</span>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-semibold">
             <Link href="/" prefetch={false} title="Open Interactive 3D Prefab Configurator" className="inline-flex items-center min-h-[24px] py-0.5 hover:text-emerald-700 transition">
               3D Configurator

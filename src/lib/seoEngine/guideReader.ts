@@ -304,6 +304,48 @@ export function buildSchemaJsonLd(bundle: {
   };
 }
 
+function sanitizeBundleAuxFields(input: {
+  keyStats: SeoKeyStat[];
+  citations: SeoCitation[];
+  guideImages: SeoGuideImage[];
+  video?: SeoGuideVideo | null;
+  priceVerifiedDate?: string | null;
+}): {
+  keyStats: SeoKeyStat[];
+  citations: SeoCitation[];
+  guideImages: SeoGuideImage[];
+  video: SeoGuideVideo | null;
+  priceVerifiedDate: string | null;
+} {
+  return {
+    keyStats: (input.keyStats || []).map((k) => ({
+      ...k,
+      label: upgradeLegacyContentYear(k.label),
+      value: upgradeLegacyContentYear(k.value),
+      context: upgradeLegacyContentYear(k.context),
+    })),
+    citations: (input.citations || []).map((c) => ({
+      ...c,
+      title: upgradeLegacyContentYear(c.title),
+      publisher: upgradeLegacyContentYear(c.publisher),
+      year: upgradeLegacyContentYear(c.year),
+    })),
+    guideImages: (input.guideImages || []).map((img) => ({
+      ...img,
+      alt: upgradeLegacyContentYear(img.alt),
+      ...(img.caption ? { caption: upgradeLegacyContentYear(img.caption) } : {}),
+    })),
+    video: input.video
+      ? {
+          ...input.video,
+          title: upgradeLegacyContentYear(input.video.title),
+          description: upgradeLegacyContentYear(input.video.description),
+        }
+      : null,
+    priceVerifiedDate: input.priceVerifiedDate ? upgradeLegacyContentYear(input.priceVerifiedDate) : null,
+  };
+}
+
 function sanitizeLegacyBundleContent(
   sections: SeoSectionBlock[],
   citations: SeoCitation[],
@@ -407,6 +449,12 @@ export function mapDbPostToBundle(row: any): GeneratedSeoBundle {
     question: upgradeLegacyContentYear(f.question),
     answer: upgradeLegacyContentYear(f.answer),
   }));
+  const cleanAux = sanitizeBundleAuxFields({
+    keyStats,
+    citations,
+    guideImages,
+    priceVerifiedDate: row.priceVerifiedDate || null,
+  });
 
   return {
     slug: row.slug,
@@ -425,16 +473,16 @@ export function mapDbPostToBundle(row: any): GeneratedSeoBundle {
     wordCount: row.wordCount,
     readingMinutes: row.readingMinutes,
     faqs: cleanFaqs,
-    keyStats,
-    citations,
+    keyStats: cleanAux.keyStats,
+    citations: cleanAux.citations,
     vendors,
-    guideImages,
+    guideImages: cleanAux.guideImages,
     ymylDisclaimer: upgradeLegacyContentYear(row.ymylDisclaimer),
     sponsorshipDisclosure: upgradeLegacyContentYear(
       row.sponsorshipDisclosure ||
         "Evaluation methodology scores verified fabricators on specs, delivery options, and warranty. Sponsored listings are labeled separately."
     ),
-    priceVerifiedDate: row.priceVerifiedDate || null,
+    priceVerifiedDate: cleanAux.priceVerifiedDate,
     authorName: row.authorName,
     authorRole: row.authorRole,
     authorSlug: row.authorSlug || null,
@@ -461,8 +509,8 @@ export function mapDbPostToBundle(row: any): GeneratedSeoBundle {
       faqs: cleanFaqs,
       sections,
       vendors,
-      guideImages,
-      citations,
+      guideImages: cleanAux.guideImages,
+      citations: cleanAux.citations,
       linkedPresetCode: row.linkedPresetCode || null,
       wordCount: row.wordCount,
       updatedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : undefined,
@@ -486,6 +534,13 @@ function withFreshSchema(bundle: GeneratedSeoBundle): GeneratedSeoBundle {
     question: upgradeLegacyContentYear(f.question),
     answer: upgradeLegacyContentYear(f.answer),
   }));
+  const cleanAux = sanitizeBundleAuxFields({
+    keyStats: bundle.keyStats || [],
+    citations: normalized.citations,
+    guideImages: bundle.guideImages || [],
+    video: bundle.video || null,
+    priceVerifiedDate: bundle.priceVerifiedDate || null,
+  });
   return {
     ...bundle,
     title: cleanTitle,
@@ -494,8 +549,14 @@ function withFreshSchema(bundle: GeneratedSeoBundle): GeneratedSeoBundle {
     keyword: cleanKeyword,
     tldrAnswer: cleanTldr,
     faqs: cleanFaqs,
+    keyStats: cleanAux.keyStats,
+    guideImages: cleanAux.guideImages,
+    video: cleanAux.video,
+    priceVerifiedDate: cleanAux.priceVerifiedDate,
+    ymylDisclaimer: upgradeLegacyContentYear(bundle.ymylDisclaimer),
+    sponsorshipDisclosure: upgradeLegacyContentYear(bundle.sponsorshipDisclosure),
     sections: normalized.sections,
-    citations: normalized.citations,
+    citations: cleanAux.citations,
     contentMarkdown: normalized.contentMarkdown,
     schemaJsonLd: buildSchemaJsonLd({
       slug: bundle.slug,
@@ -513,10 +574,10 @@ function withFreshSchema(bundle: GeneratedSeoBundle): GeneratedSeoBundle {
       faqs: cleanFaqs,
       sections: normalized.sections,
       vendors: bundle.vendors || [],
-      guideImages: bundle.guideImages || [],
-      citations: normalized.citations,
+      guideImages: cleanAux.guideImages,
+      citations: cleanAux.citations,
       linkedPresetCode: bundle.linkedPresetCode || null,
-      video: bundle.video || null,
+      video: cleanAux.video,
       wordCount: bundle.wordCount,
       updatedAt: bundle.pushedLiveAt || bundle.reviewedAt || undefined,
     }),
@@ -618,12 +679,14 @@ async function readGuideDirectorySummariesFast(): Promise<PublishedGuideSummary[
     if (dirMtimeMs > 0 && fs.existsSync(GUIDE_V8_CACHE_FILE)) {
       const bin = await fs.promises.readFile(GUIDE_V8_CACHE_FILE);
       const cached = v8.deserialize(bin) as {
+        cacheVersion?: number;
         dirMtimeMs?: number;
         fileCount?: number;
         items?: PublishedGuideSummary[];
       };
       if (
         cached &&
+        cached.cacheVersion === 2 &&
         cached.dirMtimeMs === dirMtimeMs &&
         cached.fileCount === jsonFiles.length &&
         Array.isArray(cached.items)
@@ -660,7 +723,7 @@ async function readGuideDirectorySummariesFast(): Promise<PublishedGuideSummary[
     await fs.promises.mkdir(path.dirname(GUIDE_V8_CACHE_FILE), { recursive: true });
     await fs.promises.writeFile(
       GUIDE_V8_CACHE_FILE,
-      v8.serialize({ dirMtimeMs, fileCount: jsonFiles.length, items: results })
+      v8.serialize({ cacheVersion: 2, dirMtimeMs, fileCount: jsonFiles.length, items: results })
     );
   } catch {
     // Non-fatal if cache dir is read-only

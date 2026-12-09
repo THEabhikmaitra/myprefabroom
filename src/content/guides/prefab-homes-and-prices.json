@@ -770,12 +770,12 @@
   "guideImages": [
     {
       "url": "/floorplans/terrace-room/opengraph-image",
-      "alt": "Prefab Homes And Prices (2026 Authority Guide) — 3D modular floorplan architectural specification",
+      "alt": "Prefab Homes And Prices (2027 Authority Guide) — 3D modular floorplan architectural specification",
       "caption": "Reference Blueprint & BOM Spec (Terrace Room)"
     },
     {
       "url": "/guides/prefab-homes-and-prices/opengraph-image",
-      "alt": "Prefab Homes And Prices (2026 Authority Guide) cost & permit visual benchmark summary",
+      "alt": "Prefab Homes And Prices (2027 Authority Guide) cost & permit visual benchmark summary",
       "caption": "US Cost & Code Overview"
     }
   ],
@@ -855,8 +855,8 @@
         "description": "Compare factory-built modular home & room costs (USD) in United States & Canada, permits, delivery & 3D layouts for prefab homes and prices.",
         "keywords": "prefab homes and prices",
         "wordCount": 9073,
-        "datePublished": "2026-12-09T05:44:23.810Z",
-        "dateModified": "2026-12-09T05:44:23.810Z",
+        "datePublished": "2026-12-09T05:53:50.838Z",
+        "dateModified": "2026-12-09T05:53:50.838Z",
         "inLanguage": "en",
         "areaServed": {
           "@type": "Country",
@@ -1209,7 +1209,7 @@
         "thumbnailUrl": [
           "https://myprefabroom.com/floorplans/terrace-room/opengraph-image"
         ],
-        "uploadDate": "2026-12-09T05:44:23.810Z",
+        "uploadDate": "2026-12-09T05:53:50.838Z",
         "duration": "PT1M15S",
         "embedUrl": "https://myprefabroom.com/embed/floorplan/terrace-room"
       }
