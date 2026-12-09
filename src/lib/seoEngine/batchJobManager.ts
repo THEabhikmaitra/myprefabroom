@@ -1366,8 +1366,10 @@ export async function startServerBatchJob(params: {
     throw new Error("No QUEUED topics found to start.");
   }
 
+  const isSqliteDb = String(process.env.DATABASE_URL || "file:").trim().startsWith("file:");
   const isDet = effectiveLlmConfig?.provider === "deterministic";
-  const workerCount = isDet ? Math.min(3, targets.length) : 1;
+  // SQLite supports 1 concurrent writer cleanly; parallel 3x writers apply to PostgreSQL
+  const workerCount = isSqliteDb ? 1 : isDet ? Math.min(3, targets.length) : 1;
   const isResuming = Boolean(params.resumeFromCheckpoint && st.status === "PAUSED" && st.totalTargets > 0);
 
   st.jobId = isResuming && st.jobId ? st.jobId : `batch-${Date.now()}`;

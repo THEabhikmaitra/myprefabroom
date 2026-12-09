@@ -330,4 +330,17 @@ describe("Content Writing Engine Pipeline & Organized UI Regressions", () => {
     expect(contr.length).toBeGreaterThanOrEqual(10);
     expect(links.length).toBeGreaterThanOrEqual(3);
   });
+
+  it("configures SQLite WAL mode, single connection limit & 30s timeouts to prevent busy/timeout locks", () => {
+    const root = process.cwd();
+    const prismaSrc = fs.readFileSync(path.join(root, "src/lib/prisma.ts"), "utf8");
+    expect(prismaSrc).toContain("connection_limit");
+    expect(prismaSrc).toContain("socket_timeout");
+    expect(prismaSrc).toContain("PRAGMA journal_mode = WAL");
+    expect(prismaSrc).toContain("PRAGMA busy_timeout = 30000");
+
+    const batchSrc = fs.readFileSync(path.join(root, "src/lib/seoEngine/batchJobManager.ts"), "utf8");
+    expect(batchSrc).toContain("const isSqliteDb =");
+    expect(batchSrc).toContain("const workerCount = isSqliteDb ? 1 :");
+  });
 });
