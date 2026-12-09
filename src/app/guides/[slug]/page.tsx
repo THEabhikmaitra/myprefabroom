@@ -283,7 +283,7 @@ export default async function GuideDetailPage({ params }: { params: { slug: stri
                     month: "short",
                     day: "numeric",
                   })
-                : "Dec 2026"}
+                : "2027"}
             </time>
           </div>
 

@@ -22,6 +22,7 @@ import { getAuthorUrl, getReviewerUrl } from "./authorsCatalog";
 import { findCountry } from "@/lib/geo/worldGeo";
 import { normalizeGeoToCountryCode } from "./countryDeskGenerator";
 import { isConsolidatedGuideSlug } from "./guideConsolidation";
+import { upgradeLegacyContentYear } from "./humanizerPass";
 
 const GUIDES_DIR = path.join(process.cwd(), "src", "content", "guides");
 
@@ -327,11 +328,19 @@ function sanitizeLegacyBundleContent(
 
   const cleanedSections = sections
     .filter((s) => !/^Deep Engineering Appendix \d+:/i.test(String(s?.heading || "")))
-    .map((s) => ({ ...s, markdown: cleanHeaderLinePeriods(s.markdown || "") }));
-  const effectiveSections = cleanedSections.length >= 6 ? cleanedSections : sections.map((s) => ({
-    ...s,
-    markdown: cleanHeaderLinePeriods(s.markdown || ""),
-  }));
+    .map((s) => ({
+      ...s,
+      heading: upgradeLegacyContentYear(String(s.heading || "")),
+      markdown: upgradeLegacyContentYear(cleanHeaderLinePeriods(s.markdown || "")),
+    }));
+  const effectiveSections =
+    cleanedSections.length >= 6
+      ? cleanedSections
+      : sections.map((s) => ({
+          ...s,
+          heading: upgradeLegacyContentYear(String(s.heading || "")),
+          markdown: upgradeLegacyContentYear(cleanHeaderLinePeriods(s.markdown || "")),
+        }));
 
   const seenRefs = new Set<string>();
   const dedupedCitations = citations.filter((c) => {
@@ -342,13 +351,15 @@ function sanitizeLegacyBundleContent(
   });
 
   // Preserve Direct Answer intro & Methodology footer (with internal links) when stripping appendices
-  const strippedMarkdown = cleanHeaderLinePeriods(
-    effectiveSections.length !== sections.length
-      ? String(contentMarkdown || "").replace(
-          /\n+## Deep Engineering Appendix \d+:[\s\S]*?(?=\n+## (?!Deep Engineering Appendix \d+:)|$)/gi,
-          ""
-        )
-      : contentMarkdown
+  const strippedMarkdown = upgradeLegacyContentYear(
+    cleanHeaderLinePeriods(
+      effectiveSections.length !== sections.length
+        ? String(contentMarkdown || "").replace(
+            /\n+## Deep Engineering Appendix \d+:[\s\S]*?(?=\n+## (?!Deep Engineering Appendix \d+:)|$)/gi,
+            ""
+          )
+        : contentMarkdown
+    )
   );
 
   return {
@@ -386,32 +397,43 @@ export function mapDbPostToBundle(row: any): GeneratedSeoBundle {
 
   const reviewedIso = row.reviewedAt ? new Date(row.reviewedAt).toISOString() : null;
   const pushedIso = row.pushedLiveAt ? new Date(row.pushedLiveAt).toISOString() : null;
+  const cleanTitle = upgradeLegacyContentYear(row.title);
+  const cleanMetaTitle = upgradeLegacyContentYear(row.metaTitle);
+  const cleanMetaDesc = upgradeLegacyContentYear(row.metaDesc);
+  const cleanKeyword = upgradeLegacyContentYear(row.keyword);
+  const cleanTldr = upgradeLegacyContentYear(row.tldrAnswer);
+  const cleanFaqs = faqs.map((f) => ({
+    ...f,
+    question: upgradeLegacyContentYear(f.question),
+    answer: upgradeLegacyContentYear(f.answer),
+  }));
 
   return {
     slug: row.slug,
-    title: row.title,
-    metaTitle: row.metaTitle,
-    metaDesc: row.metaDesc,
+    title: cleanTitle,
+    metaTitle: cleanMetaTitle,
+    metaDesc: cleanMetaDesc,
     targetGeo: row.targetGeo,
-    keyword: row.keyword,
+    keyword: cleanKeyword,
     intent: row.intent,
     clusterRole: row.clusterRole || "PILLAR",
     parentPillarSlug: row.parentPillarSlug || null,
     status: row.status,
-    tldrAnswer: row.tldrAnswer,
+    tldrAnswer: cleanTldr,
     sections,
     contentMarkdown,
     wordCount: row.wordCount,
     readingMinutes: row.readingMinutes,
-    faqs,
+    faqs: cleanFaqs,
     keyStats,
     citations,
     vendors,
     guideImages,
-    ymylDisclaimer: row.ymylDisclaimer,
-    sponsorshipDisclosure:
+    ymylDisclaimer: upgradeLegacyContentYear(row.ymylDisclaimer),
+    sponsorshipDisclosure: upgradeLegacyContentYear(
       row.sponsorshipDisclosure ||
-      "Evaluation methodology scores verified fabricators on specs, delivery options, and warranty. Sponsored listings are labeled separately.",
+        "Evaluation methodology scores verified fabricators on specs, delivery options, and warranty. Sponsored listings are labeled separately."
+    ),
     priceVerifiedDate: row.priceVerifiedDate || null,
     authorName: row.authorName,
     authorRole: row.authorRole,
@@ -425,9 +447,9 @@ export function mapDbPostToBundle(row: any): GeneratedSeoBundle {
     pushedLiveAt: pushedIso,
     schemaJsonLd: buildSchemaJsonLd({
       slug: row.slug,
-      title: row.title,
-      metaDesc: row.metaDesc,
-      keyword: row.keyword,
+      title: cleanTitle,
+      metaDesc: cleanMetaDesc,
+      keyword: cleanKeyword,
       targetGeo: row.targetGeo,
       authorName: row.authorName,
       authorRole: row.authorRole,
@@ -436,7 +458,7 @@ export function mapDbPostToBundle(row: any): GeneratedSeoBundle {
       reviewerCreds: row.reviewerCreds || null,
       reviewerSlug: row.reviewerSlug || null,
       reviewedAt: reviewedIso,
-      faqs,
+      faqs: cleanFaqs,
       sections,
       vendors,
       guideImages,
@@ -454,16 +476,32 @@ function withFreshSchema(bundle: GeneratedSeoBundle): GeneratedSeoBundle {
     bundle.citations || [],
     bundle.contentMarkdown || ""
   );
+  const cleanTitle = upgradeLegacyContentYear(bundle.title);
+  const cleanMetaTitle = upgradeLegacyContentYear(bundle.metaTitle);
+  const cleanMetaDesc = upgradeLegacyContentYear(bundle.metaDesc);
+  const cleanKeyword = upgradeLegacyContentYear(bundle.keyword);
+  const cleanTldr = upgradeLegacyContentYear(bundle.tldrAnswer);
+  const cleanFaqs = (bundle.faqs || []).map((f) => ({
+    ...f,
+    question: upgradeLegacyContentYear(f.question),
+    answer: upgradeLegacyContentYear(f.answer),
+  }));
   return {
     ...bundle,
+    title: cleanTitle,
+    metaTitle: cleanMetaTitle,
+    metaDesc: cleanMetaDesc,
+    keyword: cleanKeyword,
+    tldrAnswer: cleanTldr,
+    faqs: cleanFaqs,
     sections: normalized.sections,
     citations: normalized.citations,
     contentMarkdown: normalized.contentMarkdown,
     schemaJsonLd: buildSchemaJsonLd({
       slug: bundle.slug,
-      title: bundle.title,
-      metaDesc: bundle.metaDesc,
-      keyword: bundle.keyword,
+      title: cleanTitle,
+      metaDesc: cleanMetaDesc,
+      keyword: cleanKeyword,
       targetGeo: bundle.targetGeo,
       authorName: bundle.authorName,
       authorRole: bundle.authorRole,
@@ -472,7 +510,7 @@ function withFreshSchema(bundle: GeneratedSeoBundle): GeneratedSeoBundle {
       reviewerCreds: bundle.reviewerCreds || null,
       reviewerSlug: bundle.reviewerSlug || null,
       reviewedAt: bundle.reviewedAt || null,
-      faqs: bundle.faqs || [],
+      faqs: cleanFaqs,
       sections: normalized.sections,
       vendors: bundle.vendors || [],
       guideImages: bundle.guideImages || [],
@@ -520,14 +558,14 @@ function toSummary(obj: Record<string, any>): PublishedGuideSummary {
   const reviewedAt = obj.reviewedAt ? new Date(obj.reviewedAt).toISOString() : null;
   return {
     slug: String(obj.slug),
-    title: String(obj.title || ""),
-    metaDesc: String(obj.metaDesc || ""),
+    title: upgradeLegacyContentYear(String(obj.title || "")),
+    metaDesc: upgradeLegacyContentYear(String(obj.metaDesc || "")),
     targetGeo: String(obj.targetGeo || "GLOBAL"),
-    keyword: String(obj.keyword || ""),
+    keyword: upgradeLegacyContentYear(String(obj.keyword || "")),
     intent: String(obj.intent || "COST"),
     clusterRole: String(obj.clusterRole || "PILLAR"),
     parentPillarSlug: obj.parentPillarSlug ? String(obj.parentPillarSlug) : null,
-    tldrAnswer: String(obj.tldrAnswer || ""),
+    tldrAnswer: upgradeLegacyContentYear(String(obj.tldrAnswer || "")),
     wordCount: Number(obj.wordCount || 0),
     readingMinutes: Number(obj.readingMinutes || 25),
     authorName: String(obj.authorName || "Arjun Mehta"),

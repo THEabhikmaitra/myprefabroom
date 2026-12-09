@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   const { detectedCountry, acceptLanguage } = extractGeoFromHeaders(headers());
   return {
-    title: "Prefab Room & Portacabin Cost Calculator (2026 BOM)",
+    title: "Prefab Room & Portacabin Cost Calculator (2027 BOM)",
     description:
       "Calculate exact turnkey cost for 20ft & 40ft portacabins, modular offices, rooftop studios, washrooms, PUF insulation, and crane transport.",
     alternates: {
@@ -118,7 +118,7 @@ export default function PrefabCostCalculatorPage({
 
         <section className="p-6 rounded-3xl bg-white border border-slate-200 space-y-4">
           <h2 id="bench-tbl" className="text-lg font-bold text-slate-900">
-            Standard Turnkey Prefab Cost Benchmarks (2026)
+            Standard Turnkey Prefab Cost Benchmarks (2027)
           </h2>
           <div tabIndex={0} role="region" aria-labelledby="bench-tbl" className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">

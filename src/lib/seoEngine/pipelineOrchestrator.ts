@@ -1,7 +1,13 @@
 import { prisma } from "@/lib/prisma";
 import { GroundedCatalogSummary, loadGroundedCatalog } from "./catalogGrounder";
 import { generateWithBestLlm, hasCloudLlmConfigured, runWithConcurrency } from "./llmRouter";
-import { humanizeSectionsWithAi, compileHumanizedPostFields, humanizeMarkdownDeterministic, humanizeTextPlain } from "./humanizerPass";
+import {
+  humanizeSectionsWithAi,
+  compileHumanizedPostFields,
+  humanizeMarkdownDeterministic,
+  humanizeTextPlain,
+  getContentYear,
+} from "./humanizerPass";
 import { buildSchemaJsonLd } from "./guideReader";
 import { resolveProfileForGeoAsync } from "./authorProfileStore";
 import { resolveAuthorProfile } from "./authorsCatalog";
@@ -89,7 +95,7 @@ export function buildAuthorityBlueprint20(keyword: string, geo: SeoGeoTarget): B
   return [
     {
       id: "sec-01-intro",
-      heading: `Introduction: Finding & Planning ${kwTitle} (${new Date().getFullYear()} Authority Guide)`,
+      heading: `Introduction: Finding & Planning ${kwTitle} (${getContentYear()} Authority Guide)`,
       focus: "Informational overview, consumer shift to backyard/rooftop prefabricated rooms, why pre-planning prevents hidden crane/permit costs, core qualification basics.",
       category: "INTRO",
     },
@@ -119,7 +125,7 @@ export function buildAuthorityBlueprint20(keyword: string, geo: SeoGeoTarget): B
     },
     {
       id: "sec-06-costs",
-      heading: `Complete ${new Date().getFullYear()} Cost Breakdown Across ${geoInfo.currencyNote}`,
+      heading: `Complete ${getContentYear()} Cost Breakdown Across ${geoInfo.currencyNote}`,
       focus: "Itemized factory vs insulated upgrade vs freight vs crane vs tax breakdown plus 9-row Hidden Costs Checklist before signing.",
       category: "COST",
     },
@@ -259,7 +265,7 @@ export function buildClusteredAeoFaqs(
     { cluster: "B. Selecting Verified Makers", question: "What questions must I ask before paying any factory deposit?", answer: "Ask in writing: exact steel RHS tube wall thickness, PUF panel density (kg/m³), floor board thickness, included/excluded crane tonnage, wire capacity ratings, and written water-leak warranty terms." },
 
     // Cluster C — Pricing & Hidden Fees
-    { cluster: "C. Costs & Hidden Fees", question: `How much does a 20ft prefab room cost in ${market.countryLabel} (${new Date().getFullYear()})?`, answer: `Base insulated 20ft modules in ${market.countryLabel} (${market.currency}) start around ${c20}, with full turnkey setup (delivery, crane set, site pads, and ${market.taxLabel}) typically ranging ${c20}–${c20TurnkeyHi}.` },
+    { cluster: "C. Costs & Hidden Fees", question: `How much does a 20ft prefab room cost in ${market.countryLabel} (${getContentYear()})?`, answer: `Base insulated 20ft modules in ${market.countryLabel} (${market.currency}) start around ${c20}, with full turnkey setup (delivery, crane set, site pads, and ${market.taxLabel}) typically ranging ${c20}–${c20TurnkeyHi}.` },
     { cluster: "C. Costs & Hidden Fees", question: `How much does a larger 40ft studio or 1-bed modular unit cost in ${market.currency}?`, answer: `Base 40ft modular units begin near ${c40} before site prep, while fully plumbed turnkey 40ft studios with bath/kitchenette and utilities commonly run ${c40TurnkeyLo}–${c40TurnkeyHi} in ${market.currency}.` },
     { cluster: "C. Costs & Hidden Fees", question: "What hidden costs commonly surprise first-time prefab buyers?", answer: `Five hidden costs cause most surprises: high-reach crane hire, narrow-access flat-pack assembly labor, concrete pier footings or structural load beams, utility trenching, and regional ${market.taxLabel}.` },
     { cluster: "C. Costs & Hidden Fees", question: "Can I arrange my own transport (Self-Pickup) to lower the quote?", answer: `Yes. If you operate your own flatbed or local boom truck, choosing Self-Pickup eliminates platform freight margins (${zeroCost} delivery surcharge).` },
@@ -643,7 +649,7 @@ export async function generateFullSeoArticle(params: {
 
   // Pass 1: Title, Meta & AEO Direct Answer Box
   const archRes = await generateWithBestLlm(
-    `Senior modular building architect for MyPrefabRoom (${geoInfo.name}). Return valid JSON ONLY: {"title":"...","metaTitle":"<=62 char","metaDesc":"135-158 char","tldrAnswer":"50-75 word direct answer with real prices"}`,
+    `Senior modular building architect for MyPrefabRoom (${geoInfo.name}). Return valid JSON ONLY: {"title":"...","metaTitle":"<=62 char","metaDesc":"135-158 char","tldrAnswer":"50-75 word direct answer with real prices"}. Always label the planning/pricing year as ${getContentYear()} (never 2025 or 2026).`,
     isCloudLlm
       ? `Keyword: "${keyword}". Cluster Role: ${clusterRole}. Intent: ${intent}.\n${groundFactBlock}`
       : `Keyword: "${keyword}". Geo: ${geoInfo.name}. Role: ${clusterRole}. Facts: ${compactFactLine}.`,
@@ -652,7 +658,7 @@ export async function generateFullSeoArticle(params: {
   );
   enginesUsed.add(archRes.engineUsed);
 
-  let title = `${keyword.replace(/\b\w/g, (c) => c.toUpperCase())}${profile.stateSpec ? ` (${profile.stateSpec.name} Guide)` : ` (${new Date().getFullYear()} Authority Guide)`}`;
+  let title = `${keyword.replace(/\b\w/g, (c) => c.toUpperCase())}${profile.stateSpec ? ` (${profile.stateSpec.name} ${getContentYear()} Guide)` : ` (${getContentYear()} Authority Guide)`}`;
   let metaTitle = title.slice(0, 62);
   let metaDesc = `Compare ${profile.styleDisplayName.toLowerCase()} costs in ${profile.regionLabel}, local ${profile.stateSpec?.abbr || targetGeo} permits, crane/flat-pack delivery & 3D layouts for ${keyword}.`.slice(0, 158);
   let tldrAnswer = `${profileCtx.tldrSpecificLead} Always separate factory unit fabrication cost from concrete plinth/frost footings, telescopic crane vs flat-pack access, insulation R-values, and municipal inspection permits.`;

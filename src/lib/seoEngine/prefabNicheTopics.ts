@@ -126,7 +126,7 @@ export const PREFAB_NICHE_TOPICS: SeedTopicInput[] = [
     linkedPresetCode: "solar-offgrid-telecom",
   },
   {
-    keyword: "porta cabin price list 2026 10x10 20x8 40x8 feet ms vs frp models",
+    keyword: "porta cabin price list 2027 10x10 20x8 40x8 feet ms vs frp models",
     slug: "porta-cabin-price-list-sizes-ms-vs-frp-models",
     targetGeo: "GLOBAL",
     intent: "COST",

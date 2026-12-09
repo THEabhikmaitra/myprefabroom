@@ -15,6 +15,7 @@ import {
   humanizeMarkdownDeterministic,
   humanizeSectionsWithAi,
   humanizeTextPlain,
+  upgradeLegacyContentYear,
 } from "./humanizerPass";
 import { buildProfileSpecificContextBlock, extractKeywordProfile } from "./keywordProfile";
 import { runWithConcurrency } from "./llmRouter";
@@ -365,9 +366,11 @@ export async function humanizeAndUpgradePostRow(
     });
   }
 
+  const nextKeyword = upgradeLegacyContentYear(bundle.keyword || row.keyword || "");
   const updatedRow = await prisma.seoPost.update({
     where: { id: row.id },
     data: {
+      keyword: nextKeyword,
       title: compiled.title,
       metaTitle: compiled.metaTitle,
       metaDesc: compiled.metaDesc,
@@ -749,8 +752,10 @@ export async function repairExistingSeoPosts(opts?: {
     const hasHeaderDot = /\.[ \t]*\|\s*\r?\n\|\s*:?-{2,}:?/m.test(md);
     const contractions = (md.match(contractionRe) || []).length;
     const links = (md.match(internalLinkRe) || []).length;
+    const blobForYear = [row.title, row.metaTitle, row.metaDesc, row.tldrAnswer, md, row.faqJson].join("\n");
+    const hasLegacy2026 = /(?<![\d-])2026(?![-\d])/.test(blobForYear);
 
-    if (!hasAppendix && !hasHeaderDot && contractions >= 10 && links >= 3) {
+    if (!hasAppendix && !hasHeaderDot && !hasLegacy2026 && contractions >= 10 && links >= 3) {
       alreadyCleanCount++;
       continue;
     }

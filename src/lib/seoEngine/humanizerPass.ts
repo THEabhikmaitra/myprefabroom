@@ -2,6 +2,27 @@ import { countWords } from "./complianceScorer";
 import { generateWithBestLlm, hasCloudLlmConfigured, runWithConcurrency } from "./llmRouter";
 import { LlmRuntimeConfig, SeoFaqItem, SeoKeyStat, SeoSectionBlock } from "./types";
 
+export const MIN_CONTENT_YEAR = 2027;
+
+export function getContentYear(): number {
+  return Math.max(MIN_CONTENT_YEAR, new Date().getFullYear());
+}
+
+/**
+ * Replaces standalone editorial "2026" references with current MIN_CONTENT_YEAR (2027+)
+ * while preserving URLs/slugs and ISO-8601 schema timestamps (e.g. 2026-12-09).
+ */
+export function upgradeLegacyContentYear(text: string): string {
+  const y = String(getContentYear());
+  const preserved: string[] = [];
+  const safe = String(text || "").replace(/(\]\([^)]+\)|https?:\/\/[^\s)>]+)/g, (m) => {
+    preserved.push(m);
+    return `\u0001Y${preserved.length - 1}\u0002`;
+  });
+  const replaced = safe.replace(/(?<![\d-])2026(?![-\d])/g, y);
+  return replaced.replace(/\u0001Y(\d+)\u0002/g, (_, idx) => preserved[Number(idx)] || "");
+}
+
 const FILLER_REPLACEMENTS: Array<[RegExp, string]> = [
   [/\bit is important to note that\s+/gi, ""],
   [/\bit is worth noting that\s+/gi, "Notably, "],
@@ -246,10 +267,10 @@ export function humanizeMarkdownDeterministic(markdown: string): string {
     line = stripAiTypographyAndIcons(line);
 
     line = line.replace(/\u0001LNK(\d+)\u0002/g, (_, idx) => linkTokens[Number(idx)] || "");
-    return line;
+    return upgradeLegacyContentYear(line);
   });
 
-  return processed.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  return upgradeLegacyContentYear(processed.join("\n").replace(/\n{3,}/g, "\n\n").trim());
 }
 
 /**
@@ -263,7 +284,7 @@ export function humanizeTextPlain(text: string): string {
   for (const [pattern, replacement] of CONTRACTION_REPLACEMENTS) {
     out = out.replace(pattern, replacement);
   }
-  return stripAiTypographyAndIcons(out).trim();
+  return upgradeLegacyContentYear(stripAiTypographyAndIcons(out).trim());
 }
 
 const HUMANIZER_SYSTEM_PROMPT = [

@@ -6,8 +6,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { GroundedCatalogSummary } from "@/lib/seoEngine/catalogGrounder";
 import {
   compileHumanizedPostFields,
+  getContentYear,
   humanizeMarkdownDeterministic,
   humanizeSectionsWithAi,
+  upgradeLegacyContentYear,
 } from "@/lib/seoEngine/humanizerPass";
 import { GuideMarkdownView } from "@/components/seo/GuideMarkdownView";
 import { buildAuthorityBlueprint20, buildClusteredAeoFaqs, buildSupplementalSection, renderSectionBodyDeterministically } from "@/lib/seoEngine/pipelineOrchestrator";
@@ -342,5 +344,23 @@ describe("Content Writing Engine Pipeline & Organized UI Regressions", () => {
     const batchSrc = fs.readFileSync(path.join(root, "src/lib/seoEngine/batchJobManager.ts"), "utf8");
     expect(batchSrc).toContain("const isSqliteDb =");
     expect(batchSrc).toContain("const workerCount = isSqliteDb ? 1 :");
+  });
+
+  it("enforces 2027+ across new blueprints, humanizer upgrades & legacy text while keeping URLs and ISO dates intact", () => {
+    expect(getContentYear()).toBeGreaterThanOrEqual(2027);
+
+    const upgraded = upgradeLegacyContentYear(
+      "Best Porta Cabin 2026 Guide [Old Post](/guides/best-prefab-homes-2026) Checked 2026-12-09 (Dec 2026)."
+    );
+    expect(upgraded).toContain("2027 Guide");
+    expect(upgraded).toContain("Dec 2027");
+    expect(upgraded).toContain("(/guides/best-prefab-homes-2026)");
+    expect(upgraded).toContain("2026-12-09");
+    expect(upgraded).not.toContain("2026 Guide");
+
+    const bp = buildAuthorityBlueprint20("porta cabin office price", "IN");
+    const headingsJoined = bp.map((b) => b.heading).join(" | ");
+    expect(headingsJoined).toContain("2027");
+    expect(headingsJoined).not.toContain("2026");
   });
 });
